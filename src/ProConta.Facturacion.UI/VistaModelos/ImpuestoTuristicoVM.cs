@@ -49,6 +49,9 @@ public sealed class FilaImpuestoVM : ModeloVista
     public string Total { get; private init; } = "";
     public string Observaciones { get; private init; } = "";
 
+    /// <summary>Lo que pagó el huésped en la web de huéspedes, IVA incluido (enlace-para-el-huesped).</summary>
+    public string Cobrado { get; private init; } = "";
+
     public static FilaImpuestoVM DePiso(PisoImpuestoTuristico p) => new(TipoFilaImpuesto.Piso) { Venta = $"{p.Piso} · {p.Municipio}" };
 
     public static FilaImpuestoVM DeReserva(LineaImpuestoTuristico l)
@@ -72,6 +75,7 @@ public sealed class FilaImpuestoVM : ModeloVista
             Recargo = l.Suma ? Formatos.Importe(l.Recargo) : "",
             Total = l.Suma ? Formatos.Importe(l.Total) : "",
             Observaciones = string.Join(" · ", l.Observaciones),
+            Cobrado = l.Cobrado is decimal c ? Formatos.Importe(c) : "",
         };
     }
 
@@ -234,6 +238,15 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
     public bool HaySinPersonas => SinPersonas > 0;
     public string TextoSinPersonas => $"{Formatos.Plural(SinPersonas, "reserva sin número de personas", "reservas sin número de personas")}.";
 
+    /// <summary>Hay algo que decir de la web de huéspedes: algún cobro o alguna reserva con tasa pendiente.</summary>
+    public bool HayCobrosWeb => _informe is { } i && (i.ReservasCobradas > 0 || i.ReservasPendientesCobro > 0);
+
+    /// <summary>Lo cobrado en la web y lo que queda (enlace-para-el-huesped): lo cobrado en metálico no se apunta.</summary>
+    public string TextoCobrosWeb => _informe is not { } i ? ""
+        : $"Cobrado en la web: {Formatos.Importe(i.Cobrado)} € (IVA incluido) de {Formatos.Plural(i.ReservasCobradas, "reserva", "reservas")}. " +
+          $"Sin pagar en la web: {Formatos.Plural(i.ReservasPendientesCobro, "reserva", "reservas")}, {Formatos.Importe(i.PendienteCobro)} € de tasa sin IVA. " +
+          "Lo cobrado en metálico no se apunta.";
+
     public ObservableCollection<FilaImpuestoVM> Filas { get; } = [];
     public ObservableCollection<CifraVM> Cifras { get; } = [];
     public ObservableCollection<string> ComoSeHaCalculado { get; } = [];
@@ -301,7 +314,7 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
             : "";
         Avisar(nameof(Semestre), nameof(TextoEstadoSemestre), nameof(ClaseEstadoSemestre), nameof(TextoPlazo), nameof(Presentado), nameof(TextoMarcar),
             nameof(Reservas), nameof(DetalleReservas), nameof(Estancias), nameof(DetalleEstancias), nameof(Cuota), nameof(DetalleCuota), nameof(TituloRecargo),
-            nameof(Recargo), nameof(DetalleRecargo), nameof(Total), nameof(DetalleTotal), nameof(SinPersonas), nameof(HaySinPersonas), nameof(TextoSinPersonas),
+            nameof(Recargo), nameof(DetalleRecargo), nameof(Total), nameof(DetalleTotal), nameof(SinPersonas), nameof(HaySinPersonas), nameof(TextoSinPersonas), nameof(HayCobrosWeb), nameof(TextoCobrosWeb),
             nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
         CommandManager.InvalidateRequerySuggested();
     }

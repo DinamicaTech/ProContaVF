@@ -61,6 +61,14 @@ public interface IClienteAvaibook
 {
     /// <summary>Reservas con fecha de entrada entre las dos fechas (incluidas); como mucho un año por consulta.</summary>
     Task<Resultado<IReadOnlyList<ReservaAvaibook>>> ReservasAsync(string direccion, string token, DateTime entradaDesde, DateTime entradaHasta, CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// Deja un mensaje en la conversación de una reserva (POST /api/owner/messages/ con booking_id y message, hasta 3.200 caracteres;
+    /// enlace-para-el-huesped 2026-12-23 09:35). Por defecto no está disponible.
+    /// </summary>
+    Task<Resultado> EnviarMensajeAsync(string direccion, string token, string idReserva, string mensaje, CancellationToken cancelacion = default) =>
+        Task.FromResult(Resultado.Fallo(new Error("Avaibook.SinMensajes", "Este acceso a Avaibook no envía mensajes.", null, null,
+            "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.")));
 }
 
 /// <summary>Cliente HTTP de la API de propietario de Avaibook (cabecera X-AUTH-TOKEN).</summary>
@@ -97,6 +105,38 @@ public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
             return Resultado<IReadOnlyList<ReservaAvaibook>>.Fallo(new Error("Avaibook.RespuestaNoValida", "La respuesta de Avaibook no tiene el formato esperado.", null,
                 "Puede que Avaibook haya cambiado la forma en que entrega las reservas.",
                 "No se ha importado nada. Pulsa «Copiar» en este aviso y envíaselo a quien te da soporte.", ErrorDeExcepcion.Tecnico(ex)));
+        }
+    }
+
+    public async Task<Resultado> EnviarMensajeAsync(string direccion, string token, string idReserva, string mensaje, CancellationToken cancelacion = default)
+    {
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"{direccion.TrimEnd('/')}/messages/");
+        peticion.Headers.Add("X-AUTH-TOKEN", token);
+        peticion.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        // booking_id como número si lo es (el id del API suele serlo) y si no como texto.
+        object reserva = long.TryParse(idReserva, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : idReserva;
+        peticion.Content = new StringContent(JsonSerializer.Serialize(new Dictionary<string, object> { ["booking_id"] = reserva, ["message"] = mensaje }), Encoding.UTF8, "application/json");
+        try
+        {
+            using var respuesta = await http.SendAsync(peticion, cancelacion);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            if (respuesta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return Resultado.Fallo(new Error("Avaibook.TokenNoValido", "Avaibook no acepta el token para enviar mensajes.", null,
+                    "El token no es el de producción, ha caducado o no tiene permiso de mensajes.",
+                    "Copia la clave «owner» de app.avaibook.com › API y pégala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+                return Resultado.Fallo(new Error("Avaibook.ReservaNoEncontrada", $"Avaibook no encuentra la reserva {idReserva} para dejarle el mensaje.", null,
+                    "Puede que la reserva se haya borrado en Avaibook.", "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.", Recortar(cuerpo, 500)));
+            if (!respuesta.IsSuccessStatusCode)
+                return Resultado.Fallo(new Error("Avaibook.Error", $"Avaibook no ha aceptado el mensaje: ha respondido {(int)respuesta.StatusCode} ({respuesta.ReasonPhrase}).", null, null,
+                    "Vuelve a intentarlo en unos minutos; si sigue, usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.", Recortar(cuerpo, 500)));
+            return Resultado.Correcto();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return Resultado.Fallo(new Error("Avaibook.SinConexion", "No he podido conectar con Avaibook para enviar el mensaje.", null,
+                ex is TaskCanceledException ? "Avaibook no ha contestado a tiempo." : "No hay conexión a Internet o Avaibook no está disponible ahora.",
+                "Comprueba la conexión a Internet y vuelve a intentarlo; no se ha enviado nada.", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 
@@ -206,8 +246,11 @@ public sealed class ImportadorAvaibook
         _reloj = reloj ?? RelojSistema.Instancia;
     }
 
-    public Task<ConexionAvaibook?> ConexionAsync(string idSociedad) =>
-        _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+    public Task<ConexionAvaibook?> ConexionAsync(string idSociedad) => LeerConexionAsync(_bd, idSociedad);
+
+    /// <summary>La conexión de la sociedad con Avaibook, con el token descifrado (también la usa el envío de mensajes de la web de huéspedes).</summary>
+    internal static Task<ConexionAvaibook?> LeerConexionAsync(IBaseDatos bd, string idSociedad) =>
+        bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
             "SELECT IdSociedad, Activa, Direccion, SecretoProtegido, ImportarDesde, UltimaImportacion, ResumenUltimaImportacion FROM ConexionesAvaibook WHERE IdSociedad = ?",
             f => new ConexionAvaibook((f.Texto("IdSociedad") ?? "").Trim(), f.Logico("Activa"), f.Texto("Direccion") ?? ClienteAvaibookHttp.DireccionProduccion,
                 SecretoProtegido.Desproteger(f.Texto("SecretoProtegido")), f.FechaNula("ImportarDesde"), f.FechaNula("UltimaImportacion"), f.Texto("ResumenUltimaImportacion")), idSociedad));
@@ -388,6 +431,7 @@ public sealed class ImportadorAvaibook
                     PersonasAvaibook = r.NumberOfGuests,
                     OrigenPersonas = r.NumberOfGuests is null ? null : OrigenOcupacion.Avaibook,
                     IdAvaibook = r.CodigoWeb,
+                    IdApiAvaibook = string.IsNullOrWhiteSpace(r.Id) ? null : r.Id.Trim(),
                 };
                 Copiar(r, nueva, origen, alojamientos);
                 await RepositorioVentas.InsertarAsync(s, nueva);
@@ -448,10 +492,16 @@ public sealed class ImportadorAvaibook
     /// <summary>
     /// Lleva a la venta las personas que da el API (numberOfguests) y el código de la web, y lo guarda si cambia (sin tocar la versión ni la huella).
     /// Unas personas apuntadas a mano no se pisan: si Avaibook da después otro número, devuelve el texto de la incidencia. Nunca toca los menores
-    /// ni la estancia exenta (facturacion/reservas/impuesto-turistico 2026-12-14 09:45).
+    /// ni la estancia exenta (facturacion/reservas/impuesto-turistico 2026-12-14 09:45). Las que declaró el huésped al pagar la tasa en la web
+    /// tampoco se pisan. Apunta además el id de la reserva en el API, que pide el envío de mensajes (enlace-para-el-huesped).
     /// </summary>
     internal static async Task<string?> PersonasDelApiAsync(ISesionDatos s, VentaPorFacturar v, ReservaAvaibook r, DateTime ahora)
     {
+        if (!string.IsNullOrWhiteSpace(r.Id) && !string.Equals(v.IdApiAvaibook, r.Id.Trim(), StringComparison.Ordinal))
+        {
+            v.IdApiAvaibook = r.Id.Trim();
+            await RepositorioVentas.GuardarIdApiAvaibookAsync(s, v.IdVentaPorFacturar, v.IdApiAvaibook);
+        }
         var antes = (v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.IdAvaibook);
         string? incidencia = null;
         if (r.CodigoWeb is string codigo && v.IdAvaibook is null) v.IdAvaibook = codigo;
@@ -463,6 +513,10 @@ public sealed class ImportadorAvaibook
             {
                 if (anterior is int a && a != huespedes && v.Personas != huespedes)
                     incidencia = $"{ahora:dd/MM/yyyy}: Avaibook da ahora {huespedes} personas (antes {a}) y en la venta hay {v.Personas} apuntadas a mano. {ServicioVentas.TextoIncidenciaPersonas}";
+            }
+            else if (v.OrigenPersonas == OrigenOcupacion.Web)
+            {
+                // Las declaró el huésped al pagar la tasa: no bajan de las reservadas, así que mandan (enlace-para-el-huesped).
             }
             else if (v.OrigenPersonas == OrigenOcupacion.Excel && (anterior is null || anterior == huespedes))
             {

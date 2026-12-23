@@ -15,6 +15,8 @@
     <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding RefrescarCommand}" />
     <pc:Atajo Id="VentasPorFacturar.VerFactura" Command="{Binding VerFacturaCommand}" />
     <pc:Atajo Id="VentasPorFacturar.FacturarSeleccionadas" Command="{Binding FacturarSeleccionadasCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.CopiarEnlaceCobro" Command="{Binding CopiarEnlaceCobroCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.EnviarEnlaceCobro" Command="{Binding EnviarEnlaceCobroCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Anular" Command="{Binding AnularCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Reactivar" Command="{Binding ReactivarCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Eliminar" Command="{Binding EliminarCommand}" />
@@ -86,6 +88,11 @@
             <Separator />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.FacturarSeleccionadas}" Header="{Binding TextoFacturarSeleccionadas}" Command="{Binding FacturarSeleccionadasCommand}" ToolTip="Factura solo las seleccionadas pendientes, según sus reglas de venta" />
             <Separator />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlaceCobro}" Header="Copiar enlace de cobro" Command="{Binding CopiarEnlaceCobroCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
+                      ToolTip="Copia el enlace de la web de huéspedes donde el huésped paga la tasa turística, para pegarlo en el chat de la reserva (solo con una seleccionada)" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding EnviarEnlaceCobroCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
+                      ToolTip="Enseña el mensaje con el enlace de cobro de la tasa turística y, si lo confirmas, lo deja en el chat de la reserva por Avaibook (solo con una seleccionada)" />
+            <Separator Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Anular}" Header="{Binding TextoAnular}" Command="{Binding AnularCommand}" ToolTip="Deja fuera de la facturación las seleccionadas pendientes (por ejemplo, una reserva cancelada)" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Reactivar}" Header="{Binding TextoReactivar}" Command="{Binding ReactivarCommand}" ToolTip="Devuelve a pendientes las seleccionadas anuladas" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra las seleccionadas dadas de alta a mano que no están facturadas (las importadas se anulan, no se borran)" />
@@ -110,6 +117,9 @@
             <DataGridTextColumn Header="Noches" Binding="{Binding TextoCantidad}" SortMemberPath="Cantidad" Width="70" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cantidad" />
             <DataGridTextColumn Header="Importe" Binding="{Binding TextoImporte}" SortMemberPath="Importe" Width="100" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="importe" />
             <DataGridTextColumn Header="Comisión" Binding="{Binding TextoComision}" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="comision" />
+            <DataGridTextColumn Binding="{Binding TextoTasaWeb}" SortMemberPath="TasaWeb" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="tasaweb">
+              <DataGridTextColumn.Header><TextBlock Text="Tasa web" ToolTip="Tasa turística que pagó el huésped en la web de huéspedes, IVA incluido; «enviado» si se le mandó el enlace y aún no ha pagado" /></DataGridTextColumn.Header>
+            </DataGridTextColumn>
             <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
             <DataGridTextColumn Header="Factura" Binding="{Binding Factura}" Width="110" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="factura" />
             <DataGridTextColumn Header="Fuente" Binding="{Binding Fuente}" Width="80" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fuente" />

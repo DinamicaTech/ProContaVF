@@ -177,6 +177,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.RaicesDocumentos,
         MigracionesCompras.TextosClaveProveedor,
         MigracionesPlataforma.Automatizaciones,
+        MigracionesVentas.WebHuespedes,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -5,7 +5,7 @@ namespace ProConta.Facturacion.Ventas;
 /// <summary>
 /// Libro Excel del impuesto turístico de un semestre (informes/excel, derivado de facturacion/reservas/impuesto-turistico): la hoja «Reservas»
 /// con una fila por reserva y su cálculo, y la hoja «Cifras 950» con una fila por piso y tarifa y el total a ingresar. Sin el nombre del huésped
-/// (dato personal): la reserva se identifica por su venta.
+/// (dato personal): la reserva se identifica por su venta. «Cobrado en la web» es lo que pagó el huésped en la web de huéspedes, IVA incluido.
 /// </summary>
 public static class ExportadorImpuestoTuristicoExcel
 {
@@ -26,7 +26,7 @@ public static class ExportadorImpuestoTuristicoExcel
 
     private static readonly string[] Columnas =
         ["Piso", "Municipio", "Venta", "Origen", "Entrada", "Salida", "Noches", "Noches gravadas", "Personas", "Menores", "Estancias", "Estancias exentas",
-         "Tarifa general", "Recargo municipal", "Cuota", "Recargo", "Total", "Suma", "Observaciones"];
+         "Tarifa general", "Recargo municipal", "Cuota", "Recargo", "Total", "Suma", "Observaciones", "Cobrado en la web"];
 
     private static void EscribirReservas(IXLWorksheet ws, InformeImpuestoTuristico informe)
     {
@@ -55,12 +55,14 @@ public static class ExportadorImpuestoTuristicoExcel
             fila.Cell(17).Value = l.Total;
             fila.Cell(18).Value = l.Suma ? "Sí" : "No";
             fila.Cell(19).Value = string.Join("; ", l.Observaciones);
+            if (l.Cobrado is decimal cobrado) fila.Cell(20).Value = cobrado;
         }
         ws.Range(2, 5, Math.Max(2, f), 6).Style.DateFormat.Format = "dd/mm/yyyy";
         ws.Range(2, 13, Math.Max(2, f), 17).Style.NumberFormat.Format = FormatoImporte;
+        ws.Range(2, 20, Math.Max(2, f), 20).Style.NumberFormat.Format = FormatoImporte;
         var tabla = ws.Range(1, 1, Math.Max(2, f), Columnas.Length).CreateTable("TablaReservasImpuestoTuristico");
         tabla.ShowTotalsRow = true;
-        foreach (var c in new[] { "Estancias", "Estancias exentas", "Cuota", "Recargo", "Total" }) tabla.Field(c).TotalsRowFunction = XLTotalsRowFunction.Sum;
+        foreach (var c in new[] { "Estancias", "Estancias exentas", "Cuota", "Recargo", "Total", "Cobrado en la web" }) tabla.Field(c).TotalsRowFunction = XLTotalsRowFunction.Sum;
         // Los totales de la tabla suman todas las filas: las que no suman (anuladas, sin personas) llevan 0 en estancias e importes.
         ws.Columns().AdjustToContents(1, Math.Min(f, 200));
         ws.SheetView.FreezeRows(1);

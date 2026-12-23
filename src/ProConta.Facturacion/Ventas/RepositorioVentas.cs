@@ -9,7 +9,7 @@ internal static class RepositorioVentas
     private const string Columnas =
         "v.IdVentaPorFacturar, v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia, v.FechaFin, v.Cantidad, v.Importe, " +
         "v.Comision, v.TipoIva, v.CausaExencion, v.Descripcion, v.Referencia, v.Titular, v.EmailTitular, v.TelefonoTitular, " +
-        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
+        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
         "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, " +
         "f.EstadoFactura AS EstadoFacturaEnlazada, f.NumeroFactura AS NumeroFacturaEnlazada";
 
@@ -45,6 +45,11 @@ internal static class RepositorioVentas
             EstanciaExenta = r.Logico("EstanciaExenta"),
             MotivoExencion = r.Texto("MotivoExencion"),
             IdAvaibook = r.Texto("IdAvaibook")?.Trim(),
+            IdApiAvaibook = r.Texto("IdApiAvaibook")?.Trim(),
+            EnlaceTasaEnviado = r.FechaNula("EnlaceTasaEnviado"),
+            TasaCobrada = r.DecimalNulo("TasaCobrada"),
+            TasaFechaCobro = r.FechaNula("TasaFechaCobro"),
+            TasaTransaccion = r.Texto("TasaTransaccion")?.Trim(),
             Anulada = r.Logico("Anulada"),
             MotivoAnulacion = r.Texto("MotivoAnulacion"),
             FacturadaFuera = r.Logico("FacturadaFuera"),
@@ -91,12 +96,12 @@ internal static class RepositorioVentas
         await s.EjecutarAsync(
             "INSERT INTO VentasPorFacturar (IdSociedad, IdOrigenVenta, IdCliente, IdActivo, IdConcepto, FechaReferencia, FechaFin, Cantidad, Importe, Comision, TipoIva, CausaExencion, " +
             "Descripcion, Referencia, Titular, EmailTitular, TelefonoTitular, Anulada, MotivoAnulacion, FacturadaFuera, IdFactura, Fuente, IdExterno, Huella, Incidencia, Notas, FechaAlta, OperadorAlta, FechaModificacion, " +
-            "Personas, PersonasAvaibook, OrigenPersonas, Menores, OrigenMenores, EstanciaExenta, MotivoExencion, IdAvaibook, Version) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            "Personas, PersonasAvaibook, OrigenPersonas, Menores, OrigenMenores, EstanciaExenta, MotivoExencion, IdAvaibook, IdApiAvaibook, Version) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
             v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia.Date, v.FechaFin?.Date, v.Cantidad, v.Importe, v.Comision, v.TipoIva,
             Vacio(v.CausaExencion), Recortar(v.Descripcion, 255), Recortar(v.Referencia, 60), Recortar(v.Titular, 150), Recortar(v.EmailTitular, 255), Recortar(v.TelefonoTitular, 50), v.Anulada, Recortar(v.MotivoAnulacion, 255), v.FacturadaFuera,
             v.IdFactura, v.Fuente, Recortar(v.IdExterno, 80), v.Huella, Recortar(v.Incidencia, 255), Vacio(v.Notas), v.FechaAlta, Recortar(v.OperadorAlta, 100), v.FechaModificacion,
-            v.Personas, v.PersonasAvaibook, Recortar(v.OrigenPersonas, 10), v.Menores, Recortar(v.OrigenMenores, 10), v.EstanciaExenta, Recortar(v.MotivoExencion, 255), Recortar(v.IdAvaibook, 20));
+            v.Personas, v.PersonasAvaibook, Recortar(v.OrigenPersonas, 10), v.Menores, Recortar(v.OrigenMenores, 10), v.EstanciaExenta, Recortar(v.MotivoExencion, 255), Recortar(v.IdAvaibook, 20), Recortar(v.IdApiAvaibook, 20));
         return await s.UltimoIdAsync();
     }
 
@@ -129,6 +134,22 @@ internal static class RepositorioVentas
                         "MotivoExencion = ?, IdAvaibook = ? WHERE IdVentaPorFacturar = ?",
             v.Personas, v.PersonasAvaibook, Recortar(v.OrigenPersonas, 10), v.Menores, Recortar(v.OrigenMenores, 10), v.EstanciaExenta,
             Recortar(v.MotivoExencion, 255), Recortar(v.IdAvaibook, 20), v.IdVentaPorFacturar);
+
+    /// <summary>Pone el id de la reserva en el API de Avaibook sin tocar nada más ni la versión (enlace-para-el-huesped).</summary>
+    public static Task GuardarIdApiAvaibookAsync(ISesionDatos s, int id, string idApi) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET IdApiAvaibook = ? WHERE IdVentaPorFacturar = ?", Recortar(idApi, 20), id);
+
+    /// <summary>Apunta cuándo se envió el enlace de cobro de la tasa, sin tocar nada más ni la versión.</summary>
+    public static Task GuardarEnvioEnlaceTasaAsync(ISesionDatos s, int id, DateTime cuando) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET EnlaceTasaEnviado = ? WHERE IdVentaPorFacturar = ?", cuando, id);
+
+    /// <summary>
+    /// Apunta el cobro de la tasa en la web (importe, fecha y transacción de PayPal) sin tocar nada más ni la versión: no cambia lo que se factura, así que vale
+    /// también en ventas facturadas o anuladas.
+    /// </summary>
+    public static Task GuardarCobroTasaAsync(ISesionDatos s, int id, decimal? importe, DateTime? fecha, string? transaccion) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET TasaCobrada = ?, TasaFechaCobro = ?, TasaTransaccion = ? WHERE IdVentaPorFacturar = ?",
+            importe, fecha, Recortar(transaccion, 30), id);
 
     /// <summary>Solo anota una incidencia de la fuente (venta ya facturada que ha cambiado), sin tocar sus datos.</summary>
     public static Task AnotarIncidenciaAsync(ISesionDatos s, int id, string? incidencia) =>

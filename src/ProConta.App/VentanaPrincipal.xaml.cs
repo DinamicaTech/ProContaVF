@@ -365,6 +365,8 @@ public partial class VentanaPrincipal : Window
         // Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico 2026-12-14): ficheros de Avaibook e informe del semestre.
         _facturacion.FicherosAvaibook = new ProConta.Facturacion.Ventas.ImportadorFicherosAvaibook(bd, ventas, autorizador);
         _facturacion.ImpuestoTuristico = _impuestoTuristico = new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, autorizador);
+        // Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped): enlace de cobro de la tasa, envío por Avaibook y cobros de PayPal.
+        _facturacion.WebHuespedes = _webHuespedes = new ProConta.Facturacion.Ventas.ServicioWebHuespedes(bd, clienteAvaibook, autorizador);
         _facturacion.ImpuestoTuristicoActualizado += () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); };
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
         // Contratos de alquiler (facturacion/contratos/ficha-contratos 2026-12-09): ficha con documento en vivo, PDF y Word, y su factura programada.
@@ -542,6 +544,8 @@ public partial class VentanaPrincipal : Window
                 VerLineasN43 = ids => _ = _lineasN43!.AbrirLineasAsync(ids),
                 // «Cambiar…» de la carpeta de bancos (norma43/bancos 2026-12-13 13:49): el ejercicio de trabajo en Parámetros y tablas › Ejercicios.
                 EditarCarpeta = () => AbrirParametros("ejercicios", contexto.Contexto.IdSociedadEjercicio),
+                // Cobros de la tasa turística en la web de huéspedes (enlace-para-el-huesped): se apuntan en sus reservas tras «Descargar PayPal…».
+                RecogerCobrosWeb = async sociedad => _webHuespedes is null ? null : (await _webHuespedes.RecogerCobrosAsync(sociedad)).Texto,
             }, _area,
             new ProConta.Norma43.UI.Vistas.DialogosBancos(() => this), paypal,
             // PayPal entrega 2: extracto de la cuenta PayPal, reasignación de las líneas del banco y factura de los pagos con saldo.
@@ -1881,6 +1885,7 @@ public partial class VentanaPrincipal : Window
     }
 
     private ProConta.Facturacion.Ventas.ServicioImpuestoTuristico? _impuestoTuristico;
+    private ProConta.Facturacion.Ventas.ServicioWebHuespedes? _webHuespedes;
 
     /// <summary>
     /// Abre Ventas › Impuesto turístico (permiso MODELOS.IMPUESTO_TURISTICO); <paramref name="periodo"/> es el primer mes del semestre

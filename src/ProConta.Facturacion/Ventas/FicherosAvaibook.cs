@@ -258,7 +258,7 @@ public sealed class ImportadorFicherosAvaibook
             {
                 var v = await RepositorioVentas.CargarAsync(s, c.IdVentaPorFacturar);
                 if (v is null) continue;
-                if (v.OrigenPersonas != OrigenOcupacion.Mano && c.Personas is int personas && v.Personas != personas) { v.Personas = personas; v.OrigenPersonas = c.OrigenPersonas; }
+                if (v.OrigenPersonas is not (OrigenOcupacion.Mano or OrigenOcupacion.Web) && c.Personas is int personas && v.Personas != personas) { v.Personas = personas; v.OrigenPersonas = c.OrigenPersonas; }
                 if (OrigenOcupacion.RangoMenores(v.OrigenMenores) <= OrigenOcupacion.RangoMenores(c.OrigenMenores) && v.OrigenMenores != OrigenOcupacion.Mano)
                 {
                     v.Menores = c.Menores;
@@ -324,7 +324,7 @@ public sealed class ImportadorFicherosAvaibook
             {
                 // Manda el Excel (propietario, 2026-12-14 17:48), salvo lo apuntado a mano.
                 e.PersonasDistintas = true;
-                if (e.OrigenPersonas != OrigenOcupacion.Mano) { e.Personas = r.Personas; e.OrigenPersonas = OrigenOcupacion.Excel; }
+                if (e.OrigenPersonas is not (OrigenOcupacion.Mano or OrigenOcupacion.Web)) { e.Personas = r.Personas; e.OrigenPersonas = OrigenOcupacion.Excel; }
             }
             e.Proponer(r.Ninos, OrigenOcupacion.Ninos);
         }

@@ -20,6 +20,7 @@ public static class ProveedoresVentas
         new ProveedorReglasVenta(bd, ventas),
         new ProveedorAlojamientosAvaibook(bd, ventas),
         new ProveedorConexionAvaibook(bd, avaibook),
+        new ProveedorConexionWebHuespedes(bd),
         new ProveedorImpuestoTuristico(bd),
         new ProveedorTarifasImpuestoTuristico(bd),
     ];
@@ -351,6 +352,126 @@ public sealed class ProveedorConexionAvaibook(IBaseDatos bd, IClienteAvaibook av
         return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(r.Valor.Count == 0
             ? "Avaibook acepta el token, pero no hay reservas con entrada en los próximos 30 días. Si esperabas alguna, comprueba que la dirección es la de producción."
             : $"Conexión correcta: {r.Valor.Count} {(r.Valor.Count == 1 ? "reserva" : "reservas")} con entrada en los próximos 30 días en {alojamientos} {(alojamientos == 1 ? "alojamiento" : "alojamientos")}."));
+    }
+}
+
+/// <summary>
+/// Parámetros › Integraciones › «Web de huéspedes · Conexión» (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped, entrega 2; regla
+/// «Integraciones»): la dirección de la web donde el huésped paga la tasa turística, la clave con que se firman los enlaces (la misma que
+/// CLAVE_ENLACES del Worker de Cloudflare, cifrada como los demás secretos), los días antes de la entrada para el envío automático, el IVA que la
+/// web suma a la tasa y el texto del mensaje al huésped.
+/// </summary>
+public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
+{
+    private const string Tabla = ServicioWebHuespedes.Tabla;
+
+    public override string Clave => "conexionwebhuespedes";
+    public override string Titulo => "Web de huéspedes · Conexión";
+    public override string Categoria => "Integraciones";
+    public override string Finalidad => "Dirección y clave de la web donde el huésped paga la tasa turística con PayPal, y el mensaje con su enlace de cobro.";
+    public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
+    public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
+    public override bool PermiteAlta => false;
+    public override bool PermiteBaja => false;
+    public override string NombreRegistro => "conexión";
+    public override IReadOnlyList<string> Sinonimos => ["web de huéspedes", "tasa turística", "impuesto turístico", "enlace de cobro", "paypal", "cloudflare", "huésped"];
+
+    /// <summary>Cómo se monta la web y de dónde sale la clave.</summary>
+    public static IReadOnlyList<ApartadoExplicacion> ComoConfigurar { get; } =
+    [
+        new("Qué es", "Una página pública (un Worker de Cloudflare publicado desde el repositorio privado DinamicaTech/web-huespedes) donde el huésped ve su reserva, " +
+            "dice cuántos adultos y menores son y paga la tasa turística con PayPal. El programa le manda un enlace firmado con los datos de la reserva."),
+        new("Dirección", "La del Worker: su subdominio (por ejemplo https://tasa.dinamica.tech/) o, mientras no lo tenga, la de workers.dev."),
+        new("Clave de los enlaces", "La misma cadena que el secreto CLAVE_ENLACES del Worker (Cloudflare › Worker › Configuración › Variables y secretos). " +
+            "Si no coinciden, la web dirá que el enlace no es válido."),
+        new("Cobros", "Lo que paga el huésped entra en la cuenta PayPal. «Descargar PayPal…» en Bancos lo reconoce y lo apunta en la venta, sin facturar ni contabilizar."),
+    ];
+
+    public override IReadOnlyList<CampoMantenimiento> Campos =>
+    [
+        new("Activa", "Conexión activa", TipoCampo.Logico) { Ayuda = "Desactivada, Ventas por facturar no ofrece copiar ni enviar el enlace de cobro." },
+        new("Direccion", "Dirección de la web") { Obligatorio = true, Longitud = 255, Ancho = "l", Sinonimos = ["url", "subdominio", "worker"], Explicacion = ComoConfigurar,
+            Ayuda = "Dirección https de la web de huéspedes, por ejemplo https://tasa.dinamica.tech/. Haz clic en la etiqueta para ver cómo se monta." },
+        new("Clave", "Clave de los enlaces", TipoCampo.Secreto) { Longitud = 200, Ancho = "l", Sinonimos = ["clave", "secreto", "CLAVE_ENLACES", "firma"], Explicacion = ComoConfigurar,
+            Ayuda = "La misma que el secreto CLAVE_ENLACES del Worker en Cloudflare: con ella se firma cada enlace. Se guarda cifrada y no se vuelve a mostrar. Déjala vacía para conservar la guardada." },
+        new("EstadoClave", "Clave guardada") { SoloLectura = true, Ancho = "m", Ayuda = "Dice si hay una clave de enlaces guardada, sin mostrarla. Se cambia en «Clave de los enlaces»." },
+        new("DiasAntes", "Enviar días antes de la entrada", TipoCampo.Entero) { Obligatorio = true, Minimo = -1, Maximo = 60, Ancho = "xs", NuevaFila = true, Sinonimos = ["días", "envío automático"],
+            Ayuda = "Cuántos días antes de la entrada se enviará el enlace solo, cuando exista el envío automático (0: el mismo día; −1: el día después de llegar). De momento solo se guarda." },
+        new("TipoIva", "IVA de la tasa (%)", TipoCampo.Entero) { Obligatorio = true, Minimo = 0, Maximo = 50, Ancho = "xs", Sinonimos = ["iva", "10"],
+            Ayuda = "IVA que la web suma a la tasa turística (10 %). Va en cada enlace, así que un cambio vale para los enlaces que se copien o envíen después." },
+        new("TextoMensaje", "Texto del mensaje", TipoCampo.TextoLargo) { Longitud = ServicioWebHuespedes.LongitudMaximaMensaje, Ancho = "f", NuevaFila = true,
+            Sinonimos = ["mensaje", "plantilla", "chat"],
+            Ayuda = "Mensaje que recibe el huésped en el chat de la reserva. Usa {enlace}, {huesped}, {piso}, {entrada} y {salida}; si no pones {enlace}, va al final. " +
+                    "Vacío: un texto en inglés y en castellano. Avaibook admite hasta 3.200 caracteres." },
+        new("UltimoCambio", "Último cambio") { SoloLectura = true, Ancho = "f", NuevaFila = true, Ayuda = "Cuándo y quién guardó la conexión por última vez." },
+    ];
+
+    public override IReadOnlyList<ColumnaLista> Columnas => [new("Direccion", "Dirección")];
+
+    public override string TituloRegistro(RegistroMantenimiento r) => "Conexión con la web de huéspedes";
+
+    public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c) =>
+        [await LeerAsync(c.Trabajo.IdSociedad) ?? await NuevoAsync(c)];
+
+    public override Task<RegistroMantenimiento> NuevoAsync(ContextoMantenimiento c) =>
+        Task.FromResult(new RegistroMantenimiento(null, new Dictionary<string, object?>
+        {
+            ["Activa"] = true, ["Direccion"] = null, ["Clave"] = null, ["EstadoClave"] = "No", ["DiasAntes"] = 0,
+            ["TipoIva"] = ServicioWebHuespedes.TipoIvaPorDefecto, ["TextoMensaje"] = null, ["UltimoCambio"] = "Nunca",
+        }));
+
+    private Task<RegistroMantenimiento?> LeerAsync(string idSociedad) =>
+        bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
+            $"SELECT IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TextoMensaje, TipoIva, FechaModificacion, OperadorModificacion FROM {Tabla} WHERE IdSociedad = ?", f =>
+            {
+                var clave = f.Texto("ClaveProtegida");
+                return new RegistroMantenimiento((f.Texto("IdSociedad") ?? "").Trim(), new Dictionary<string, object?>
+                {
+                    ["Activa"] = f.Logico("Activa"), ["Direccion"] = f.Texto("Direccion"), ["Clave"] = null,
+                    ["EstadoClave"] = string.IsNullOrWhiteSpace(clave) ? "No" : SecretoProtegido.Desproteger(clave) is null ? "No se puede leer: escríbela de nuevo" : "Sí",
+                    ["DiasAntes"] = f.EnteroNulo("DiasAntes") ?? 0, ["TipoIva"] = f.EnteroNulo("TipoIva") ?? ServicioWebHuespedes.TipoIvaPorDefecto,
+                    ["TextoMensaje"] = f.Texto("TextoMensaje"),
+                    ["UltimoCambio"] = f.FechaNula("FechaModificacion") is DateTime u ? $"{u.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} · {f.Texto("OperadorModificacion")}" : "Nunca",
+                });
+            }, idSociedad));
+
+    public override IReadOnlyList<ErrorCampo> Validar(RegistroMantenimiento r)
+    {
+        var errores = ValidacionGenerica.Validar(Campos, r).ToList();
+        if (r.Texto("Direccion") is string d && !(Uri.TryCreate(d.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(u.Query)))
+            errores.Add(new("Direccion", "La dirección debe ser una URL https sin «?», como https://tasa.dinamica.tech/."));
+        if (r.Logico("Activa") && r.Texto("Clave") is null && r.Texto("EstadoClave") != "Sí")
+            errores.Add(new("Clave", "Falta la clave de los enlaces (o la guardada no se puede leer): copia la de CLAVE_ENLACES del Worker en Cloudflare."));
+        if (r.Texto("Clave") is { } k && k.Trim().Length < 16)
+            errores.Add(new("Clave", "La clave de los enlaces es demasiado corta: usa la misma cadena larga y aleatoria que CLAVE_ENLACES del Worker (al menos 16 caracteres)."));
+        if (r.Texto("TextoMensaje") is { Length: > ServicioWebHuespedes.LongitudMaximaMensaje - 300 })
+            errores.Add(new("TextoMensaje", $"El mensaje es demasiado largo: con el enlace no cabría en los {ServicioWebHuespedes.LongitudMaximaMensaje} caracteres de Avaibook. Acórtalo."));
+        return errores;
+    }
+
+    public override async Task<Resultado<RegistroMantenimiento>> GuardarAsync(RegistroMantenimiento r, ContextoMantenimiento c)
+    {
+        var sociedad = c.Trabajo.IdSociedad;
+        var clave = (r["Clave"] as string)?.Trim();
+        var direccion = r.Texto("Direccion")?.Trim();
+        if (direccion is not null && !direccion.EndsWith('/')) direccion += "/";
+        var ahora = DateTime.Now;
+        ahora = ahora.AddTicks(-(ahora.Ticks % TimeSpan.TicksPerSecond));
+        await bd.EnTransaccionAsync(async s =>
+        {
+            var existe = Convert.ToInt32(await s.EscalarAsync($"SELECT COUNT(*) FROM {Tabla} WHERE IdSociedad = ?", sociedad), CultureInfo.InvariantCulture) > 0;
+            if (!existe)
+                await s.EjecutarAsync($"INSERT INTO {Tabla} (IdSociedad, Activa, DiasAntes, TipoIva) VALUES (?, ?, ?, ?)", sociedad, r.Logico("Activa"), 0, ServicioWebHuespedes.TipoIvaPorDefecto);
+            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, Direccion = ?, DiasAntes = ?, TipoIva = ?, TextoMensaje = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
+                r.Logico("Activa"), direccion, Convert.ToInt32(r["DiasAntes"] ?? 0, CultureInfo.InvariantCulture),
+                Convert.ToInt32(r["TipoIva"] ?? ServicioWebHuespedes.TipoIvaPorDefecto, CultureInfo.InvariantCulture),
+                string.IsNullOrWhiteSpace(r.Texto("TextoMensaje")) ? null : r.Texto("TextoMensaje")!.Trim(), ahora, c.Actor.Nombre, sociedad);
+            // Con una clave nueva, sustituye a la guardada; vacía, se conserva.
+            if (!string.IsNullOrEmpty(clave))
+                await s.EjecutarAsync($"UPDATE {Tabla} SET ClaveProtegida = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(clave), sociedad);
+            return true;
+        });
+        return Resultado<RegistroMantenimiento>.Correcto((await LeerAsync(sociedad))!);
     }
 }
 
