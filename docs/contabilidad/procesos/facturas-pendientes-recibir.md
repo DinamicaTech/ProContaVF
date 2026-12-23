@@ -30,6 +30,7 @@ Al pie, la sección informativa «Subcuentas pendientes de revisar» (2026-12-11
 - 2026-12-11 11:52 · Validado por el propietario («Ok, probado. Puedes fusionar.», PR #334) con la copia ProConta-pendientes-revisar-01: la sección «Subcuentas pendientes de revisar», el asiento de ejemplo plegado y la columna «Motivo (Mayor)» quedan como están hechos.
 - 2026-12-11 11:55 · La opción Fin de ejercicio › «Facturas pendientes de recibir» y su pantalla pasan a llamarse «Provisión facturas» (menú, pestaña, título y paso del cierre), por plataforma/contenedor 2026-12-11 11:40; la descripción de los asientos de la 4009 no cambia.
 - 2026-12-17 09:25 · Si faltan las cuentas de facturas pendientes del ejercicio, la pantalla ya no dice «la base de datos no ha respondido»: enseña cuáles faltan y que se asignan con «Auto» en Parámetros y tablas › Ejercicios (contabilidad/procesos/cierre-ejercicio 2026-12-17 09:25). Hecho, pendiente de validar.
+- 2026-12-23 17:13 · Validado por el propietario el cambio del 2026-12-17 09:25 (PR #438): la causa real en vez de «la base de datos no ha respondido». No pudo probarlo en producción porque 2025 ya estaba cerrado.
 
 ## Requirements
 - 2026-11-13 11:52 · answer: ¿Rehacer o quitar las facturas pendientes de recibir? → P3. A
