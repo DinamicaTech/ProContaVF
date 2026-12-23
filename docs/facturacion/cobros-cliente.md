@@ -1,6 +1,6 @@
 ---
 title: Cobros del cliente en su ficha
-status: draft
+status: stable
 depends_on: [facturacion/remesas-sepa, norma43/remesas, terceros/pantallas, norma43/conciliacion]
 threads:
   - 2026-12-13 10:23 · Mostrar cobros en la ficha del cliente | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GNmFou1QR9CcNo3PgiXPDX8
@@ -21,7 +21,8 @@ Pestaña «Cobros» de la ficha del tercero, después de Ventas, con lo que ha c
 - 2026-12-13 11:00 · «Desenlazar la línea…» (un movimiento): borra su asiento con un motivo obligatorio, suelta las facturas que cobra y descarta su subcuenta de destino; si el asiento no se puede borrar, no toca nada. No vale para recibos, remesas, devoluciones (tienen «Deshacer explosión»), cobros de reservas de plataformas, ejercicios cerrados ni asientos del ERP compartidos o bloqueados: el error dice qué acción usar. La línea puede volver a tomar la misma 430 por sus palabras clave al reasignar.
 - 2026-12-13 11:00 · «Marcar como devuelto…» (un recibo de una remesa de ProContaVF generada, enviada o cargada que no esté devuelto): pide fecha y motivo y usa la misma marca manual que Remesas SEPA.
 
-- 2026-12-13 12:16 · Fusionada con el OK de Ronald («Puedes fusionar») sin validación en pantalla: el nodo sigue en borrador hasta que pruebe la pestaña (listas, cifras, «Desenlazar la línea…» y «Marcar como devuelto…»).
+- 2026-12-13 12:16 · [replaced by 2026-12-23 19:41] Fusionada con el OK de Ronald («Puedes fusionar») sin validación en pantalla: el nodo sigue en borrador hasta que pruebe la pestaña (listas, cifras, «Desenlazar la línea…» y «Marcar como devuelto…»).
+- 2026-12-23 19:41 · Validado por el propietario («Validado!»): el nodo deja de estar en borrador.
 
 ## Requirements
 - 2026-12-12 14:35 · Y una pestaña 'Cobros' que muestre los movimientos N43 enlazados con ese cliente que no sean SEPA y los recibos SEPA (mostrando estos si están conciliados o no) ?
@@ -31,3 +32,4 @@ Pestaña «Cobros» de la ficha del tercero, después de Ventas, con lo que ha c
 - 2026-12-13 10:50 · 5. Opción de marcar un recibo como devuelto. Opción de desenlazar una línea N43 (eliminar la subcuenta de destino y des-exportarla).
 - 2026-12-13 11:00 · Ok, adelante
 - 2026-12-13 12:16 · Puedes fusionar.
+- 2026-12-23 19:41 · Validado!
