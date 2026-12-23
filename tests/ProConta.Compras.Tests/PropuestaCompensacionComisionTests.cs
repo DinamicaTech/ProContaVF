@@ -201,7 +201,7 @@ public sealed class PropuestaCompensacionComisionTests
         Assert.Equal(ConfianzaCruce.Dudosa, p.Confianza);
         Assert.Equal(115.06m, p.Repartido);
         Assert.Equal(115.06m, Assert.Single(p.Lineas).Importe);
-        Assert.Contains("HMANULADA0 (-84,94 €) es el abono de una reserva anulada", p.Motivo, StringComparison.Ordinal);
+        Assert.Contains("HMANULADA0 (-84,94 €) es el abono de una reserva anulada cuya factura original (AIUC-9-ES-9) no está registrada", p.Motivo, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -214,4 +214,48 @@ public sealed class PropuestaCompensacionComisionTests
         Assert.Contains("Airbnb factura 194,22 € y la comisión prevista de Avaibook es 37,59 €", p.Motivo, StringComparison.Ordinal);
     }
 
+    private static ComisionPlataforma CargoSinTexto(int id, string documento, decimal importe, DateTime? fecha = null) =>
+        Comision(id, fecha ?? new DateTime(2026, 2, 24), importe) with { Numero = documento, Documento = documento, PdfSinReservas = true };
+
+    [Fact]
+    public void El_cargo_original_registrado_aparte_cubre_lo_que_el_abono_deja_sin_compensar()
+    {
+        // La factura mensual lleva 120 + 80 + 32,86 (sin factura de venta) − 149,73 (abono de una anulada): 83,13. El cargo original (149,73) va aparte.
+        var mensual = ComisionPdf(1, 83.13m, ("AIUC-1-ES-1", "HMBBBB0001", 120m), ("AIUC-3-ES-3", "HMBBBB0003", 80m), ("AIUC-8-ES-8", "HMSINVENTA", 32.86m),
+            ("AIUC-9-ES-9-CN-1", "HMANULADA0", -149.73m));
+        var original = CargoSinTexto(2, "AIUC-9-ES-9", 149.73m);
+        var ventas = new[] { VentaCodigo(1, "HMBBBB0001", 120m), VentaCodigo(3, "HMBBBB0003", 80m), Venta(4, new(2026, 2, 26), 149.73m) };
+        var r = Proponer(Airbnb, [original, mensual], ventas);
+        var pm = r.Single(x => x.IdRegistro == 1);
+        var po = r.Single(x => x.IdRegistro == 2);
+        // La mensual compensa 200 − 149,73 = 50,27 y deja los 32,86 de la reserva sin factura de venta en la 410 (por eso es dudosa).
+        Assert.Equal(ConfianzaCruce.Dudosa, pm.Confianza);
+        Assert.Equal(50.27m, pm.Repartido);
+        Assert.Contains("anula la factura AIUC-9-ES-9, registrada aparte", pm.Motivo, StringComparison.Ordinal);
+        // El cargo original cubre el resto de esas reservas, no la venta que casualmente tiene la misma comisión.
+        Assert.Equal(ConfianzaCruce.Segura, po.Confianza);
+        Assert.Equal(149.73m, po.Repartido);
+        Assert.DoesNotContain(po.Lineas, l => l.IdFactura == 4);
+        var porVenta = r.SelectMany(x => x.Lineas).GroupBy(l => l.IdFactura).ToDictionary(g => g.Key, g => g.Sum(l => l.Importe));
+        Assert.Equal(120m, porVenta[1]);
+        Assert.Equal(80m, porVenta[3]);
+    }
+
+    [Fact]
+    public void Una_factura_de_airbnb_con_el_pdf_sin_texto_no_se_cruza_por_fechas()
+    {
+        var p = Assert.Single(Proponer(Airbnb, [CargoSinTexto(1, "AIUC-5-ES-5", 42.78m)], [Venta(1, new(2026, 2, 20), 42.78m)]));
+        Assert.Equal(ConfianzaCruce.SinCruce, p.Confianza);
+        Assert.Empty(p.Lineas);
+        Assert.Contains("no trae texto", p.Motivo, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("AIUC-38731471-ES-2324551", "AIUC-38731471-ES-2324551")]
+    [InlineData(@"Airbnb\PlayaAIUC-57152699-ES-3460959.pdf", "AIUC-57152699-ES-3460959")]
+    [InlineData("aiuc-1-es-2-cn-1", "AIUC-1-ES-2-CN-1")]
+    [InlineData("AIUC52067818ES3152662", "AIUC-52067818-ES-3152662")]
+    [InlineData("F-2026/15", null)]
+    public void El_numero_de_airbnb_sale_del_numero_o_del_nombre_del_pdf(string texto, string? esperado) =>
+        Assert.Equal(esperado, CompensacionComision.DocumentoAirbnb(texto));
 }

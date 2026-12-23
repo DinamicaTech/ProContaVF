@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Globalization;
 using ProConta.Contabilidad.Asientos;
 using ProConta.Contabilidad.Plantillas;
@@ -57,7 +58,7 @@ public sealed record ResultadoCompensaciones(int Hechas, decimal Importe, IReadO
 /// Exportar una factura de comisión ya no la compensa; re-exportarla con otro importe o deshacer su exportación quita su compensación
 /// (<see cref="RevisarTrasExportacionAsync"/>). Las compensaciones de antes de la pantalla (asiento sin reparto) salen como «Sin factura de venta».
 /// </summary>
-public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IReloj? reloj = null)
+public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IReloj? reloj = null)
 {
     public const string CodigoProceso = "COMPENSACION";
     public const string PrefijoAnulacion = "Anulación: ";
@@ -178,12 +179,12 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             f => f.Entero("IdRegistro"), ctx.IdSociedadEjercicio, p.IdProveedor));
         var r = new List<ComisionPlataforma>();
         foreach (var id in ids)
-            if (await ComisionAsync(id, repartos) is { } c) r.Add(c);
+            if (await ComisionAsync(id, repartos, leerPdf: true) is { } c) r.Add(c);
         return r;
     }
 
     /// <summary>Estado de una factura de comisión exportada; null si no está exportada o su proveedor no es una plataforma.</summary>
-    private async Task<ComisionPlataforma?> ComisionAsync(int idRegistro, IReadOnlyList<RepartoComision>? repartos = null)
+    private async Task<ComisionPlataforma?> ComisionAsync(int idRegistro, IReadOnlyList<RepartoComision>? repartos = null, bool leerPdf = false)
     {
         var d = await bd.EjecutarAsync(s => LeerFacturaAsync(s, idRegistro));
         if (d is null) return null;
@@ -198,14 +199,31 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
         var antigua = vigente is not null && suyos.Count == 0;
         var c = new ComisionPlataforma(idRegistro, d.Numero, d.Fecha, b.Cuenta, b.Importe, vigente is null ? 0m : suyos.Sum(x => x.Importe),
             vigente?.IdAsiento, antigua, b.IdAsiento);
-        return c.PorCompensar ? c with { Reservas = await ReservasPdfAsync(d.Contexto, idRegistro) } : c;
+        if (!leerPdf) return c;
+        // Todas, no solo las que faltan por compensar: el abono de una ya compensada enlaza con su cargo original registrado aparte.
+        var (reservas, fichero) = await ReservasPdfAsync(d.Contexto, idRegistro);
+        var documento = DocumentoAirbnb(d.Numero) ?? DocumentoAirbnb(fichero);
+        return c with { Reservas = reservas, Documento = documento, PdfSinReservas = fichero is not null && reservas is null };
     }
+
+    [GeneratedRegex(@"AIUC-?(\d+)-?ES-?(\d+)(?:-?CN-?(\d+))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumeroAirbnb();
+
+    /// <summary>
+    /// El número de factura de Airbnb (AIUC-…) que lleva el texto (número registrado o nombre del PDF), con sus guiones aunque se registrara sin ellos
+    /// (AIUC52067818ES3152662); null si no lleva.
+    /// </summary>
+    internal static string? DocumentoAirbnb(string? texto) =>
+        texto is not null && NumeroAirbnb().Match(texto) is { Success: true } m
+            ? $"AIUC-{m.Groups[1].Value}-ES-{m.Groups[2].Value}" + (m.Groups[3].Success ? $"-CN-{m.Groups[3].Value}" : "")
+            : null;
 
     /// <summary>
     /// Líneas por reserva del PDF de la factura de comisión (Airbnb, <see cref="LectorComisionAirbnb"/>), con el PDF localizado como en la lista de
-    /// facturas de compra; null si no tiene PDF, no se encuentra, no se puede leer o no trae líneas de reserva (la propuesta usa entonces las fechas).
+    /// facturas de compra; null si no tiene PDF, no se encuentra, no se puede leer o no trae líneas de reserva (la propuesta usa entonces las fechas). Con
+    /// el nombre del PDF, si existe.
     /// </summary>
-    private async Task<IReadOnlyList<LineaComisionReserva>?> ReservasPdfAsync(ContextoSociedadEjercicio ctx, int idRegistro)
+    private async Task<(IReadOnlyList<LineaComisionReserva>? Lineas, string? Fichero)> ReservasPdfAsync(ContextoSociedadEjercicio ctx, int idRegistro)
     {
         var ruta = await bd.EjecutarAsync(async s =>
         {
@@ -218,17 +236,17 @@ public sealed class CompensacionComision(IBaseDatos bd, IMotorAsientos motor, IR
             var carpeta = ServicioFacturasCompra.CarpetaEjercicio(raiz, await RepositorioFacturasCompra.CarpetaComprasEjercicioAsync(s, ctx.IdSociedadEjercicio), ctx.Ejercicio);
             return ServicioFacturasCompra.LocalizarPdf(guardadas, raiz, carpeta);
         });
-        if (string.IsNullOrEmpty(ruta) || !File.Exists(ruta) || !ruta.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) return null;
+        if (string.IsNullOrEmpty(ruta) || !File.Exists(ruta) || !ruta.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) return (null, null);
         try
         {
             var lineas = LectorComisionAirbnb.LeerPdf(ruta);
-            return lineas.Count == 0 ? null : lineas;
+            return (lineas.Count == 0 ? null : lineas, Path.GetFileName(ruta));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or FormatException
                                      || e.GetType().Namespace?.StartsWith("UglyToad", StringComparison.Ordinal) == true)
         {
             // Un PDF dañado o protegido no impide proponer: la propuesta usa entonces las fechas y los importes.
-            return null;
+            return (null, null);
         }
     }
 
