@@ -80,11 +80,15 @@ public sealed class FacturaCompraTests
     }
 
     [Theory]
-    [InlineData("Mantenimiento anual de extintores y bocas de incendio del local", "Mantenimiento anual de extintores y")]
-    [InlineData("Reparación caldera", "Reparación caldera")]
+    [InlineData("Tarifa de servicio de anfitrión", "TarifaDeServicioDeAnfitrión")]
+    [InlineData("Mantenimiento anual de extintores y bocas de incendio del local", "MantenimientoAnualDeExtintoresYBocasDe")]
+    [InlineData("Reparación caldera", "ReparaciónCaldera")]
+    [InlineData("iPhone 15 de 128GB", "IPhone15De128GB")]
+    [InlineData("Servicio de limpieza - mayo, junio.", "ServicioDeLimpiezaMayoJunio")]
     [InlineData("Supercalifragilisticoespialidosoextraordinariamente largo", "Supercalifragilisticoespialidosoextraord")]
     [InlineData("  ", null)]
-    public void El_concepto_abreviado_se_corta_por_palabras_hasta_40_caracteres(string concepto, string? esperado)
+    [InlineData(" - ", null)]
+    public void El_concepto_abreviado_va_sin_espacios_con_inicial_mayuscula_y_cortado_por_palabras_hasta_40_caracteres(string concepto, string? esperado)
         => Assert.Equal(esperado, FacturaCompra.Abreviar(concepto));
 
     [Theory]

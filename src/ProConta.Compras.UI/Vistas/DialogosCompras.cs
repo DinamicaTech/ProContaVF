@@ -17,6 +17,28 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
     public int MostrarErrores(string titulo, IReadOnlyList<ProConta.Nucleo.Resultados.Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) =>
         ServicioMensajes.MostrarErrores(ventana(), titulo, errores, explicacion, opciones);
 
+    /// <summary>Dueño de un diálogo: la ventana activa si hay otra modal abierta (la lista «Textos clave de …»); si no, la de ProContaVF.</summary>
+    private Window? Dueno() => System.Windows.Interop.ComponentDispatcher.IsThreadModal
+        ? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? ventana()
+        : ventana();
+
+    /// <summary>
+    /// Muestra un diálogo sin bloquear ProContaVF (compras/pantallas 2026-12-23 08:15): flota sobre su dueño, se pone delante con lo que recibe del
+    /// PDF y la tarea termina al cerrarlo. Si ya hay una ventana modal abierta, el visor del PDF no se puede usar: se abre modal, como antes.
+    /// </summary>
+    private static VentanaFlotante Mostrar(DialogoProConta dialogo, Action<string> recibir)
+    {
+        if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) return VentanaFlotante.Terminada(dialogo.ShowDialog() == true);
+        var cerrada = dialogo.MostrarFlotante();
+        return new VentanaFlotante(cerrada, t =>
+        {
+            if (cerrada.IsCompleted) return;
+            if (dialogo.WindowState == WindowState.Minimized) dialogo.WindowState = WindowState.Normal;
+            dialogo.Activate();
+            if (!string.IsNullOrWhiteSpace(t)) recibir(t);
+        }, () => { if (!cerrada.IsCompleted) dialogo.Terminar(false); });
+    }
+
     public void Abrir(string ruta)
     {
         try
@@ -166,12 +188,13 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
         return dialogo.ShowDialog() == true ? nombre.Text.Trim() : null;
     }
 
-    public bool PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar,
+    public VentanaFlotante PedirTextoClave(string proveedor, string? cuenta, string? centro, string? abreviado, Func<string, bool, bool, bool, Task<string?>> guardar,
         string? textoInicial = null, string? soloCampo = null)
     {
-        var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = ventana(), Width = 560 };
+        var dialogo = new DialogoProConta { Title = "Añadir texto clave", Owner = Dueno(), Width = 560 };
         var texto = new TextBox { Text = (textoInicial ?? "").Trim(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = ProConta.Compras.Facturas.ReglasTextosClave.LongitudMaxima,
-            ToolTip = "Palabra o frase del PDF (o de su ruta) que identifica el gasto en las facturas de este proveedor; no distingue mayúsculas ni acentos" };
+            ToolTip = "Palabra o frase del PDF (o de su ruta) que identifica el gasto en las facturas de este proveedor; no distingue mayúsculas ni acentos. " +
+                      "Con esta ventana abierta, lo que selecciones en el PDF o en su ruta se escribe aquí" };
         CheckBox Casilla(string contenido, string? valor, string campo, double arriba) => new()
         {
             Content = contenido, IsChecked = valor is not null && soloCampo is null || soloCampo == campo, IsEnabled = valor is not null, Margin = new Thickness(0, arriba, 0, 0),
@@ -212,7 +235,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
             try
             {
                 var fallo = await guardar(texto.Text.Trim(), conCuenta.IsChecked == true, conCentro.IsChecked == true, conAbreviado.IsChecked == true);
-                if (fallo is null) dialogo.DialogResult = true;
+                if (fallo is null) dialogo.Terminar(true);
                 else Error(fallo);
             }
             finally
@@ -220,10 +243,15 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
                 aceptar.IsEnabled = true;
             }
         };
-        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        cancelar.Click += (_, _) => dialogo.Terminar(false);
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         dialogo.Loaded += (_, _) => texto.Focus();
-        return dialogo.ShowDialog() == true;
+        return Mostrar(dialogo, t =>
+        {
+            texto.Text = t.Trim();
+            texto.Focus();
+            texto.CaretIndex = texto.Text.Length;
+        });
     }
 
     public void VerTextosClaveProveedor(string proveedor, Func<Task<List<(ProConta.Compras.Facturas.TextoClaveCompra Texto, bool Coincide)>>> cargar,
@@ -407,7 +435,25 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
     public bool PedirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
         Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null)
     {
-        var dialogo = new DialogoProConta { Title = "Dar de alta el proveedor", Owner = ventana(), Width = 600 };
+        var (dialogo, _) = DialogoDatosProveedor(propuesta, motivo, urlEInforma, guardar, textoCuenta, flotante: false);
+        return dialogo.ShowDialog() == true;
+    }
+
+    public VentanaFlotante AbrirDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo, string? urlEInforma,
+        Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta = null)
+    {
+        var (dialogo, recibir) = DialogoDatosProveedor(propuesta, motivo, urlEInforma, guardar, textoCuenta, flotante: true);
+        return Mostrar(dialogo, recibir);
+    }
+
+    /// <summary>
+    /// Formulario del alta de proveedor y lo que hace con un texto seleccionado en el PDF o en su ruta (solo flotante): lo escribe en el último
+    /// campo de texto que tuvo el cursor (de entrada, la razón social).
+    /// </summary>
+    private (DialogoProConta Dialogo, Action<string> Recibir) DialogoDatosProveedor(ProConta.Compras.Proveedores.DatosAltaProveedor propuesta, string? motivo,
+        string? urlEInforma, Func<ProConta.Compras.Proveedores.DatosAltaProveedor, Task<string?>> guardar, string? textoCuenta, bool flotante)
+    {
+        var dialogo = new DialogoProConta { Title = "Dar de alta el proveedor", Owner = Dueno(), Width = 600 };
         TextBox Campo(string texto, int max, string ayuda) => new() { Text = texto, MaxLength = max, HorizontalAlignment = HorizontalAlignment.Stretch, ToolTip = ayuda };
         var nif = Campo(propuesta.Nif, 20, "NIF de la factura; un NIF extranjero lleva delante el código del país (FR…, DE…)");
         var razon = Campo(propuesta.RazonSocial, 150, "Tal como figura en la factura o en el registro mercantil");
@@ -507,7 +553,7 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
             {
                 var fallo = await guardar(new ProConta.Compras.Proveedores.DatosAltaProveedor(nif.Text.Trim(), razon.Text.Trim(), comercial.Text, direccion.Text, telefono.Text, email.Text,
                     codigoPostal.Text, zona));
-                if (fallo is null) dialogo.DialogResult = true;
+                if (fallo is null) dialogo.Terminar(true);
                 else Error(fallo);
             }
             finally
@@ -515,10 +561,25 @@ public sealed class DialogosCompras(Func<Window?> ventana, ISelectorTerceros ter
                 aceptar.IsEnabled = true;
             }
         };
-        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        cancelar.Click += (_, _) => dialogo.Terminar(false);
         dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
         dialogo.Loaded += (_, _) => (string.IsNullOrWhiteSpace(razon.Text) ? razon : (UIElement)aceptar).Focus();
-        return dialogo.ShowDialog() == true;
+        // Flotante: lo seleccionado en el PDF o en su ruta va al último campo de texto con el cursor (compras/pantallas 2026-12-23 08:15).
+        var destino = razon;
+        foreach (var campo in new[] { nif, razon, comercial, direccion, codigoPostal, telefono, email })
+        {
+            campo.GotKeyboardFocus += (_, _) => destino = campo;
+            if (flotante) campo.ToolTip = $"{campo.ToolTip}. Con el cursor aquí, lo que selecciones en el PDF o en su ruta se escribe en este campo";
+        }
+        void Recibir(string t)
+        {
+            var valor = ReferenceEquals(destino, nif) ? new string(t.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant() : t.Trim();
+            if (valor.Length > destino.MaxLength && destino.MaxLength > 0) valor = valor[..destino.MaxLength];
+            destino.Text = valor;
+            destino.Focus();
+            destino.CaretIndex = destino.Text.Length;
+        }
+        return (dialogo, Recibir);
     }
 
     public string? PedirMotivoAjuste(string explicacion)

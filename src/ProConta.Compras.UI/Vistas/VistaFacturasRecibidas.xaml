@@ -40,8 +40,9 @@
   </UserControl.InputBindings>
 
   <DockPanel>
-    <!-- Cabecera: título, pestañas de la lista, búsqueda, filtros y trabajo en curso -->
-    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+    <!-- Cabecera: título, pestañas de la lista, búsqueda, filtros y trabajo en curso. Con «Añadir texto clave» o el alta del proveedor
+         abiertos, la cabecera, la lista y la ficha quedan bloqueadas y solo se usa el visor (compras/pantallas 2026-12-23 08:15) -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8" IsEnabled="{Binding SinVentanaAbierta}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="{Binding TextoOcupado}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,12,0"
@@ -124,7 +125,7 @@
       </Grid.ColumnDefinitions>
 
       <!-- Lista -->
-      <pc:VistaEstado x:Name="ZonaLista" Grid.Column="0" Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}"
+      <pc:VistaEstado x:Name="ZonaLista" Grid.Column="0" IsEnabled="{Binding SinVentanaAbierta}" Estado="{Binding Estado}" Titulo="{Binding TituloEstado}" Mensaje="{Binding MensajeEstado}"
                       TextoAccion="{Binding AccionEstado}" ComandoAccion="{Binding ComandoEstado}">
         <pc:VistaEstado.ContextMenu>
           <ContextMenu>
@@ -206,7 +207,7 @@
              ToolTip="Arrastra para cambiar el ancho de la lista (el visor gana o pierde ese espacio); doble clic o Inicio: ancho de fábrica; con el foco, ← → ajustan. Se guarda para ti." />
 
       <!-- Ficha de la factura activa -->
-      <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}">
+      <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}" IsEnabled="{Binding SinVentanaAbierta}">
       <!-- Botones de la ficha (compras/pantallas 2026-11-06 12:10): con cambios, Cancelar, Guardar y Guardar y exportar (en una
            exportada, Cancelar y Guardar y re-exportar, sin Guardar solo); sin cambios, Exportar o Deshacer exportación. -->
       <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="14,8"
@@ -515,9 +516,13 @@
                             <TextBlock Text="{Binding NombreCuentaGasto}" ToolTip="{Binding NombreCuentaGasto}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
                           </DockPanel>
                           <!-- Marca «por texto clave» (compras/pantallas 2026-12-22, opción B): un clic abre ese texto clave para cambiarlo -->
-                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaCuenta}"
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="{Binding MarcaCuenta}"
                                   Command="{Binding VerTextosClaveCommand}" CommandParameter="cuenta" Visibility="{Binding HayMarcaCuenta, Converter={StaticResource Visible}}"
                                   ToolTip="La cuenta de gasto la ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
+                          <!-- «Asignar por texto clave» (compras/pantallas 2026-12-23 08:15): el campo tiene valor y no lo ha puesto un texto clave -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="Asignar por texto clave"
+                                  Command="{Binding AsignarTextoClaveCommand}" CommandParameter="cuenta" Visibility="{Binding VerAsignarCuenta, Converter={StaticResource Visible}}"
+                                  ToolTip="Crea un texto clave del proveedor que asigne esta cuenta de gasto: escribe o selecciona en el PDF (o en su ruta) un texto que solo salga en las facturas de este gasto" />
                           <TextBlock Text="Centro de coste" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding CentrosCoste}" SelectedItem="{Binding CentroCoste}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True" Margin="0,0,0,8"
                                     Tag="centro" GotKeyboardFocus="CampoClave_GotKeyboardFocus"
@@ -533,6 +538,10 @@
                           <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="{Binding MarcaCentro}"
                                   Command="{Binding VerTextosClaveCommand}" CommandParameter="centro" Visibility="{Binding HayMarcaCentro, Converter={StaticResource Visible}}"
                                   ToolTip="El centro de coste lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
+                          <!-- «Asignar por texto clave» (compras/pantallas 2026-12-23 08:15): el campo tiene valor y no lo ha puesto un texto clave -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,-6,0,6" Content="Asignar por texto clave"
+                                  Command="{Binding AsignarTextoClaveCommand}" CommandParameter="centro" Visibility="{Binding VerAsignarCentro, Converter={StaticResource Visible}}"
+                                  ToolTip="Crea un texto clave del proveedor que asigne este centro de coste: escribe o selecciona en el PDF (o en su ruta) un texto que solo salga en las facturas de este centro" />
                           <TextBlock Text="Forma de pago" Style="{StaticResource Etiqueta.Campo}" />
                           <ComboBox ItemsSource="{Binding FormasPago}" SelectedItem="{Binding FormaPago}" IsEnabled="{Binding Editable}" pc:ComboFiltro.Activo="True"
                                     ToolTip="Al guardar, pasa a ser la forma de pago del proveedor; escribe parte del nombre para filtrar la lista" />
@@ -679,6 +688,10 @@
                           <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="{Binding MarcaAbreviado}"
                                   Command="{Binding VerTextosClaveCommand}" CommandParameter="abreviado" Visibility="{Binding HayMarcaAbreviado, Converter={StaticResource Visible}}"
                                   ToolTip="El concepto abreviado lo ha puesto este texto clave del proveedor al leer el PDF. Clic: lo abre para cambiarlo" />
+                          <!-- «Asignar por texto clave» (compras/pantallas 2026-12-23 08:15): el campo tiene valor y no lo ha puesto un texto clave -->
+                          <Button Style="{StaticResource Boton.Enlace}" FontSize="10.5" HorizontalAlignment="Left" Margin="0,2,0,0" Content="Asignar por texto clave"
+                                  Command="{Binding AsignarTextoClaveCommand}" CommandParameter="abreviado" Visibility="{Binding VerAsignarAbreviado, Converter={StaticResource Visible}}"
+                                  ToolTip="Crea un texto clave del proveedor que asigne este concepto abreviado: escribe o selecciona en el PDF (o en su ruta) un texto que solo salga en las facturas con este concepto" />
                         </StackPanel>
                       </Border>
 

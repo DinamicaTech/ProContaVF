@@ -9,7 +9,7 @@ using ProConta.UI.Base.Comandos;
 namespace ProConta.UI.Base.Controles;
 
 /// <summary>
-/// Diálogo modal con el aspecto de las maquetas: título, contenido y botones al pie. Esc o el aspa cierran sin cambios.
+/// Diálogo (modal o, con <see cref="MostrarFlotante"/>, flotante) con el aspecto de las maquetas: título, contenido y botones al pie. Esc o el aspa cierran sin cambios.
 /// Los cuadros de mensaje se reservan para errores que bloquean y piden una decisión (docs/plataforma/ui-base.md).
 /// </summary>
 public class DialogoProConta : Window
@@ -44,11 +44,35 @@ public class DialogoProConta : Window
     {
         // WindowStartupLocation no es propiedad de dependencia: no puede ir en el estilo.
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        CerrarCommand = new ComandoDelegado(() => { DialogResult = false; });
-        AceptarCommand = new ComandoDelegado(() => { DialogResult = true; });
+        CerrarCommand = new ComandoDelegado(() => Terminar(false));
+        AceptarCommand = new ComandoDelegado(() => Terminar(true));
+        Closed += (_, _) => { _cerrado = true; _flotante?.TrySetResult(_aceptado); };
         MaximizarCommand = new ComandoDelegado(Maximizar, () => Redimensionable);
     }
 
+
+    private TaskCompletionSource<bool>? _flotante;
+    private bool _aceptado, _cerrado;
+
+    /// <summary>
+    /// Muestra el diálogo sin bloquear el resto de ProContaVF (compras/pantallas 2026-12-23 08:15): flota sobre su ventana dueña (no «siempre
+    /// encima» de Windows) y la tarea termina al cerrarlo, con true si se aceptó. Quien lo abre decide qué queda bloqueado mientras tanto.
+    /// </summary>
+    public Task<bool> MostrarFlotante()
+    {
+        _flotante = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Show();
+        return _flotante.Task;
+    }
+
+    /// <summary>Cierra aceptando o no: en un diálogo modal fija DialogResult; en uno flotante (<see cref="MostrarFlotante"/>), lo cierra.</summary>
+    public void Terminar(bool aceptado)
+    {
+        if (_cerrado) return;
+        if (_flotante is null) { DialogResult = aceptado; return; }
+        _aceptado = aceptado;
+        Close();
+    }
 
     private SizeToContent _ajusteAntes = SizeToContent.Manual;
 
@@ -116,7 +140,7 @@ public class DialogoProConta : Window
         base.OnKeyDown(e);
         if (e.Handled || e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None) return;
         e.Handled = true;
-        DialogResult = false;
+        Terminar(false);
     }
 
     public override void OnApplyTemplate()
