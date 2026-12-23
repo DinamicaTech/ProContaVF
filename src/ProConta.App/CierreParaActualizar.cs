@@ -266,11 +266,20 @@ internal static class CierreParaActualizar
                 DialogResult = true;
                 return;
             }
-            var equipos = BloqueoAccess.Equipos(_rutaBd)
-                .Select(e => string.Equals(e, Environment.MachineName, StringComparison.OrdinalIgnoreCase) ? e + " (este equipo)" : e).ToList();
-            Texto.Text = "Para actualizar la base de datos nadie más puede tenerla abierta. He avisado a los demás puestos: ProContaVF se cerrará en ellos " +
-                "en como mucho un minuto, o antes si pulsan «Cerrar ahora». En cuanto la suelten, actualizo sin que hagas nada." +
-                (equipos.Count == 0 ? "" : $"{Environment.NewLine}{Environment.NewLine}Siguen dentro: {string.Join(", ", equipos)}.");
+            var equipos = BloqueoAccess.Equipos(_rutaBd);
+            var otros = equipos.Where(e => !string.Equals(e, Environment.MachineName, StringComparison.OrdinalIgnoreCase)).ToList();
+            // El aviso solo cierra ProContaVF: si la tiene un programa de este equipo (Access, el conector…), se dice cuál (2026-12-23).
+            var locales = ProgramasEnEsteEquipo.Describir(ProgramasEnEsteEquipo.Leer(), _rutaBd, Environment.ProcessId);
+            var texto = "Para actualizar la base de datos nadie más puede tenerla abierta. He avisado a los demás puestos: ProContaVF se cerrará en ellos " +
+                "en como mucho un minuto, o antes si pulsan «Cerrar ahora». En cuanto la suelten, actualizo sin que hagas nada.";
+            if (otros.Count > 0) texto += $"{Environment.NewLine}{Environment.NewLine}Otros equipos que siguen dentro: {string.Join(", ", otros)}.";
+            if (locales.Count > 0)
+                texto += $"{Environment.NewLine}{Environment.NewLine}En este equipo ({Environment.MachineName}) la puede tener abierta: {string.Join("; ", locales)}. " +
+                    "El aviso no cierra estos programas: ciérralos tú (guarda antes si tenías algo a medias).";
+            else if (otros.Count == 0)
+                texto += $"{Environment.NewLine}{Environment.NewLine}No veo a nadie dentro, pero la base de datos sigue ocupada: puede ser una copia de seguridad o un antivirus que la está leyendo; " +
+                    "suele soltarla en unos segundos.";
+            Texto.Text = texto;
             Detalle.Text = DateTime.Now - _inicio > TimeSpan.FromSeconds(90)
                 ? "Ya ha pasado más de un minuto. Si un equipo sigue en la lista, puede que tenga una versión anterior de ProContaVF (que no atiende el aviso), " +
                   "un diálogo de Windows abierto o que se haya colgado: ciérralo a mano en ese equipo. Access no siempre borra de la lista a quien ya ha salido, " +
