@@ -901,14 +901,21 @@ public partial class VentanaPrincipal : Window
         var abrirCertificados = new ComandoDelegado(() => _ = AbrirCertificadosAsync());
         // Aplicación del resultado (contabilidad/procesos/aplicacion-resultado, fase 2): el resultado del ejercicio anterior (129) a la 121, a reserva
         // legal, a dividendos (un reparto con cargo a la 129) y a voluntarias, como lote regenerable.
+        var servicioAplicacion = new ProConta.Contabilidad.Dividendos.ServicioAplicacionResultado(bd, new MotorAsientosAccess(bd), cuentas, servicioDividendos,
+            () => autorizador.PuedeAsync(Acciones.Dividendos));
         _aplicacionResultado = new ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado(
-            new ProConta.Contabilidad.UI.Dividendos.ContextoAplicacionResultado(
-                new ProConta.Contabilidad.Dividendos.ServicioAplicacionResultado(bd, new MotorAsientosAccess(bd), cuentas, servicioDividendos, () => autorizador.PuedeAsync(Acciones.Dividendos)),
-                contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
+            new ProConta.Contabilidad.UI.Dividendos.ContextoAplicacionResultado(servicioAplicacion, contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
             {
                 VerAsiento = id => _mayor.VerAsientoAsync(id),
                 AbrirMayor = cuentasMayor => _mayor.Abrir(cuentasMayor),
                 AbrirRepartos = () => _dividendos.Abrir(),
+                // Acta de la junta ordinaria (contabilidad/procesos/aplicacion-resultado/acta-junta-ordinaria): aprueba las cuentas anuales, la gestión
+                // del administrador y la aplicación grabada; se guarda en Documentos como Acta para el libro de actas.
+                Actas = new ProConta.Contabilidad.Dividendos.ServicioActaJunta(bd, servicioAplicacion, pdf => ProConta.Informes.InformeLegalizacion.ContarPaginas(pdf)),
+                HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),
+                AbrirFichero = abrirFichero,
+                PedirDatosActa = p => ProConta.Contabilidad.UI.Dividendos.ModuloAplicacionResultado.PedirDatosActa(this, p),
+                ElegirPdf = titulo => new ProConta.Contabilidad.UI.Dividendos.DialogosRepartoDividendos(() => this).ElegirPdf(titulo),
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirAplicacion = new ComandoDelegado(() => _aplicacionResultado.Abrir());
@@ -1215,7 +1222,7 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Fin de trimestre › Liquidación de IVA: el asiento del trimestre, ajustado al importe del 303 presentado, que activa el trimestre siguiente",
                 abrirLiquidacionIva, EsNieta: true),
             new OpcionNavegacion("Fin de ejercicio", null, true, false,
-                "Procesos contables que se hacen al terminar el año, en este orden: amortización, provisión de facturas, céntimos residuales, prorrata, liquidación del IVA del 4T, Impuesto sobre Sociedades y cierre; y, en el ejercicio siguiente, la aplicación del resultado, las cuentas anuales y la legalización de los libros. " +
+                "Procesos contables que se hacen al terminar el año, en este orden: amortización, provisión de facturas, céntimos residuales, prorrata, liquidación del IVA del 4T, Impuesto sobre Sociedades y cierre; y, en el ejercicio siguiente, la aplicación del resultado, las cuentas anuales, el acta de la junta ordinaria y la legalización de los libros. " +
                 "El Cierre del ejercicio tiene una comprobación previa que dice qué falta de cada paso",
                 abrirCierreEjercicio, EsHija: true),
             new OpcionNavegacion("Amortización de activos", null, true, false,
@@ -1254,6 +1261,10 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Fin de ejercicio › Cuentas anuales: balance y pérdidas y ganancias del modelo pymes del Registro Mercantil, con el ejercicio anterior y la clave oficial de cada partida, " +
                 "las comprobaciones del Registro (activo igual a patrimonio neto y pasivo, mismo resultado, subcuentas sin partida), las subcuentas de cada partida y el PDF de las páginas del modelo",
                 abrirCuentasAnuales, EsNieta: true),
+            new OpcionNavegacion("Acta de la junta ordinaria", null, true, false,
+                "Procesos contables › Fin de ejercicio › Acta de la junta ordinaria: con la aplicación del resultado confirmada y el PDF de las cuentas anuales, genera el acta de la junta " +
+                "general ordinaria que aprueba las cuentas, la gestión del administrador y la aplicación del resultado, y la guarda en Documentos como Acta para el libro de actas",
+                new ComandoDelegado(() => _ = _aplicacionResultado.AbrirYGenerarActaAsync()), EsNieta: true),
             new OpcionNavegacion("Legalización de libros", null, true, false,
                 "Procesos contables › Fin de ejercicio › Legalización de libros: genera DIARIO_001.pdf (libro Diario con suma y sigue), INV_CUEN_001.pdf (balance inicial, sumas y saldos " +
                 "trimestrales, inventario de cierre y cuentas anuales) y ACTASCON_001.pdf (las actas firmadas de las juntas del año) del ejercicio cerrado, con sus huellas SHA-256, " +

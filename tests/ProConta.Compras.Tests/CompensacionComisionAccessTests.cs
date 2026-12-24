@@ -178,6 +178,40 @@ public sealed class CompensacionComisionAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Una_reserva_de_la_plataforma_facturada_a_su_propio_cliente_sale_y_se_compensa_contra_su_430()
+    {
+        await EmpresaAsync();
+        var prov = await PlataformaAsync();
+        await SerieVentasAsync();
+        var v1 = await VentaAsync("1", 300m, 45m, new DateTime(2026, 6, 2), new DateTime(2026, 6, 5));
+        // La reserva 2 es de la misma plataforma (su origen de venta), pero facturada a un cliente propio con la 4300002.
+        var v2 = await VentaAsync("2", 200m, 21.19m, new DateTime(2026, 6, 10), new DateTime(2026, 6, 12));
+        var cuentas = new CatalogoCuentasAccess(Bd);
+        Assert.True((await cuentas.AltaAsync(_ctx, new AltaCuenta("4300002", "Cliente propio ficticio", EsImputable: true))).EsCorrecto);
+        var identidad = (await cuentas.ResolverAsync(_ctx, "4300002")).Valor.IdIdentidadContable;
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO Terceros (Nombre, Activo, Version) VALUES (?, ?, ?)", "Cliente propio ficticio", true, 0);
+            var t = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO Clientes (IdCliente, IdTercero, Activo) VALUES (?, ?, ?)", t, t, true);
+            await s.EjecutarAsync("INSERT INTO CuentasClientesSociedad (IdCliente, IdSociedad, Clase, IdIdentidadContable) VALUES (?, ?, ?, ?)", t, "T01", "CLIENTE", identidad);
+            await s.EjecutarAsync("UPDATE Facturas SET IdCliente = ? WHERE IdFactura = ?", t, v2);
+            return 0;
+        });
+        var f = await ExportarAsync(await FacturaAsync(prov));
+
+        var datos = await LeerAsync(prov);
+        Assert.Equal("4300002", datos.Ventas.Single(v => v.IdFactura == v2).Cuenta430);
+        Assert.Equal("4300001", datos.Ventas.Single(v => v.IdFactura == v1).Cuenta430);
+
+        var r = await Compensacion().CompensarAsync(f.IdRegistro, [new LineaCruce(v1, 45m), new LineaCruce(v2, 21.19m)], _actor);
+        Assert.True(r.EsCorrecto, r.Error?.ToString());
+        Assert.Equal(-45m, await SaldoAsync("4300001"));
+        Assert.Equal(-21.19m, await SaldoAsync("4300002"));
+        Assert.Equal(0m, await SaldoAsync(prov.Cuenta));
+    }
+
+    [Fact]
     public async Task Exportar_la_comision_ya_no_la_compensa_y_queda_como_propuesta_segura()
     {
         await EmpresaAsync();

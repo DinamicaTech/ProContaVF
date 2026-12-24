@@ -8,7 +8,7 @@ namespace ProConta.Compras.Facturas;
 /// plataforma descuenta del cobro además de la comisión (Booking 1,3 %; lo factura con la comisión). <paramref name="CobroTrasSalida"/>: la fecha
 /// de la estancia que cuenta es la salida (Booking) y no la entrada (Airbnb).
 /// </summary>
-public sealed record PlataformaComision(int IdProveedor, string Nombre, int IdCliente, string? Cuenta430, decimal CargoCobro, bool CobroTrasSalida);
+public sealed record PlataformaComision(int IdProveedor, string Nombre, int IdCliente, string? Cuenta430, decimal CargoCobro, bool CobroTrasSalida, int? IdOrigen = null);
 
 /// <summary>
 /// Factura de comisión exportada de una plataforma. <paramref name="Importe"/>: lo que su asiento llevó a la 410 (total menos retención; negativo
@@ -46,7 +46,7 @@ public enum EstadoComision { SinCompensar, Parcial, Compensada, SinFacturaVenta 
 /// </summary>
 public sealed record VentaPlataforma(int IdFactura, string Numero, DateTime Fecha, string Nombre, string Reservas, int? IdActivo, DateTime? Entrada, DateTime? Salida,
     DateTime? Referencia, decimal Total, decimal Cobrado, decimal Prevista, decimal Compensado, IReadOnlyList<int> LineasN43,
-    DateTime? PeriodoDesde = null, DateTime? PeriodoHasta = null)
+    DateTime? PeriodoDesde = null, DateTime? PeriodoHasta = null, string? Cuenta430 = null)
 {
     /// <summary>Lo que queda vivo en la 430: total menos lo cobrado y lo compensado.</summary>
     public decimal Pendiente => Total - Cobrado - Compensado;
@@ -393,6 +393,21 @@ public static class ReglasPropuestaComision
         return resto <= Tolerancia
             ? new(c.IdRegistro, ConfianzaCruce.Segura, origen + ": cubre lo que esa factura no llegó a compensar de sus reservas.", lineas)
             : new(c.IdRegistro, ConfianzaCruce.Dudosa, origen + $": a sus reservas solo les faltan {Imp(c.Importe - resto)}; el resto ({Imp(resto)}) se queda en la 410.", lineas);
+    }
+
+    /// <summary>
+    /// Reservas del PDF de la factura de comisión que no se pueden repartir porque no tienen factura de venta (2026-12-23): por código, su comisión neta
+    /// (facturas menos notas de crédito; negativa en el abono de una reserva anulada). Las anuladas dentro de la misma factura (neto 0) no salen.
+    /// </summary>
+    public static IReadOnlyList<(string Codigo, decimal Neto)> SinFacturaDeVenta(ComisionPlataforma c, IReadOnlyList<VentaPlataforma> ventas)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        ArgumentNullException.ThrowIfNull(ventas);
+        if (c.Reservas is not { Count: > 0 } reservas) return [];
+        return reservas.GroupBy(l => l.Codigo, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Codigo: g.Key, Neto: g.Sum(l => l.Importe)))
+            .Where(x => x.Neto != 0m && !ventas.Any(v => TieneCodigo(v.Reservas, x.Codigo)))
+            .ToList();
     }
 
     private static bool TieneCodigo(string reservas, string codigo) =>

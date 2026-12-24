@@ -203,6 +203,26 @@ public sealed class CobrosPlataformasN43AccessTests : IDisposable
     }
 
     [Fact]
+    public async Task En_Booking_el_reparto_ya_lleva_el_cargo_por_cobrar_y_no_se_resta_dos_veces()
+    {
+        await PrepararAsync();
+        // B1 (529,20; comisión 79,38): su factura de comisión de Booking le cargó la comisión más el 1,3 % de cargo (6,88) = 86,26.
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO FacturasCompra (Sociedad, Ejercicio, NumeroFactura, Fecha, ImporteTotal, MD5, Pagada, Exportada, Duplicada, InversionSujetoPasivo) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", "T01", 2026, "BK-1", new DateTime(2026, 6, 16), 86.26m, "md5-bk", false, true, false, false);
+            var compra = await s.UltimoIdAsync();
+            await s.EjecutarAsync("INSERT INTO RepartosComision (IdRegistro, IdFactura, Importe, Importe410) VALUES (?, ?, ?, ?)", compra, _facturas["B1"], 86.26m, 86.26m);
+            return 0;
+        });
+
+        var p = await Servicio.ProponerAsync("T01", new DateTime(2026, 5, 1), new DateTime(2026, 5, 31));
+
+        Assert.Equal(442.94m, p.Facturas[_facturas["B1"]].Esperado);
+        Assert.Single(p.Cruces, c => c.Tipo == TipoCrucePlataforma.Agrupado);
+    }
+
+    [Fact]
     public async Task Un_cruce_cuya_linea_se_enlazo_mientras_tanto_se_rechaza_entero()
     {
         var ids = await PrepararAsync();
