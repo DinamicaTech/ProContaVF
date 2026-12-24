@@ -29,6 +29,16 @@ public sealed record FacturaGenerada(int IdFactura, string Programada, DateTime 
 /// Resultado de un lote (RF-PRO-03, 04): lo creado y las incidencias de cada programada, que no detienen a las demás.
 /// Una factura que no se ha podido validar queda como borrador y se valida después desde Facturas.
 /// </summary>
+/// <summary>
+/// Última cuota de una programada cuyo contrato se da de baja a mitad de periodo (facturacion/contratos/baja-de-contrato 2026-12-23): la factura
+/// del vencimiento pendiente se crea con el periodo recortado a <paramref name="Hasta"/> y cada línea al precio × <paramref name="Dias"/> /
+/// <paramref name="DiasPeriodo"/>, redondeado al céntimo con el medio céntimo hacia arriba. Queda siempre en borrador, aunque la programada valide.
+/// </summary>
+public sealed record UltimaCuota(DateTime Hasta, int Dias, int DiasPeriodo, string Descripcion)
+{
+    public decimal Prorratear(decimal precio) => Math.Round(precio * Dias / DiasPeriodo, 2, MidpointRounding.AwayFromZero);
+}
+
 public sealed record ResultadoLote(int IdLote, IReadOnlyList<FacturaGenerada> Facturas, IReadOnlyList<string> Incidencias)
 {
     public bool SinIncidencias => Incidencias.Count == 0;
@@ -341,6 +351,13 @@ public sealed class ServicioProgramadas
         GenerarLoteAsync(contexto, hasta, _ => hasta, ids, actor, avance);
 
     /// <summary>
+    /// Genera en borrador solo el próximo vencimiento de una programada (el que haya hasta <paramref name="hasta"/>) como última cuota prorrateada
+    /// de un contrato que se da de baja. No toca la plantilla: las cuotas ya emitidas y la programación siguen como estaban.
+    /// </summary>
+    public Task<Resultado<ResultadoLote>> GenerarUltimaCuotaAsync(ContextoSociedadEjercicio contexto, DateTime hasta, int id, UltimaCuota cuota, Actor actor) =>
+        GenerarLoteAsync(contexto, hasta, _ => hasta, [id], actor, null, cuota);
+
+    /// <summary>
     /// «Generar las seleccionadas» (facturacion/programadas 2026-12-03 19:35): emite sin más pasos las programadas elegidas,
     /// cada una con lo vencido hasta hoy o, si no tiene nada vencido, con su próximo vencimiento aunque sea futuro
     /// (<see cref="HastaSeleccion"/>). Por lo demás es el mismo lote que <see cref="GenerarAsync"/>.
@@ -356,7 +373,7 @@ public sealed class ServicioProgramadas
     }
 
     private async Task<Resultado<ResultadoLote>> GenerarLoteAsync(ContextoSociedadEjercicio contexto, DateTime hasta, Func<FacturaProgramada, DateTime> hastaDe, IReadOnlyList<int> ids, Actor actor,
-        Action<int, string, string>? avance)
+        Action<int, string, string>? avance, UltimaCuota? ultimaCuota = null)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<ResultadoLote>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para generar facturas programadas.", null, null, "Pídeselo a quien administra los permisos."));
@@ -385,7 +402,7 @@ public sealed class ServicioProgramadas
             var avanceProgramada = avance is null ? null : new Action<string, string>((rotulo, paso) => avance(numero, rotulo, paso));
             try
             {
-                await GenerarProgramadaAsync(id, hastaDe, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias, avanceProgramada);
+                await GenerarProgramadaAsync(id, hastaDe, idLote, contexto.Ejercicio, ejercicios, veriFactu, actor, generadas, incidencias, avanceProgramada, ultimaCuota);
             }
             catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException)
             {
@@ -409,10 +426,11 @@ public sealed class ServicioProgramadas
     }
 
     private async Task GenerarProgramadaAsync(int id, Func<FacturaProgramada, DateTime> hastaDe, int idLote, int destino, IReadOnlyList<SociedadEjercicio> ejercicios, bool veriFactu, Actor actor,
-        List<FacturaGenerada> generadas, List<string> incidencias, Action<string, string>? avance = null)
+        List<FacturaGenerada> generadas, List<string> incidencias, Action<string, string>? avance = null, UltimaCuota? ultimaCuota = null)
     {
         var hasta = DateTime.MinValue;
-        for (var n = 0; n < MaximoPorProgramada; n++)
+        // Una última cuota es un solo vencimiento.
+        for (var n = 0; n < (ultimaCuota is null ? MaximoPorProgramada : 1); n++)
         {
             var p = await ObtenerAsync(id);
             if (p is null) { incidencias.Add($"{FacturaProgramada.RotuloDe(id)}: ya no existe."); return; }
@@ -449,6 +467,7 @@ public sealed class ServicioProgramadas
                     if (!serie.EsCorrecto) return Resultado<FacturaVenta>.Fallo(serie.Errores);
                     var fecha = FechaEmisionFactura.Calcular(_reloj.Ahora, destino, null, await RepositorioFacturas.UltimaFechaSerieAsync(s, serie.Valor.IdSerie), veriFactu);
                     var (desde, hastaPeriodo) = p.Periodo(indice);
+                    if (ultimaCuota is not null) hastaPeriodo = ultimaCuota.Hasta.Date;
                     // Revisión IPC/IRAV (facturacion/contratos 2026-12-04 19:12): la primera factura con periodo desde la fecha de efecto ya
                     // lleva la renta nueva, se haya avisado o no; los precios de la programada cambian en esta misma transacción.
                     var revisadas = await RepositorioRevisiones.AplicarAntesDeGenerarAsync(s, p, desde ?? vencimiento, actor, _reloj.Ahora, incidencias);
@@ -477,9 +496,16 @@ public sealed class ServicioProgramadas
                         var copia = LineasProgramada.Copiar(l);
                         copia.Nombre = MarcadoresPeriodo.Sustituir(copia.Nombre, desde, hastaPeriodo);
                         copia.Descripcion = MarcadoresPeriodo.Sustituir(copia.Descripcion, desde, hastaPeriodo);
+                        if (ultimaCuota is not null)
+                        {
+                            copia.PrecioUnitario = ultimaCuota.Prorratear(copia.PrecioUnitario);
+                            copia.Descripcion = ultimaCuota.Descripcion;
+                            copia.Recalcular();
+                        }
                         f.AnadirLinea(copia);
                     }
-                    f.Anotar(ahora, actor.Nombre, $"Generada por la programada {p.Rotulo}, vencimiento del {vencimiento:dd/MM/yyyy} (lote {idLote})");
+                    f.Anotar(ahora, actor.Nombre, $"Generada por la programada {p.Rotulo}, vencimiento del {vencimiento:dd/MM/yyyy} (lote {idLote})" +
+                        (ultimaCuota is null ? "" : $"; última cuota por la baja del contrato: {ultimaCuota.Dias} de {ultimaCuota.DiasPeriodo} días"));
                     var idFactura = await RepositorioFacturas.InsertarAsync(s, f);
                     await RepositorioProgramadas.MarcarOrigenAsync(s, idFactura, p.IdFacturaProgramada, idLote, vencimiento);
                     await RepositorioRevisiones.MarcarAplicadasAsync(s, revisadas, idFactura, f.Rotulo, actor, ahora);
@@ -508,7 +534,7 @@ public sealed class ServicioProgramadas
 
             var creada = resultado.Valor;
             var validada = false;
-            if (p.AlGenerar == AlGenerar.Validar)
+            if (p.AlGenerar == AlGenerar.Validar && ultimaCuota is null)
             {
                 avance?.Invoke(p.Rotulo, veriFactu ? "Validando y esperando respuesta de la AEAT" : "Validando y contabilizando");
                 var v = await _facturas.ValidarAsync(creada.IdFactura, creada.Version, actor);

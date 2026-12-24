@@ -96,7 +96,9 @@ public sealed record TerceroContrato(int Id, string Nombre, string? Nif, bool Es
 
 /// <summary>Todo lo que el documento toma de fuera del contrato.</summary>
 public sealed record DatosContrato(
-    TipoContrato Tipo, SociedadContrato Sociedad, ActivoContrato? Activo, IReadOnlyDictionary<int, TerceroContrato> Terceros, string? ClaseFormaPago)
+    TipoContrato Tipo, SociedadContrato Sociedad, ActivoContrato? Activo, IReadOnlyDictionary<int, TerceroContrato> Terceros, string? ClaseFormaPago,
+    ContratoAlquiler? Origen = null)
 {
+    // Origen: en un acuerdo de baja, el contrato que termina (sus fechas salen en «Exponen»).
     public TerceroContrato? Tercero(int? id) => id is int i && Terceros.TryGetValue(i, out var t) ? t : null;
 }

@@ -195,6 +195,67 @@ public static class MigracionesContratos
             new("ContratosAlquilerClausulasPropias", "Texto", "Texto de la cláusula tal como sale en el contrato."),
         ],
     };
+    /// <summary>
+    /// Baja de contrato (facturacion/contratos/baja-de-contrato 2026-12-23): cada tipo de contrato tiene su tipo de baja, con sus propias secciones
+    /// y cláusulas (cargadas de serie desde <c>Semillas/PlantillasBaja.json</c>); el acuerdo de baja es otro contrato, del tipo de baja, que
+    /// apunta al contrato que termina y guarda los datos de la baja en ContratosAlquilerBajas.
+    /// </summary>
+    public static Migracion BajaContratos { get; } = new(
+        "20261223_2000_BAJA_CONTRATOS", 261223200,
+        "Baja de contrato: tipos de baja con sus secciones y cláusulas cargados de serie, el acuerdo de baja enlazado con su contrato, los datos de la baja " +
+        "(fecha de efecto, motivo, estado del inmueble, liquidación y destino de la fianza) y la fecha de baja del contrato.",
+        "facturacion/contratos/baja-de-contrato",
+        new AnadirColumnaObligatoria("TiposContrato", "EsBaja", "YESNO", "No"),
+        new AnadirColumna("TiposContrato", "IdTipoBaja", "LONG"),
+        new AnadirColumna("ContratosAlquiler", "IdContratoOrigen", "LONG"),
+        new AnadirColumna("ContratosAlquiler", "FechaBaja", "DATETIME"),
+        new CrearIndice("ContratosAlquiler", "IX_ContratosAlquiler_Origen", "CREATE INDEX IX_ContratosAlquiler_Origen ON ContratosAlquiler (IdContratoOrigen)"),
+        new CrearTabla("ContratosAlquilerBajas",
+            "CREATE TABLE ContratosAlquilerBajas (IdContratoAlquiler LONG NOT NULL CONSTRAINT PK_ContratosAlquilerBajas PRIMARY KEY " +
+            "CONSTRAINT FK_ContratosAlquilerBajas_Contrato REFERENCES ContratosAlquiler (IdContratoAlquiler) ON DELETE CASCADE, FechaEfecto DATETIME, Motivo TEXT(12), " +
+            "MotivoTexto TEXT(255), ConContinuidad YESNO NOT NULL, ConDesperfectos YESNO NOT NULL, Desperfectos MEMO, ImportePendiente CURRENCY, ConceptoPendiente TEXT(255), " +
+            "ImporteFianza CURRENCY, DestinoFianza TEXT(12), ImporteRetenido CURRENCY, MotivoRetencion TEXT(255), IbanDevolucion TEXT(40), DiasDevolucion SHORT, " +
+            "UltimoMes TEXT(10), FechaConfirmacion DATETIME, OperadorConfirmacion TEXT(30), ProgramadaFechaFinAnterior DATETIME, ProgramadaPausadaPorBaja YESNO NOT NULL, " +
+            "EstadoOrigenAnterior TEXT(12), IdTareaFianza LONG, ResultadoConfirmacion MEMO)"),
+        new PasoDatos(
+            "Cargar los tipos de baja de contrato, cada uno con sus secciones y cláusulas de serie, y enlazarlos con su tipo de alta",
+            "INSERT TiposContrato (EsBaja), BloquesContrato y ClausulasContrato que falten y TiposContrato.IdTipoBaja desde " + SemillaBajas.Huella,
+            async (s, e) => e.ExisteColumna("TiposContrato", "IdTipoBaja") && await SemillaBajas.CompletaAsync(s),
+            async (s, _) => await SemillaBajas.CargarAsync(s)))
+    {
+        Descripciones =
+        [
+            new("TiposContrato", "EsBaja", "Si es un tipo de baja: la plantilla del acuerdo que termina un contrato. No se ofrece para contratos nuevos."),
+            new("TiposContrato", "IdTipoBaja", "Tipo de baja con que se dan de baja los contratos de este tipo (TiposContrato)."),
+            new("ContratosAlquiler", "IdContratoOrigen", "En un acuerdo de baja, el contrato que termina (ContratosAlquiler); vacío en los contratos de alta."),
+            new("ContratosAlquiler", "FechaBaja", "Fecha de efecto de la baja confirmada del contrato; vacío mientras está vigente."),
+
+            new("ContratosAlquilerBajas", null, "Datos de cada acuerdo de baja de un contrato: fecha de efecto, motivo, estado del inmueble, liquidación, destino de la fianza y su confirmación."),
+            new("ContratosAlquilerBajas", "IdContratoAlquiler", "El acuerdo de baja (ContratosAlquiler, de un tipo de baja)."),
+            new("ContratosAlquilerBajas", "FechaEfecto", "Día desde el que el contrato deja de estar en vigor: es el primer día que ya no se factura."),
+            new("ContratosAlquilerBajas", "Motivo", "Causa de la baja: RENUNCIA (del arrendatario), ACUERDO (mutuo acuerdo), VENCIMIENTO (fin del plazo) u OTRO (el texto de MotivoTexto)."),
+            new("ContratosAlquilerBajas", "MotivoTexto", "Causa de la baja escrita a mano, cuando el motivo es OTRO."),
+            new("ContratosAlquilerBajas", "ConContinuidad", "Si en el mismo acto se firma un contrato nuevo del mismo activo: las llaves pasan a los nuevos arrendatarios."),
+            new("ContratosAlquilerBajas", "ConDesperfectos", "Si el inmueble se devuelve con desperfectos a cargo del arrendatario."),
+            new("ContratosAlquilerBajas", "Desperfectos", "Descripción de los desperfectos, tal como sale en el acuerdo."),
+            new("ContratosAlquilerBajas", "ImportePendiente", "Importe que el arrendatario adeuda en la fecha de la baja (rentas, suministros…), en euros; 0 o vacío, nada."),
+            new("ContratosAlquilerBajas", "ConceptoPendiente", "De qué es el importe pendiente."),
+            new("ContratosAlquilerBajas", "ImporteFianza", "Fianza (y garantía adicional) que el arrendatario tenía depositada, en euros."),
+            new("ContratosAlquilerBajas", "DestinoFianza", "Destino de la fianza: DEVOLUCION (se devuelve, menos lo retenido), RETENCION (se la queda el arrendador) o TRASPASO (pasa al contrato nuevo)."),
+            new("ContratosAlquilerBajas", "ImporteRetenido", "Parte de la fianza que el arrendador no devuelve, en euros."),
+            new("ContratosAlquilerBajas", "MotivoRetencion", "Por qué se retiene esa parte de la fianza."),
+            new("ContratosAlquilerBajas", "IbanDevolucion", "Cuenta a la que se devuelve la fianza."),
+            new("ContratosAlquilerBajas", "DiasDevolucion", "Plazo en días naturales, desde la baja, para devolver la fianza."),
+            new("ContratosAlquilerBajas", "UltimoMes", "Cómo se factura el mes de la baja si aún no estaba facturado: COMPLETO (la factura normal del día 1) o PRORRATA (solo los días hasta la baja)."),
+            new("ContratosAlquilerBajas", "FechaConfirmacion", "Fecha y hora en que se confirmó la baja (firmada): desde entonces la factura programada está cerrada y el contrato de baja."),
+            new("ContratosAlquilerBajas", "OperadorConfirmacion", "Operador que confirmó la baja."),
+            new("ContratosAlquilerBajas", "ProgramadaFechaFinAnterior", "Fecha final que tenía la factura programada antes de la baja, para deshacerla."),
+            new("ContratosAlquilerBajas", "ProgramadaPausadaPorBaja", "Si la baja tuvo que pausar la factura programada porque no se le pudo poner fecha final."),
+            new("ContratosAlquilerBajas", "EstadoOrigenAnterior", "Estado que tenía el contrato antes de la baja, para deshacerla."),
+            new("ContratosAlquilerBajas", "IdTareaFianza", "Tarea «Devolver la fianza» creada al confirmar la baja (Tareas)."),
+            new("ContratosAlquilerBajas", "ResultadoConfirmacion", "Lo que hizo la confirmación de la baja, tal como se le dijo al operador."),
+        ],
+    };
 }
 
 /// <summary>
@@ -227,9 +288,12 @@ public static class SemillaContratos
     public sealed record Clausula(string Codigo, string Bloque, string Clase, string Nombre, string Texto, string Tipos, string? Condicion, bool MarcadaPorDefecto, short Orden);
 
     /// <summary>Lo que trae la semilla, ya traducido a las columnas.</summary>
-    public static (IReadOnlyList<Tipo> Tipos, IReadOnlyList<Bloque> Bloques, IReadOnlyList<Clausula> Clausulas) Leer()
+    public static (IReadOnlyList<Tipo> Tipos, IReadOnlyList<Bloque> Bloques, IReadOnlyList<Clausula> Clausulas) Leer() => Leer(Json);
+
+    /// <summary>Lo mismo, de otra semilla con el mismo formato (la de las plantillas de baja).</summary>
+    internal static (IReadOnlyList<Tipo> Tipos, IReadOnlyList<Bloque> Bloques, IReadOnlyList<Clausula> Clausulas) Leer(string json)
     {
-        using var doc = JsonDocument.Parse(Json);
+        using var doc = JsonDocument.Parse(json);
         var raiz = doc.RootElement;
         var tipos = new List<Tipo>();
         short orden = 0;
@@ -260,7 +324,7 @@ public static class SemillaContratos
         return (tipos, bloques, clausulas);
     }
 
-    private static string? Cadena(JsonElement e, string nombre) => e.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    internal static string? Cadena(JsonElement e, string nombre) => e.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static short Corto(JsonElement e, string nombre) => e.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.Number ? (short)v.GetInt32() : (short)0;
     private static decimal? Numero(JsonElement e, string nombre) => e.TryGetProperty(nombre, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : null;
 
@@ -288,9 +352,11 @@ public static class SemillaContratos
     }
 
     /// <summary>Si ya están todos los tipos de la semilla, cada uno con sus secciones y sus cláusulas.</summary>
-    public static async Task<bool> CompletaAsync(ISesionDatos s)
+    public static Task<bool> CompletaAsync(ISesionDatos s) => CompletaAsync(s, Leer());
+
+    internal static async Task<bool> CompletaAsync(ISesionDatos s, (IReadOnlyList<Tipo> Tipos, IReadOnlyList<Bloque> Bloques, IReadOnlyList<Clausula> Clausulas) semilla)
     {
-        var (tipos, bloques, clausulas) = Leer();
+        var (tipos, bloques, clausulas) = semilla;
         var e = await EstadoAsync(s);
         return tipos.All(t => e.TryGetValue(t.Codigo, out var x)
             && bloques.All(b => x.Bloques.ContainsKey(b.Codigo))
@@ -301,9 +367,11 @@ public static class SemillaContratos
     /// Inserta los tipos de la semilla que falten y, en cada uno, su copia de las secciones y de las cláusulas que lo incluyen (por código):
     /// las secciones y cláusulas son de cada tipo (propietario 2026-12-10 10:17).
     /// </summary>
-    public static async Task CargarAsync(ISesionDatos s)
+    public static Task CargarAsync(ISesionDatos s) => CargarAsync(s, Leer());
+
+    internal static async Task CargarAsync(ISesionDatos s, (IReadOnlyList<Tipo> Tipos, IReadOnlyList<Bloque> Bloques, IReadOnlyList<Clausula> Clausulas) semilla)
     {
-        var (tipos, bloques, clausulas) = Leer();
+        var (tipos, bloques, clausulas) = semilla;
         var t = await CodigosAsync(s, "TiposContrato");
         foreach (var x in tipos.Where(x => !t.Contains(x.Codigo)))
             await s.EjecutarAsync(
@@ -334,6 +402,61 @@ public static class SemillaContratos
                         x.Codigo, e.Bloques[x.Bloque], x.Clase, x.Nombre, x.Texto, x.Condicion, x.MarcadaPorDefecto, orden);
                 }
             }
+        }
+    }
+}
+
+/// <summary>
+/// Carga inicial de las plantillas de baja (facturacion/contratos/baja-de-contrato), desde la semilla incrustada <c>Semillas/PlantillasBaja.json</c>:
+/// un tipo de baja por cada tipo de alta de serie, con sus secciones y cláusulas, marcado como baja y enlazado desde su tipo de alta. Solo añade
+/// lo que falta por código: no pisa lo que se haya cambiado después.
+/// </summary>
+public static class SemillaBajas
+{
+    private static readonly Lazy<string> _texto = new(() =>
+    {
+        using var flujo = typeof(SemillaBajas).Assembly.GetManifestResourceStream("ProConta.Datos.Esquema.Semillas.PlantillasBaja.json")
+            ?? throw new InvalidOperationException("Falta la semilla incrustada Semillas/PlantillasBaja.json en ProConta.Datos.Esquema.");
+        using var lector = new StreamReader(flujo, Encoding.UTF8);
+        return lector.ReadToEnd().Replace("\r\n", "\n");
+    });
+
+    public static string Json => _texto.Value;
+
+    public static string Huella => "semilla " + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Json)))[..16];
+
+    /// <summary>Tipo de baja → tipo de alta al que sirve (por código).</summary>
+    public static IReadOnlyList<(string Baja, string Alta)> Enlaces()
+    {
+        using var doc = JsonDocument.Parse(Json);
+        return doc.RootElement.GetProperty("tipos").EnumerateArray()
+            .Select(t => (t.GetProperty("codigo").GetString()!, SemillaContratos.Cadena(t, "tipoAlta") ?? "")).Where(x => x.Item2.Length > 0).ToList();
+    }
+
+    private static async Task<Dictionary<string, (int Id, bool EsBaja, int? IdTipoBaja)>> TiposAsync(ISesionDatos s) =>
+        (await s.ConsultarAsync("SELECT IdTipoContrato, Codigo, EsBaja, IdTipoBaja FROM TiposContrato",
+            f => (Codigo: (f.Texto("Codigo") ?? "").Trim(), Id: f.Entero("IdTipoContrato"), EsBaja: f.Logico("EsBaja"), IdTipoBaja: f.EnteroNulo("IdTipoBaja"))))
+        .GroupBy(x => x.Codigo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => (g.First().Id, g.First().EsBaja, g.First().IdTipoBaja), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Si están los tipos de baja con todo lo suyo, marcados como baja, y cada tipo de alta de serie que exista tiene su tipo de baja.</summary>
+    public static async Task<bool> CompletaAsync(ISesionDatos s)
+    {
+        if (!await SemillaContratos.CompletaAsync(s, SemillaContratos.Leer(Json))) return false;
+        var tipos = await TiposAsync(s);
+        return Enlaces().All(e => tipos.TryGetValue(e.Baja, out var b) && b.EsBaja && (!tipos.TryGetValue(e.Alta, out var a) || a.IdTipoBaja is not null));
+    }
+
+    public static async Task CargarAsync(ISesionDatos s)
+    {
+        await SemillaContratos.CargarAsync(s, SemillaContratos.Leer(Json));
+        var tipos = await TiposAsync(s);
+        foreach (var (baja, alta) in Enlaces())
+        {
+            if (!tipos.TryGetValue(baja, out var b)) continue;
+            await s.EjecutarAsync("UPDATE TiposContrato SET EsBaja = True WHERE IdTipoContrato = ?", b.Id);
+            // Un tipo de alta que ya tiene su baja (el operador la ha cambiado) se respeta.
+            if (tipos.TryGetValue(alta, out var a) && a.IdTipoBaja is null)
+                await s.EjecutarAsync("UPDATE TiposContrato SET IdTipoBaja = ? WHERE IdTipoContrato = ?", b.Id, a.Id);
         }
     }
 }

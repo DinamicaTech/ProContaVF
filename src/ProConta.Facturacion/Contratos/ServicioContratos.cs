@@ -168,7 +168,9 @@ public sealed partial class ServicioContratos
         string? clase = null;
         if (c.FormaDePago is byte fp)
             clase = await s.EscalarAsync("SELECT SEPA FROM FormasPago WHERE Id = ?", fp) is bool sepa ? (sepa ? ClasesFormaPago.Recibo : ClasesFormaPago.Transferencia) : null;
-        return new DatosContrato(tipo, sociedad, activo, terceros, clase);
+        // En un acuerdo de baja, el contrato que termina: sus fechas salen en «Exponen».
+        var origen = c.Baja is { IdContratoOrigen: > 0 } baja ? await RepositorioContratos.CargarAsync(s, baja.IdContratoOrigen) : null;
+        return new DatosContrato(tipo, sociedad, activo, terceros, clase, origen);
     });
 
     /// <summary>Compone el documento con los datos actuales (vista previa y generación).</summary>
@@ -200,6 +202,7 @@ public sealed partial class ServicioContratos
         if (c.LugarFirma?.Trim().Length > 100) r.Add(E("Contratos.Largo", "El lugar de firma no puede pasar de 100 caracteres.", "Acórtalo."));
         if (c.Actividad?.Trim().Length > 200) r.Add(E("Contratos.Largo", "La actividad no puede pasar de 200 caracteres.", "Acórtala."));
         if (c.Juzgado?.Trim().Length > 100) r.Add(E("Contratos.Largo", "Los juzgados no pueden pasar de 100 caracteres.", "Acórtalo."));
+        if (c.Baja is { } baja) r.AddRange(ValidarBaja(c, baja));
         return r;
     }
 
@@ -215,6 +218,7 @@ public sealed partial class ServicioContratos
         var errores = Validar(contrato);
         if (errores.Count > 0) return Resultado<ContratoGuardado>.Fallo(errores);
         var c = contrato.Clonar();
+        if (c.Baja is not null && await ImpideGuardarBajaAsync(c) is { } impide) return Resultado<ContratoGuardado>.Fallo(impide);
         try
         {
             var ahora = _reloj.Ahora;
@@ -234,7 +238,7 @@ public sealed partial class ServicioContratos
         }
 
         string? aviso = null;
-        if (c.CrearProgramada && c.IdFacturaProgramada is null) aviso = await CrearProgramadaAsync(c, actor, contexto);
+        if (c.CrearProgramada && !c.EsBaja && c.IdFacturaProgramada is null) aviso = await CrearProgramadaAsync(c, actor, contexto);
         var guardado = await CargarAsync(c.Id) ?? c;
         return Resultado<ContratoGuardado>.Correcto(new ContratoGuardado(guardado, aviso));
     }
@@ -372,6 +376,7 @@ public sealed partial class ServicioContratos
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para eliminar contratos.", ContratoAlquiler.RotuloDe(id), null,
                 "Pídeselo a quien administra los permisos."));
+        if (await ImpideEliminarAsync(id) is { } impide) return Resultado.Fallo(impide);
         try
         {
             await _bd.EnTransaccionAsync(async s =>
@@ -413,8 +418,10 @@ public sealed partial class ServicioContratos
             return Resultado<ContratoGenerado>.Fallo(new Error("Contratos.SinMotorPdf", "No puedo generar el PDF en este equipo.", c.Rotulo, "Falta el motor de PDF.", "Genera el contrato en Word."));
 
         var nombreBase = NombreFichero(c, datos);
-        var titulo = $"Contrato {c.Rotulo} · {string.Join(", ", c.Arrendatarios.Select(p => datos.Tercero(p.IdTercero)?.Nombre).OfType<string>())}".TrimEnd(' ', '·');
+        var titulo = $"{(c.Baja is { } b ? $"Baja del contrato {ContratoAlquiler.RotuloDe(b.IdContratoOrigen)}" : $"Contrato {c.Rotulo}")} · {string.Join(", ", c.Arrendatarios.Select(p => datos.Tercero(p.IdTercero)?.Nombre).OfType<string>())}".TrimEnd(' ', '·');
         var vinculos = new List<ProConta.Documentos.Vinculo> { new(ProConta.Documentos.TiposEntidad.Contrato, c.Id, null, titulo) };
+        // El acuerdo de baja también se ve desde el contrato que termina.
+        if (c.Baja is { } deBaja) vinculos.Add(new(ProConta.Documentos.TiposEntidad.Contrato, deBaja.IdContratoOrigen, null, titulo));
         foreach (var p in c.Personas)
             if (datos.Tercero(p.IdTercero) is { } t) vinculos.Add(new(ProConta.Documentos.TiposEntidad.Tercero, t.Id, null, t.Nombre));
         if (datos.Activo is { } a) vinculos.Add(new(ProConta.Documentos.TiposEntidad.Activo, a.Id, null, a.Nombre));
@@ -432,7 +439,7 @@ public sealed partial class ServicioContratos
                 var bytes = await Task.Run(generar);
                 var g = await documentos.GuardarAsync(new ProConta.Documentos.SolicitudDocumento(
                     c.IdSociedad, "CONTRATO", titulo, "Contratos", $"{nombreBase}.{ext}", c.FechaFirma?.Date ?? _reloj.Ahora.Date, (c.FechaFirma ?? _reloj.Ahora).Year,
-                    "CONTRATO", vinculos, Motivo: doc.EsBorrador ? "Generado como borrador (faltan datos)" : "Contrato generado", VersionSiMismoNombre: true), bytes);
+                    "CONTRATO", vinculos, Motivo: doc.EsBorrador ? "Generado como borrador (faltan datos)" : c.EsBaja ? "Acuerdo de baja generado" : "Contrato generado", VersionSiMismoNombre: true), bytes);
                 if (!g.EsCorrecto) return Resultado<ContratoGenerado>.Fallo(g.Errores);
                 rutas.Add(g.Valor.RutaCompleta);
                 idDocumento ??= g.Valor.IdDocumento;
@@ -453,7 +460,8 @@ public sealed partial class ServicioContratos
         }
 
         var ahora = _reloj.Ahora;
-        var estado = doc.EsBorrador ? EstadosContrato.Borrador : EstadosContrato.Generado;
+        // Un contrato ya de baja sigue de baja aunque se vuelva a generar su documento.
+        var estado = c.EstaDeBaja ? EstadosContrato.Baja : doc.EsBorrador ? EstadosContrato.Borrador : EstadosContrato.Generado;
         await _bd.EjecutarAsync(s => s.EjecutarAsync(
             "UPDATE ContratosAlquiler SET DocumentoGenerado = ?, FechaGeneracion = ?, OperadorGeneracion = ?, GeneradoComoBorrador = ?, IdDocumento = ?, Estado = ?, " +
             "FechaVencimiento = ?, Version = Version + 1 WHERE IdContratoAlquiler = ?",
@@ -489,7 +497,7 @@ public sealed partial class ServicioContratos
         var quien = d.Tercero(c.Arrendatarios.FirstOrDefault()?.IdTercero)?.Nombre ?? "sin arrendatario";
         var limpio = new string(quien.Where(ch => !Path.GetInvalidFileNameChars().Contains(ch)).ToArray()).Trim();
         if (limpio.Length > 60) limpio = limpio[..60].Trim();
-        return $"Contrato {c.Id:0000} {limpio}";
+        return c.Baja is { } b ? $"Baja contrato {b.IdContratoOrigen:0000} {limpio}" : $"Contrato {c.Id:0000} {limpio}";
     }
 
     private static bool EsEmpresa(string? tipoPersona) => string.Equals(tipoPersona?.Trim(), "JURIDICA", StringComparison.OrdinalIgnoreCase);

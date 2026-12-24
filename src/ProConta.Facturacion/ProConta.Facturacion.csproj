@@ -18,6 +18,7 @@
     <ProjectReference Include="..\ProConta.Informes\ProConta.Informes.csproj" />
     <ProjectReference Include="..\ProConta.Correo\ProConta.Correo.csproj" />
     <ProjectReference Include="..\ProConta.Automatizaciones\ProConta.Automatizaciones.csproj" />
+    <ProjectReference Include="..\ProConta.Tareas\ProConta.Tareas.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Biblioteca VeriFactu de Irene Solutions (AGPL-3.0), fijada a una versión exacta: solo se actualiza a propósito, revisando cambios

@@ -180,6 +180,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.RepartoCompensacionComision,
         MigracionesVentas.WebHuespedes,
         MigracionesConciliacionN43.CuentasBancariasVirtuales,
+        MigracionesContratos.BajaContratos,
         MigracionesPlataforma.RespuestaAutomatizaciones,
     ];
 
