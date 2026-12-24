@@ -14,7 +14,7 @@ La revisión anual IPC/IRAV vive en la factura programada, sin depender de un co
 La generación de contratos de alta está hecha y validada por el propietario el 2026-12-10 (entrega 1, esquema 115): ficha y listado (facturacion/contratos/ficha-contratos), tipos con sus propias secciones y cláusulas mantenidas desde la ficha (facturacion/contratos/plantillas-de-contrato) y el documento en PDF o Word (facturacion/contratos/generacion). El nodo deja de ser borrador el 2026-12-11 por indicación del propietario. Queda pendiente, sin bloquear el nodo: la baja de contrato (facturacion/contratos/baja-de-contrato: acuerdo de baja, cierre de la programada y destino de la fianza) y el seguimiento de cada fianza por contrato. Análisis completo: https://claude.ai/artifact/45JwzUP8GcU7LeWyK5PnCv.
 **Aceptación:** aviso y aplicación idempotentes por anualidad.
 
-La baja de contrato (facturacion/contratos/baja-de-contrato) está programada el 2026-12-23 (esquema 135) y pendiente de la validación del propietario: acuerdo de baja con plantilla propia por tipo, cierre de la programada al confirmar y destino de la fianza con su tarea.
+La baja de contrato (facturacion/contratos/baja-de-contrato) está hecha y validada por el propietario el 2026-12-24 (esquema 135, PR #512): acuerdo de baja con plantilla propia por tipo, cierre de la programada al confirmar y destino de la fianza con su tarea.
 
 ## Decisions
 - 2026-10-28 13:30 · Creado en la carga inicial de requisitos.
