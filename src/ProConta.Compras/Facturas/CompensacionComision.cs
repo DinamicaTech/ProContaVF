@@ -139,13 +139,13 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         var cuenta = await Cuenta430Async(s, ctx, p.IdCliente);
         // Cómo cobra la plataforma (norma43/conciliacion/plataformas 2026-11-25 15:21): el origen de venta de su regla, con los valores de su código si no los tiene.
         var origen = await s.ConsultarPrimeroAsync(
-            "SELECT TOP 1 o.Codigo, o.CargoCobroPorcentaje, o.ReferenciaCobro FROM ReglasVenta AS r INNER JOIN OrigenesVenta AS o ON o.IdOrigenVenta = r.IdOrigenVenta " +
+            "SELECT TOP 1 o.IdOrigenVenta, o.Codigo, o.CargoCobroPorcentaje, o.ReferenciaCobro FROM ReglasVenta AS r INNER JOIN OrigenesVenta AS o ON o.IdOrigenVenta = r.IdOrigenVenta " +
             "WHERE r.IdSociedad = ? AND r.Activa = True AND r.IdCliente = ? AND (r.IdAcreedor = ? OR r.IdAcreedor IS NULL) ORDER BY r.IdReglaVenta",
-            f => (Codigo: (f.Texto("Codigo") ?? "").Trim().ToUpperInvariant(), Cargo: f.DecimalNulo("CargoCobroPorcentaje"), Referencia: f.Texto("ReferenciaCobro")),
+            f => (Id: f.EnteroNulo("IdOrigenVenta"), Codigo: (f.Texto("Codigo") ?? "").Trim().ToUpperInvariant(), Cargo: f.DecimalNulo("CargoCobroPorcentaje"), Referencia: f.Texto("ReferenciaCobro")),
             ctx.IdSociedad, p.IdCliente, idProveedor);
         var cargo = origen.Cargo ?? (origen.Codigo == "BOOKING" ? 1.3m : 0m);
         var trasSalida = origen.Referencia is { } refe ? refe.Trim().Equals("SALIDA", StringComparison.OrdinalIgnoreCase) : origen.Codigo == "BOOKING";
-        return new PlataformaComision(idProveedor, string.IsNullOrWhiteSpace(nombre) ? p.Nombre : nombre, p.IdCliente, cuenta?.Codigo, cargo, trasSalida);
+        return new PlataformaComision(idProveedor, string.IsNullOrWhiteSpace(nombre) ? p.Nombre : nombre, p.IdCliente, cuenta?.Codigo, cargo, trasSalida, origen.Id);
     }
 
     // ---------- lectura de la pantalla ----------
@@ -254,23 +254,49 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         await s.ConsultarAsync("SELECT IdRegistro, IdFactura, Importe FROM RepartosComision WHERE IdRegistro = ? ORDER BY IdRepartoComision",
             f => new RepartoComision(f.Entero("IdRegistro"), f.Entero("IdFactura"), f.Decimal("Importe")), idRegistro);
 
-    /// <summary>Número completo (prefijo de la serie y número) de las facturas de venta, como en los apuntes de la 430.</summary>
-    private const string FacturasVenta =
-        "SELECT f.IdFactura, s.Prefijo, f.NumeroFactura, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.Nombre, f.ImporteTotal, f.LineaN43 " +
-        "FROM (Facturas AS f INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = f.IdCliente) LEFT JOIN SeriesFacturacion AS s ON s.IdSerie = f.IdSerie " +
-        "WHERE x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ? AND f.IdSociedadEjercicio = ? " +
-        "AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 2, 4)";
+    /// <summary>Una factura de venta de la plataforma: número completo (prefijo de la serie y número, como en los apuntes de la 430) y la 430 de su cliente.</summary>
+    private sealed record FacturaVentaFila(int Id, string Numero, DateTime Fecha, DateTime? Desde, DateTime? Hasta, string Nombre, decimal Total, int? Linea, string Cuenta430);
+
+    /// <summary>
+    /// Facturas de venta validadas de la plataforma en el ejercicio: las de los clientes que comparten la 430 del cliente de la regla y, además, las de
+    /// cualquier cliente con una reserva del origen de venta de la plataforma (2026-12-24: reservas de Booking facturadas a su propio cliente, con otra 430).
+    /// Con <paramref name="idFactura"/>, solo esa.
+    /// </summary>
+    private static async Task<IReadOnlyList<FacturaVentaFila>> FacturasVentaAsync(ISesionDatos s, ContextoSociedadEjercicio ctx, PlataformaComision p,
+        (string Codigo, int Identidad) cuenta, int? idFactura = null)
+    {
+        const string Columnas = "f.IdFactura, s.Prefijo, f.NumeroFactura, f.FechaFactura, f.FechaOperacion, f.FechaInicioValidez, f.FechaFinValidez, f.Nombre, f.ImporteTotal, f.LineaN43";
+        const string Validada = " AND f.IdSociedadEjercicio = ? AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 2, 4)";
+        var una = idFactura is null ? "" : " AND f.IdFactura = " + idFactura.Value.ToString(CultureInfo.InvariantCulture);
+        FacturaVentaFila Fila(IFilaDatos f, string codigo) => new(f.Entero("IdFactura"), (f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim(),
+            f.FechaNula("FechaFactura") ?? DateTime.MinValue, f.FechaNula("FechaInicioValidez"), f.FechaNula("FechaFinValidez") ?? f.FechaNula("FechaOperacion"),
+            f.Texto("Nombre") ?? "", f.DecimalNulo("ImporteTotal") ?? 0m, f.EnteroNulo("LineaN43"), codigo);
+        var r = (await s.ConsultarAsync(
+            $"SELECT {Columnas} FROM (Facturas AS f INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = f.IdCliente) LEFT JOIN SeriesFacturacion AS s ON s.IdSerie = f.IdSerie " +
+            "WHERE x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND x.IdIdentidadContable = ?" + Validada + una,
+            f => Fila(f, cuenta.Codigo), ctx.IdSociedad, cuenta.Identidad, ctx.IdSociedadEjercicio)).ToList();
+        if (p.IdOrigen is int origen)
+        {
+            // Las facturas de las reservas del origen, primero (Access no resuelve bien un IN con subconsulta y parámetros junto a estas uniones).
+            var deOrigen = (await s.ConsultarAsync(
+                "SELECT DISTINCT IdFactura FROM VentasPorFacturar WHERE IdOrigenVenta = ? AND IdFactura IS NOT NULL" + (idFactura is null ? "" : " AND IdFactura = " + idFactura.Value.ToString(CultureInfo.InvariantCulture)),
+                f => f.Entero("IdFactura"), origen)).ToList();
+            foreach (var bloque in deOrigen.Chunk(200))
+                r.AddRange(await s.ConsultarAsync(
+                    $"SELECT {Columnas}, cc.Codigo FROM ((Facturas AS f INNER JOIN CuentasClientesSociedad AS x ON x.IdCliente = f.IdCliente) " +
+                    "INNER JOIN CuentasContables AS cc ON cc.IdIdentidadContable = x.IdIdentidadContable) LEFT JOIN SeriesFacturacion AS s ON s.IdSerie = f.IdSerie " +
+                    "WHERE x.IdSociedad = ? AND x.Clase = 'CLIENTE' AND cc.IdSociedadEjercicio = ? AND x.IdIdentidadContable <> ?" + Validada +
+                    $" AND f.IdFactura IN ({string.Join(",", bloque.Select(i => i.ToString(CultureInfo.InvariantCulture)))})",
+                    f => Fila(f, (f.Texto("Codigo") ?? "").Trim()), ctx.IdSociedad, ctx.IdSociedadEjercicio, cuenta.Identidad, ctx.IdSociedadEjercicio));
+        }
+        return r.Where(f => f.Cuenta430.Length > 0).GroupBy(f => f.Id).Select(g => g.First()).OrderBy(f => f.Fecha).ThenBy(f => f.Id).ToList();
+    }
 
     private async Task<IReadOnlyList<VentaPlataforma>> VentasAsync(ContextoSociedadEjercicio ctx, PlataformaComision p, IReadOnlyList<RepartoComision> repartos) =>
         await bd.EjecutarAsync(async s =>
         {
             if (await Cuenta430Async(s, ctx, p.IdCliente) is not { } cuenta) return (IReadOnlyList<VentaPlataforma>)[];
-            var facturas = await s.ConsultarAsync(FacturasVenta + " ORDER BY f.FechaFactura, f.IdFactura",
-                f => (Id: f.Entero("IdFactura"), Numero: ((f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim()), Fecha: f.FechaNula("FechaFactura") ?? DateTime.MinValue,
-                    Desde: f.FechaNula("FechaInicioValidez"), Hasta: f.FechaNula("FechaFinValidez") ?? f.FechaNula("FechaOperacion"),
-                    Nombre: f.Texto("Nombre") ?? "", Total: f.DecimalNulo("ImporteTotal") ?? 0m, Linea: f.EnteroNulo("LineaN43")),
-                ctx.IdSociedad, cuenta.Identidad, ctx.IdSociedadEjercicio);
-            facturas = facturas.GroupBy(f => f.Id).Select(g => g.First()).ToList();
+            var facturas = await FacturasVentaAsync(s, ctx, p, cuenta);
             if (facturas.Count == 0) return [];
             var r = new List<VentaPlataforma>();
             var todas = new List<(int Factura, int? Activo, DateTime? Entrada, DateTime? Salida, decimal Comision, string? Referencia)>();
@@ -286,7 +312,7 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
             // La plataforma factura con la comisión su cargo por cobrar (Booking 1,3 % del total), que también descuenta del cobro.
             var previstas = facturas.ToDictionary(f => f.Id, f => ventas[f.Id].Any()
                 ? ventas[f.Id].Sum(v => v.Comision) + Math.Round(f.Total * p.CargoCobro / 100m, 2, MidpointRounding.AwayFromZero) : 0m);
-            var cobros = await CobradoAsync(s, facturas.Select(f => (f.Id, f.Total - previstas[f.Id], f.Linea)).ToList());
+            var cobros = await CobradoAsync(s, facturas.Select(f => (f.Id, f.Total - previstas[f.Id], f.Linea)).ToList(), p.CargoCobro);
             foreach (var bloque in facturas.Chunk(200))
             {
                 foreach (var f in bloque)
@@ -300,7 +326,7 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
                     var (cobrado, lineas) = cobros.TryGetValue(f.Id, out var c) ? c : (0m, []);
                     r.Add(new VentaPlataforma(f.Id, f.Numero, f.Fecha, f.Nombre, refs, activos.Count == 1 ? activos[0] : null, entrada, salida,
                         p.CobroTrasSalida ? salida ?? entrada : suyas.Select(v => v.Entrada).Where(x => x is not null).Max() ?? salida,
-                        f.Total, cobrado, prevista, repartos.Where(x => x.IdFactura == f.Id).Sum(x => x.Importe), lineas, f.Desde, f.Hasta));
+                        f.Total, cobrado, prevista, repartos.Where(x => x.IdFactura == f.Id).Sum(x => x.Importe), lineas, f.Desde, f.Hasta, f.Cuenta430));
                 }
             }
             return r;
@@ -313,7 +339,7 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
     /// le daba a la de comisión más alta más de lo que pagó la plataforma (2026-12-23).
     /// </summary>
     private static async Task<Dictionary<int, (decimal Cobrado, IReadOnlyList<int> Lineas)>> CobradoAsync(ISesionDatos s,
-        IReadOnlyList<(int Id, decimal Esperado, int? Linea)> facturas)
+        IReadOnlyList<(int Id, decimal Esperado, int? Linea)> facturas, decimal cargoCobro)
     {
         var r = new Dictionary<int, (decimal, IReadOnlyList<int>)>();
         var trozos = new List<(int Factura, int Linea, decimal Importe)>();
@@ -333,8 +359,17 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
             r[f.Id] = (trozos.Where(t => t.Factura == f.Id).Sum(t => t.Importe), trozos.Where(t => t.Factura == f.Id).Select(t => t.Linea).ToList());
         foreach (var l in lineasCompletas)
         {
+            // Todas las facturas que completa el movimiento, también las que no salen en la lista (de otra plataforma o de otro ejercicio), para que
+            // la parte de esas no se le apunte a las de la lista (2026-12-24).
+            var otras = (await s.ConsultarAsync(
+                    "SELECT f.IdFactura, f.ImporteTotal, (SELECT SUM(v.Comision) FROM VentasPorFacturar AS v WHERE v.IdFactura = f.IdFactura AND (v.Anulada = False OR v.Anulada IS NULL)) AS Comision, " +
+                    "(SELECT SUM(c.Importe) FROM CobrosParcialesN43 AS c WHERE c.IdFactura = f.IdFactura) AS Trozos FROM Facturas AS f WHERE f.LineaN43 = ?",
+                    f => (Id: f.Entero("IdFactura"), Total: f.DecimalNulo("ImporteTotal") ?? 0m, Comision: f.DecimalNulo("Comision") ?? 0m, Trozos: f.DecimalNulo("Trozos") ?? 0m), l))
+                .Where(o => !r.ContainsKey(o.Id)).ToList();
             var completas = facturas.Where(f => f.Linea == l).ToList();
-            var partes = RepartirResto(importes[l] - trozosDeLinea[l], completas.Select(f => f.Esperado - r[f.Id].Item1).ToList());
+            var faltas = completas.Select(f => f.Esperado - r[f.Id].Item1)
+                .Concat(otras.Select(o => o.Total - o.Comision - Math.Round(o.Total * cargoCobro / 100m, 2, MidpointRounding.AwayFromZero) - o.Trozos)).ToList();
+            var partes = RepartirResto(importes[l] - trozosDeLinea[l], faltas);
             for (var i = 0; i < completas.Count; i++)
             {
                 var (cobrado, lineas) = r[completas[i].Id];
@@ -400,24 +435,21 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         if (plataforma is not { } p) return Fallo("Compensacion.NoPlataforma", $"El proveedor de la {Minuscula(d.Rotulo)} ya no es una plataforma.", d.Rotulo,
             "No es el acreedor de ninguna regla de venta activa.", "Revisa la regla de venta en Ventas › Ventas por facturar.");
         var cuenta = await bd.EjecutarAsync(s => Cuenta430Async(s, ctx, p.IdCliente));
-        if (cuenta is not { } c430)
+        var plataformaLeida = await bd.EjecutarAsync(s => LeerPlataformaAsync(s, ctx, d.IdProveedor ?? 0, p.Nombre));
+        if (cuenta is not { } c430 || plataformaLeida is null)
             return Fallo("Compensacion.SinCuentaCliente", $"No he podido compensar la comisión de {p.Nombre}: su cliente no tiene cuenta 430 en {ctx.Ejercicio}.", d.Rotulo,
                 "La compensación lleva la 410 de la factura contra la 430 del cliente de la regla de venta.",
                 $"Abre la ficha del tercero {p.Nombre} en Terceros, dale su cuenta de cliente y vuelve a compensar.");
         var numeros = await bd.EjecutarAsync(async s =>
         {
-            var n = new Dictionary<int, string>();
+            var n = new Dictionary<int, (string Numero, string Cuenta)>();
             foreach (var l in lineas)
-            {
-                var f = await s.ConsultarPrimeroAsync(FacturasVenta + " AND f.IdFactura = ?",
-                    x => (Id: x.Entero("IdFactura"), Numero: (x.Texto("Prefijo") ?? "").Trim() + (x.Texto("NumeroFactura") ?? "").Trim()), ctx.IdSociedad, c430.Identidad, ctx.IdSociedadEjercicio, l.IdFactura);
-                if (f.Id > 0) n[l.IdFactura] = f.Numero;
-            }
+                if ((await FacturasVentaAsync(s, ctx, plataformaLeida, c430, l.IdFactura)).FirstOrDefault() is { } f) n[l.IdFactura] = (f.Numero, f.Cuenta430);
             return n;
         });
         if (lineas.FirstOrDefault(l => !numeros.ContainsKey(l.IdFactura)) is { } ajena)
             return Fallo("Compensacion.VentaAjena", $"La factura de venta {ajena.IdFactura} no es de {p.Nombre} en {ctx.Ejercicio}.", d.Rotulo,
-                $"Solo se compensan facturas de venta validadas del ejercicio cuyo cliente lleva la {c430.Codigo}.", "Pulsa «Refrescar» y vuelve a preparar el cruce.");
+                $"Solo se compensan facturas de venta validadas del ejercicio cuyo cliente lleva la {c430.Codigo} o con una reserva de {p.Nombre}.", "Pulsa «Refrescar» y vuelve a preparar el cruce.");
 
         var (_, actuales) = await LoteVigenteAsync(ctx, idRegistro);
         var vigente = actuales.LastOrDefault(a => !a.Descripcion.StartsWith(PrefijoAnulacion, StringComparison.Ordinal));
@@ -433,9 +465,11 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         asiento.Apuntes.Add(debe);
         foreach (var l in lineas)
         {
-            var texto = Recortar($"{concepto} · fra. venta {numeros[l.IdFactura]}");
-            var x = l.Importe > 0m ? Apunte.AlHaber(c430.Codigo, l.Importe, texto) : Apunte.AlDebe(c430.Codigo, -l.Importe, texto);
-            x.NumeroDocumento = numeros[l.IdFactura];
+            var (numero, cuenta430) = numeros[l.IdFactura];
+            var texto = Recortar($"{concepto} · fra. venta {numero}");
+            // Cada apunte, a la 430 de su factura de venta: la de los huéspedes de la plataforma o la del cliente propio de la reserva.
+            var x = l.Importe > 0m ? Apunte.AlHaber(cuenta430, l.Importe, texto) : Apunte.AlDebe(cuenta430, -l.Importe, texto);
+            x.NumeroDocumento = numero;
             asiento.Apuntes.Add(x);
         }
         var r = await AplicarAsync(d, asiento, actor, async s =>
