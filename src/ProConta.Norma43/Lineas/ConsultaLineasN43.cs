@@ -131,12 +131,15 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
             f => new EjercicioLineasN43(f.Entero("IdSociedadEjercicio"), Anio(f.Texto("Ejercicio")), !f.EsNulo("EjercicioCerrado") && f.Logico("EjercicioCerrado")), idSociedad))
         .Where(e => e.Ejercicio > 0).OrderByDescending(e => e.Ejercicio).ToList());
 
-    /// <summary>Líneas de la sociedad cuya fecha contable cae en alguno de los ejercicios; sin las de lotes revertidos.</summary>
-    public async Task<IReadOnlyList<LineaN43>> LineasAsync(string idSociedad, IReadOnlyCollection<int> anios)
+    /// <summary>
+    /// Líneas de la sociedad cuya fecha contable cae en alguno de los ejercicios; sin las de lotes revertidos. Con <paramref name="ejercicios"/>
+    /// (los que la pantalla acaba de leer con <see cref="EjerciciosAsync"/>) no los vuelve a leer (datos/persistencia/lecturas-pantallas-red 2026-12-23).
+    /// </summary>
+    public async Task<IReadOnlyList<LineaN43>> LineasAsync(string idSociedad, IReadOnlyCollection<int> anios, IReadOnlyList<EjercicioLineasN43>? ejercicios = null)
     {
         ArgumentNullException.ThrowIfNull(anios);
         if (anios.Count == 0) return [];
-        var ejercicios = await EjerciciosAsync(idSociedad);
+        ejercicios ??= await EjerciciosAsync(idSociedad);
         return await LeerAsync(idSociedad, anios, null, ejercicios);
     }
 
@@ -186,25 +189,34 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
         }
         if (filas.Count == 0) return [];
 
-        // Imputaciones vivas, contabilizaciones y su asiento, por bloques de Id.
+        // Imputaciones vivas, contabilizaciones y su asiento: con ejercicios enteros, en una consulta con el mismo filtro que las líneas
+        // (datos/persistencia/lecturas-pantallas-red 2026-12-23); para refrescar unas líneas, por bloques de Id.
         var imputaciones = new List<(int Linea, int Identidad, decimal Importe, string Origen, int? Palabra)>();
         var contabilizadas = new Dictionary<int, (int Asiento, bool Propio, bool Existe)>();
-        foreach (var bloque in filas.Select(f => f.Id).Chunk(300))
+        var idsFilas = filas.Select(f => f.Id).ToHashSet();
+        IEnumerable<int[]?> bloquesFilas = ids is null ? [null] : filas.Select(f => f.Id).Chunk(300);
+        foreach (var bloque in bloquesFilas)
         {
-            var lista = Lista(bloque);
-            imputaciones.AddRange(await s.ConsultarAsync(
-                "SELECT IdImputacionLineaExtractoBancario, IdLineaExtractoBancario, IdIdentidadContable, ImporteFirmado, Origen, IdPalabraClaveBancaria FROM ImputacionesLineaExtractoBancario " +
-                $"WHERE Estado <> 'DESCARTADA' AND IdLineaExtractoBancario IN ({lista}) ORDER BY IdImputacionLineaExtractoBancario",
+            // Sin bloque: las de las líneas de la sociedad en las fechas leídas (sql y parametros de arriba), sin las de lotes revertidos.
+            var (desdeImp, desdeCont, filtro, pars) = bloque is null
+                ? ($"({desde}) INNER JOIN ImputacionesLineaExtractoBancario AS i ON i.IdLineaExtractoBancario = l.IdLineaExtractoBancario",
+                   $"(({desde}) INNER JOIN ContabilizacionesLineaExtracto AS c ON c.IdLineaExtractoBancario = l.IdLineaExtractoBancario) LEFT JOIN Asientos AS a ON c.IdAsiento = a.IdAsiento",
+                   sql[sql.IndexOf(" WHERE ", StringComparison.Ordinal)..] + " AND ", parametros.ToArray())
+                : ("ImputacionesLineaExtractoBancario AS i", "ContabilizacionesLineaExtracto AS c LEFT JOIN Asientos AS a ON c.IdAsiento = a.IdAsiento",
+                   $" WHERE c.IdLineaExtractoBancario IN ({Lista(bloque)}) AND ", Array.Empty<object?>());
+            var filtroImp = bloque is null ? filtro : $" WHERE i.IdLineaExtractoBancario IN ({Lista(bloque)}) AND ";
+            imputaciones.AddRange((await s.ConsultarAsync(
+                "SELECT i.IdImputacionLineaExtractoBancario, i.IdLineaExtractoBancario, i.IdIdentidadContable, i.ImporteFirmado, i.Origen, i.IdPalabraClaveBancaria " +
+                $"FROM {desdeImp}{filtroImp}i.Estado <> 'DESCARTADA' ORDER BY i.IdImputacionLineaExtractoBancario",
                 f => (f.Entero("IdLineaExtractoBancario"), f.Entero("IdIdentidadContable"), f.Decimal("ImporteFirmado"), (Limpio(f.Texto("Origen")) ?? "").ToUpperInvariant(),
-                    f.EnteroNulo("IdPalabraClaveBancaria"))));
-            var c = await s.ConsultarAsync(
+                    f.EnteroNulo("IdPalabraClaveBancaria")), pars)).Where(i => idsFilas.Contains(i.Item1)));
+            var c = (await s.ConsultarAsync(
                 "SELECT c.IdLineaExtractoBancario, c.IdAsiento, a.EsAutomatico, a.MotorPropietario, a.CodigoProceso, a.ClaveEjecucion " +
-                "FROM ContabilizacionesLineaExtracto AS c LEFT JOIN Asientos AS a ON c.IdAsiento = a.IdAsiento " +
-                $"WHERE c.IdLineaExtractoBancario IN ({lista}) ORDER BY c.IdContabilizacionLineaExtracto DESC",
+                $"FROM {desdeCont}{filtro[..^5]} ORDER BY c.IdContabilizacionLineaExtracto DESC",
                 f => (Linea: f.Entero("IdLineaExtractoBancario"), Asiento: f.Entero("IdAsiento"), Existe: !f.EsNulo("EsAutomatico"),
                     Propio: !f.EsNulo("EsAutomatico") && f.Logico("EsAutomatico") && f.Texto("MotorPropietario") == ServicioConciliacionN43.MotorPropietario
                         && f.Texto("CodigoProceso") == ServicioConciliacionN43.CodigoProceso
-                        && f.Texto("ClaveEjecucion") == f.Entero("IdLineaExtractoBancario").ToString(CultureInfo.InvariantCulture)));
+                        && f.Texto("ClaveEjecucion") == f.Entero("IdLineaExtractoBancario").ToString(CultureInfo.InvariantCulture)), pars)).Where(x => idsFilas.Contains(x.Linea));
             foreach (var g in c.GroupBy(x => x.Linea))
             {
                 var mejor = g.OrderByDescending(x => x.Existe).First();
@@ -217,33 +229,39 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
 
         // Facturas enlazadas (norma43/busqueda-por-importe): las de compra y las de venta que apuntan a la línea, por su cobro, su
         // devolución, un reintento (norma43/remesas) o un cobro a trozos (norma43/conciliacion/plataformas).
+        // Con ejercicios enteros se leen todos los enlaces de una vez y se cruzan en memoria (datos/persistencia/lecturas-pantallas-red
+        // 2026-12-23): las búsquedas por bloques de Id eran decenas de consultas de unos 30 ms, porque esas columnas no tienen índice.
         var facturas = new Dictionary<int, List<string>>();
         var desgloses = new Dictionary<int, int>();
-        foreach (var bloque in filas.Select(f => f.Id).Chunk(300))
+        var idsLeidos = filas.Select(f => f.Id).ToHashSet();
+        IEnumerable<int[]?> bloquesEnlaces = ids is null ? [null] : filas.Select(f => f.Id).Chunk(300);
+        foreach (var bloque in bloquesEnlaces)
         {
-            var lista = Lista(bloque);
-            const string venta = "SELECT {0} AS Linea, s.Prefijo, f.NumeroFactura FROM {1} WHERE {0} IN ({2})";
+            var lista = bloque is null ? null : Lista(bloque);
+            string En(string columna) => lista is null ? $"{columna} IS NOT NULL" : $"{columna} IN ({lista})";
+            const string venta = "SELECT {0} AS Linea, s.Prefijo, f.NumeroFactura FROM {1} WHERE {2}";
             const string desdeVenta = "Facturas AS f LEFT JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie";
             const string desdeReintento = "(ReintentosSEPA AS r INNER JOIN Facturas AS f ON r.IdFactura = f.IdFactura) LEFT JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie";
             const string desdeTrozo = "(CobrosParcialesN43 AS c INNER JOIN Facturas AS f ON c.IdFactura = f.IdFactura) LEFT JOIN SeriesFacturacion AS s ON f.IdSerie = s.IdSerie";
             static (int Linea, string Numero) Venta(IFilaDatos f) => (f.Entero("Linea"), (Limpio(f.Texto("Prefijo")) ?? "") + (Limpio(f.Texto("NumeroFactura")) ?? ""));
-            var enlazadas = (await s.ConsultarAsync($"SELECT LineaN43, NumeroFactura FROM FacturasCompra WHERE LineaN43 IN ({lista})",
+            string Venta2(string columna, string desde) => string.Format(CultureInfo.InvariantCulture, venta, columna, desde, En(columna));
+            var enlazadas = (await s.ConsultarAsync($"SELECT LineaN43, NumeroFactura FROM FacturasCompra WHERE {En("LineaN43")}",
                     f => (Linea: f.Entero("LineaN43"), Numero: Limpio(f.Texto("NumeroFactura")) ?? "(sin número)")))
-                .Concat(await s.ConsultarAsync(string.Format(CultureInfo.InvariantCulture, venta, "f.LineaN43", desdeVenta, lista), Venta))
-                .Concat(await s.ConsultarAsync(string.Format(CultureInfo.InvariantCulture, venta, "f.LineaN43Devolucion", desdeVenta, lista), Venta))
-                .Concat(await s.ConsultarAsync(string.Format(CultureInfo.InvariantCulture, venta, "r.LineaN43", desdeReintento, lista), Venta))
-                .Concat(await s.ConsultarAsync(string.Format(CultureInfo.InvariantCulture, venta, "r.LineaN43Devolucion", desdeReintento, lista), Venta))
-                .Concat(await s.ConsultarAsync(string.Format(CultureInfo.InvariantCulture, venta, "c.LineaN43", desdeTrozo, lista), Venta));
-            foreach (var e in enlazadas)
+                .Concat(await s.ConsultarAsync(Venta2("f.LineaN43", desdeVenta), Venta))
+                .Concat(await s.ConsultarAsync(Venta2("f.LineaN43Devolucion", desdeVenta), Venta))
+                .Concat(await s.ConsultarAsync(Venta2("r.LineaN43", desdeReintento), Venta))
+                .Concat(await s.ConsultarAsync(Venta2("r.LineaN43Devolucion", desdeReintento), Venta))
+                .Concat(await s.ConsultarAsync(Venta2("c.LineaN43", desdeTrozo), Venta));
+            foreach (var e in enlazadas.Where(e => idsLeidos.Contains(e.Linea)))
             {
                 if (!facturas.TryGetValue(e.Linea, out var l)) facturas[e.Linea] = l = [];
                 if (!l.Contains(e.Numero)) l.Add(e.Numero);
             }
             foreach (var d in await s.ConsultarAsync(
                 "SELECT e.IdLineaExtractoOrigen, e.IdExtractoBancario FROM ExtractosBancarios AS e INNER JOIN LotesImportacionBancaria AS lo ON e.IdLoteImportacionBancaria = lo.IdLoteImportacionBancaria " +
-                $"WHERE lo.Estado <> ? AND e.IdLineaExtractoOrigen IN ({lista})",
+                $"WHERE lo.Estado <> ? AND {En("e.IdLineaExtractoOrigen")}",
                 f => (Linea: f.Entero("IdLineaExtractoOrigen"), Extracto: f.Entero("IdExtractoBancario")), ServicioImportacionN43.EstadoRevertido))
-                desgloses[d.Linea] = d.Extracto;
+                if (idsLeidos.Contains(d.Linea)) desgloses[d.Linea] = d.Extracto;
         }
 
         // La 572 de cada cuenta bancaria según la fecha, y su 555 de pendientes de aplicación (norma43/conciliacion 2026-11-29 09:40).
@@ -302,7 +320,7 @@ public sealed class ConsultaLineasN43(IBaseDatos bd)
                 if (p.Especial is int e and > 0) especiales[p.Id] = e;
             }
         var (traspasosPayPal, companerasPayPal) = await EnlacesPayPalAsync(s, idSociedad);
-        var reglas = await ReglasConceptoN43.LeerAsync(bd);
+        var reglas = await ReglasConceptoN43.LeerAsync(s);
         var porLinea = imputaciones.ToLookup(i => i.Linea);
         var r = new List<LineaN43>(filas.Count);
         foreach (var f in filas)
