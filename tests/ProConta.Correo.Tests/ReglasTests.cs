@@ -77,4 +77,14 @@ public sealed class ReglasTests
     [Fact]
     public void Texto_plano_de_html() =>
         Assert.Equal("Hola:\n\nTe enviamos la factura.\n\n• uno", TextoPlano.DeHtml("<p>Hola:</p><p>Te enviamos la factura.</p><ul><li>uno</li></ul>"));
+
+    [Fact]
+    public void La_primera_linea_es_lo_que_se_escribe_al_contestar()
+    {
+        var m = new MimeKit.MimeMessage();
+        m.Body = new MimeKit.BodyBuilder { HtmlBody = "<div><br></div><div>&nbsp;Sí</div><blockquote>Contesta «SÍ»…</blockquote>" }.ToMessageBody();
+        Assert.Equal("Sí", LectorCorreo.PrimeraLinea(m));
+        m.Body = new MimeKit.BodyBuilder { TextBody = "\r\n  NO, mejor no\r\n> Contesta" }.ToMessageBody();
+        Assert.Equal("NO, mejor no", LectorCorreo.PrimeraLinea(m));
+    }
 }

@@ -188,7 +188,8 @@ public sealed class MotorAutomatizaciones
         {
             var r = preparar ? ResultadoAutomatizacion.Preparado : ResultadoAutomatizacion.Hecho;
             await RegistrarAsync(accion, entrada.IdSociedad, cfg, new LineaHistorial(0, entrada.IdSociedad, accion.Codigo, inicio, fin, actor.Nombre, r, resultado.Texto,
-                resultado.Detalle, null, null, 1, null, preparar ? resultado.Preparado ?? "" : null, preparar ? EstadoPreparado.Pendiente : null, null, null, null, null),
+                resultado.Detalle, null, null, 1, null, preparar ? resultado.Preparado ?? "" : null, preparar ? EstadoPreparado.Pendiente : null, null, null, null, null,
+                preparar ? ClaveRespuesta.Nueva() : null),
                 inicio, preparar || cfg.CorreoHecho, c); // lo preparado avisa siempre: espera la revisión del operador
             return preparar ? Desenlace.Preparado : Desenlace.Hecho;
         }
@@ -223,7 +224,7 @@ public sealed class MotorAutomatizaciones
         if (correo && _avisos is not null)
         {
             string texto;
-            try { texto = await _avisos.EnviarAsync(new AvisoAutomatizacion(idSociedad, accion.Nombre, linea with { IdEjecucion = id }), c); }
+            try { texto = await _avisos.EnviarAsync(new AvisoAutomatizacion(idSociedad, accion.Nombre, linea with { IdEjecucion = id }, cfg.DestinatariosAvisos), c); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 var ruta = _registro?.Registrar(ex, $"Correo de resumen de «{accion.Nombre}»", x => x with { Sociedad = idSociedad });

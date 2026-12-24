@@ -193,4 +193,81 @@ public sealed class WebHuespedesTests
         // Lo cobrado no cambia lo que se declara.
         Assert.Equal(2 * 6 * 3.50m + 2 * 6 * 3.50m, informe.Total);
     }
+
+    [Theory]
+    // Entrada 28/12, salida 03/01. Con −1, desde el 29/12 (la primera mañana en el piso); con 0, desde el 28/12; con 2, desde el 26/12; siempre hasta la salida.
+    [InlineData(-1, "2026-12-28", false)]
+    [InlineData(-1, "2026-12-29", true)]
+    [InlineData(0, "2026-12-28", true)]
+    [InlineData(0, "2026-12-27", false)]
+    [InlineData(2, "2026-12-26", true)]
+    [InlineData(2, "2026-12-25", false)]
+    [InlineData(0, "2027-01-03", true)]
+    [InlineData(0, "2027-01-04", false)]
+    public void ElEnvioAutomaticoVaDesdeLosDiasAntesHastaLaSalida(int diasAntes, string hoy, bool toca)
+    {
+        var v = Venta();
+        v.IdApiAvaibook = "12345";
+        var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor;
+        Assert.Equal(toca, ServicioWebHuespedes.TocaEnviar(v, d, diasAntes, DateTime.Parse(hoy, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void NoSeEnviaDosVecesNiAQuienPagoNiSinElIdDelApi()
+    {
+        var hoy = new DateTime(2026, 12, 29);
+        var v = Venta();
+        var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, hoy).Valor;
+        Assert.False(ServicioWebHuespedes.TocaEnviar(v, d, 0, hoy));
+        v.IdApiAvaibook = "12345";
+        Assert.True(ServicioWebHuespedes.TocaEnviar(v, d, 0, hoy));
+        v.EnlaceTasaEnviado = new DateTime(2026, 12, 28, 10, 0, 0);
+        Assert.False(ServicioWebHuespedes.TocaEnviar(v, d, 0, hoy));
+        v.EnlaceTasaEnviado = null;
+        v.TasaCobrada = 46.20m;
+        Assert.False(ServicioWebHuespedes.TocaEnviar(v, d, 0, hoy));
+    }
+
+    [Fact]
+    public void LaAccionEmpiezaPreparandoCadaDiaALasDiez()
+    {
+        var a = new AccionEnlaceTasa(new ServicioWebHuespedes(null!), null);
+        Assert.Equal("TASAWEB", a.Codigo);
+        Assert.True(a.EmiteOEnvia(null));
+        Assert.Equal(ProConta.Automatizaciones.NivelAutomatizacion.PrepararYAvisar, a.PorDefecto.Nivel);
+        Assert.Equal(ProConta.Automatizaciones.TipoHorario.CadaDia, a.PorDefecto.Horario.Tipo);
+        Assert.Equal(new TimeSpan(10, 0, 0), a.PorDefecto.Horario.Hora);
+        var v = Venta();
+        var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor;
+        Assert.Equal("Venta 7 · Àtic Castelldefels · 28/12–03/01 · Ana Prueba", AccionEnlaceTasa.Linea(v, d));
+    }
+
+    [Fact]
+    public void ElAvisoEnsenaPersonasImporteYElMensaje()
+    {
+        var v = Venta();
+        var d = ServicioWebHuespedes.Datos(v, Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor;
+        var (noches, pagan, cuota, iva, total) = ServicioWebHuespedes.Importe(d);
+        Assert.Equal(6, noches);
+        Assert.Equal(6, pagan);
+        Assert.Equal(d.Adultos * 6 * (d.TarifaGeneralCentimos + d.RecargoCentimos), cuota);
+        Assert.Equal((cuota * 10 + 50) / 100, iva);
+        Assert.Equal(cuota + iva, total);
+        var ficha = AccionEnlaceTasa.Ficha(v, d, "Hello!\nhttps://tasa.example.invalid/k/abc", null).Split('\n');
+        Assert.Equal("Venta 7 · Àtic Castelldefels · 28/12–03/01 · Ana Prueba", ficha[0]);
+        Assert.Contains("6 noches", ficha[1]);
+        Assert.EndsWith($"= {(total / 100m).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} €", ficha[1]);
+        Assert.Equal("Mensaje que recibirá:", ficha[2]);
+        Assert.Equal("https://tasa.example.invalid/k/abc", ficha[^1]);
+    }
+
+    [Fact]
+    public void PasadasSieteNochesSoloPaganSiete()
+    {
+        var d = ServicioWebHuespedes.Datos(Venta(), Pisos, Parametros, 10, new DateTime(2026, 12, 20)).Valor with { Salida = new DateTime(2027, 1, 10), Adultos = 2 };
+        var (noches, pagan, cuota, _, _) = ServicioWebHuespedes.Importe(d);
+        Assert.Equal(13, noches);
+        Assert.Equal(7, pagan);
+        Assert.Equal(2 * 7 * (d.TarifaGeneralCentimos + d.RecargoCentimos), cuota);
+    }
 }

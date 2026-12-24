@@ -307,8 +307,11 @@ public partial class VentanaPrincipal : Window
         _puedeGestionarSeguridad = () => new ServicioOperadores(bd).PuedeGestionarAsync(sesion.IdOperador);
         // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
         _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
+        ProConta.Automatizaciones.MotorAutomatizaciones MotorAutomatizaciones() => new(bd,
+            [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal)],
+            avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
-            new ProConta.Automatizaciones.MotorAutomatizaciones(bd, avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro),
+            MotorAutomatizaciones(),
             contexto.Contexto.IdSociedad, ubicacion.RutaBaseDatos, entorno.EsPruebas, System.IO.Path.Combine(AppContext.BaseDirectory, "Agente", "ProContaAgente.exe"),
             new Actor(sesion.NombreOperador), Avisar, () => this, AbrirRegistroErrores);
         // Mandato SEPA (terceros/roles/mandato-sepa): HTML › PDF con el motor de informes, A4 vertical, y se abre para imprimirlo.
@@ -597,7 +600,9 @@ public partial class VentanaPrincipal : Window
         _terceros.NominasEmbebidas = idTercero => ProConta.Nominas.UI.VistaModelos.NominasEmpleadoVM.CrearAsync(consultaNominas, contextoNominas, idTercero, id => _nominas.Abrir(id));
         _coordinadorCorreo.Recepcion = new ServicioRecepcionCorreo(bd, new ClientePop3MailKit(), servicioCorreo, new ProcesadorFacturasCompraCorreo(bd, facturasCompra, contabilizadorCompras),
             extractos: new ProConta.Norma43.Importacion.ProcesadorExtractosCorreo(importacionN43, carpetaBancos),
-            nominas: new ProConta.Nominas.Correo.ProcesadorNominasCorreo(importacionNominas, contabilizacionNominas));
+            nominas: new ProConta.Nominas.Correo.ProcesadorNominasCorreo(importacionNominas, contabilizacionNominas),
+            // Contestar «SÍ» o «NO» a un aviso de lo preparado (plataforma/automatizaciones 2026-12-23 20:11).
+            respuestas: new ProConta.Automatizaciones.RespuestasCorreoAutomatizaciones(MotorAutomatizaciones()));
         _coordinadorCorreo.Iniciar();
         Closed += async (_, _) => await _coordinadorCorreo.DisposeAsync();
         _ = AvisarDesvioCorreoAsync(servicioCorreo);

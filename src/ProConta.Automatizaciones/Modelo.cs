@@ -105,7 +105,13 @@ public sealed record Horario(TipoHorario Tipo, TimeSpan? Hora = null, int? DiaSe
 }
 
 /// <summary>Configuración de una acción en una sociedad, como la guarda la agenda (o sus valores por defecto si no tiene fila).</summary>
-public sealed record ConfiguracionAccion(NivelAutomatizacion Nivel, Horario Horario, bool CorreoHecho, string? Parametros = null);
+/// <param name="CorreoAvisos">Direcciones de los avisos de esta acción, separadas por «;»; null o vacío, los operadores administradores.</param>
+public sealed record ConfiguracionAccion(NivelAutomatizacion Nivel, Horario Horario, bool CorreoHecho, string? Parametros = null, string? CorreoAvisos = null)
+{
+    /// <summary>Las direcciones de <see cref="CorreoAvisos"/>, sin vacías ni repetidas.</summary>
+    public IReadOnlyList<string> DestinatariosAvisos =>
+        (CorreoAvisos ?? "").Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+}
 
 /// <summary>Una acción de la agenda de una sociedad con su configuración y lo último que hizo.</summary>
 public sealed record EntradaAgenda(
@@ -116,7 +122,7 @@ public sealed record EntradaAgenda(
 public sealed record LineaHistorial(
     int IdEjecucion, string IdSociedad, string CodigoAccion, DateTime Inicio, DateTime Fin, string Operador, ResultadoAutomatizacion Resultado, string Texto,
     IReadOnlyList<string> Detalle, FalloAccion? Fallo, string? RutaRegistroErrores, int Intentos, DateTime? UltimoIntento, string? Preparado,
-    EstadoPreparado? EstadoPreparado, DateTime? FechaResuelto, string? OperadorResuelto, int? IdEjecucionOrigen, string? Correo)
+    EstadoPreparado? EstadoPreparado, DateTime? FechaResuelto, string? OperadorResuelto, int? IdEjecucionOrigen, string? Correo, string? ClaveRespuesta = null)
 {
     public TimeSpan Duracion => Fin - Inicio;
 

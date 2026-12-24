@@ -57,12 +57,30 @@ var codigo = 0;
 try
 {
     entornoRegistro = (await InfoEntorno.LeerAsync(bd)).Nombre;
-    var motor = new MotorAutomatizaciones(bd, avisos: new EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: registro,
+    // Acciones reales (cada una desde su nodo): el envío del enlace de la tasa (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped).
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    var acciones = new List<IAccionAutomatizada>(CatalogoAutomatizaciones.Todas) { ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, http) };
+    var motor = new MotorAutomatizaciones(bd, acciones, avisos: new EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: registro,
         propietario: $"Agente/{Environment.MachineName}/{Environment.ProcessId}")
     {
         DebeParar = () => AvisoActualizacion.Buscar(carpetasAviso) is not null,
     };
     if (await motor.LatidoAsync() is null) codigo = 5; // otra ejecución tiene el turno: lo hará ella
+    // Respuestas «SÍ»/«NO» a los avisos de lo preparado (plataforma/automatizaciones 2026-12-23 20:11): solo si hay algo esperando revisión, y
+    // solo esos correos (el resto del buzón lo atiende el programa al abrirse).
+    if (await motor.Repositorio.HayPreparadosAsync())
+    {
+        try
+        {
+            var recepcion = new ServicioRecepcionCorreo(bd, new ClientePop3MailKit(), new ServicioCorreo(bd, new TransporteSmtpMailKit()), facturas: null,
+                respuestas: new RespuestasCorreoAutomatizaciones(motor));
+            await recepcion.AtenderRespuestasAsync();
+        }
+        catch (Exception ex)
+        {
+            registro.Registrar(ex, "Agente, al leer las respuestas a los avisos");
+        }
+    }
 }
 catch (Exception ex)
 {

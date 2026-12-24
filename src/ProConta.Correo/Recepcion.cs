@@ -25,6 +25,18 @@ public interface IClientePop3
 
     /// <summary>Borra los mensajes indicados (los que sigan en el buzón) y devuelve los UIDL borrados.</summary>
     Task<IReadOnlyList<string>> EliminarAsync(CuentaCorreo cuenta, IReadOnlyList<string> uidls, CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// Los asuntos de los mensajes indicados, leyendo solo sus cabeceras (para no descargar entero lo que no toca); los que ya no están, sin
+    /// entrada. Por defecto, descarga cada uno entero.
+    /// </summary>
+    async Task<IReadOnlyDictionary<string, string?>> AsuntosAsync(CuentaCorreo cuenta, IReadOnlyList<string> uidls, CancellationToken cancelacion = default)
+    {
+        var asuntos = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var u in uidls)
+            if (await DescargarAsync(cuenta, u, cancelacion) is { } mime) asuntos[u] = LectorCorreo.Leer(mime).Asunto;
+        return asuntos;
+    }
 }
 
 /// <summary>POP3 con MailKit, siempre cifrado (STARTTLS obligatorio o TLS implícito). Cada operación abre y cierra su sesión.</summary>
@@ -48,6 +60,23 @@ public sealed class ClientePop3MailKit : IClientePop3
         using (var mime = await cliente.GetMessageAsync(indice, cancelacion)) await mime.WriteToAsync(flujo, cancelacion);
         await cliente.DisconnectAsync(true, cancelacion);
         return flujo.ToArray();
+    }
+
+    public async Task<IReadOnlyDictionary<string, string?>> AsuntosAsync(CuentaCorreo cuenta, IReadOnlyList<string> uidls, CancellationToken cancelacion = default)
+    {
+        var asuntos = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (uidls.Count == 0) return asuntos;
+        using var cliente = await ConectarAsync(cuenta, cancelacion);
+        var actuales = (await cliente.GetMessageUidsAsync(cancelacion)).ToList();
+        foreach (var u in uidls)
+        {
+            var i = actuales.IndexOf(u);
+            if (i < 0) continue;
+            var cabeceras = await cliente.GetMessageHeadersAsync(i, cancelacion);
+            asuntos[u] = cabeceras[HeaderId.Subject];
+        }
+        await cliente.DisconnectAsync(true, cancelacion);
+        return asuntos;
     }
 
     public async Task<IReadOnlyList<string>> EliminarAsync(CuentaCorreo cuenta, IReadOnlyList<string> uidls, CancellationToken cancelacion = default)
@@ -127,7 +156,19 @@ public enum EstadoRecibido
 }
 
 /// <summary>Remitente autorizado de un ejercicio, con lo que puede pedir.</summary>
-public sealed record RemitenteAutorizado(string Direccion, bool PuedeImportar, bool PuedePedirInformes);
+public sealed record RemitenteAutorizado(string Direccion, bool PuedeImportar, bool PuedePedirInformes, bool PuedeEjecutarAutomatizaciones = false);
+
+/// <summary>
+/// Respuestas a los avisos de las automatizaciones (plataforma/automatizaciones 2026-12-23 20:11; lo implementa ese nodo): un correo cuyo
+/// asunto lleva la marca de lo preparado ejecuta o descarta eso, según la primera línea («SÍ» o «NO»). Devuelve qué ha hecho, para la respuesta.
+/// </summary>
+public interface IProcesadorRespuestasAutomatizacion
+{
+    /// <summary>¿Es la respuesta a un aviso (lleva su marca en el asunto)? No mira la BD.</summary>
+    bool EsRespuesta(string? asunto);
+
+    Task<string> ProcesarAsync(string asunto, string? primeraLinea, string remitente, CancellationToken cancelacion = default);
+}
 
 /// <summary>Un campo reconocido de una factura, con su confianza (0-1) si la hay.</summary>
 public sealed record CampoReconocido(string Campo, string Valor, decimal? Confianza);
@@ -177,8 +218,9 @@ public interface IProcesadorNominasRecibidas
 }
 
 /// <summary>Contenido funcional de un MIME recibido.</summary>
+/// <param name="PrimeraLinea">Primera línea con texto del cuerpo (lo que se escribe al contestar, antes de la cita).</param>
 public sealed record MensajeLeido(string? MessageId, string? Remitente, string? NombreRemitente, string? Asunto, DateTime? Fecha, bool EsAutomatico,
-    IReadOnlyList<(string Nombre, byte[] Contenido)> Adjuntos);
+    IReadOnlyList<(string Nombre, byte[] Contenido)> Adjuntos, string? PrimeraLinea = null);
 
 /// <summary>Lectura del MIME y clasificación de adjuntos, sin BD ni red.</summary>
 public static class LectorCorreo
@@ -205,7 +247,23 @@ public static class LectorCorreo
             adjuntos.Add((string.IsNullOrWhiteSpace(parte.FileName) ? $"adjunto-{n}" : parte.FileName, contenido.ToArray()));
         }
         return new MensajeLeido(m.MessageId, de?.Address?.Trim(), string.IsNullOrWhiteSpace(de?.Name) ? null : de.Name, m.Subject,
-            m.Date == DateTimeOffset.MinValue ? null : m.Date.LocalDateTime, automatico, adjuntos);
+            m.Date == DateTimeOffset.MinValue ? null : m.Date.LocalDateTime, automatico, adjuntos, PrimeraLinea(m));
+    }
+
+    /// <summary>La primera línea con texto del cuerpo (del texto plano o, si no hay, del HTML sin etiquetas).</summary>
+    internal static string? PrimeraLinea(MimeMessage m)
+    {
+        var texto = m.TextBody;
+        if (string.IsNullOrWhiteSpace(texto) && m.HtmlBody is { } html)
+            texto = System.Text.RegularExpressions.Regex.Replace(
+                System.Text.RegularExpressions.Regex.Replace(html, @"<(br|/p|/div)[^>]*>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "<[^>]+>", "");
+        if (texto is null) return null;
+        foreach (var l in texto.Split('\n'))
+        {
+            var t = System.Net.WebUtility.HtmlDecode(l).Trim();
+            if (t.Length > 0) return t.Length > 200 ? t[..200] : t;
+        }
+        return null;
     }
 
     /// <summary>Tipo de un adjunto: PDF → factura de compra; fichero Norma 43 (registros de 80 caracteres que empiezan por 11); Excel → nóminas.</summary>
@@ -242,13 +300,15 @@ public sealed class ServicioRecepcionCorreo
     private readonly IProcesadorFacturaCompraRecibida? _facturas;
     private readonly IProcesadorExtractoBancarioRecibido? _extractos;
     private readonly IProcesadorNominasRecibidas? _nominas;
+    private readonly IProcesadorRespuestasAutomatizacion? _respuestas;
     private readonly IReloj _reloj;
     private readonly Actor _actor = Actor.Proceso("correo-entrante");
     private readonly Dictionary<int, DateTime> _ultimoSondeo = [];
 
     public ServicioRecepcionCorreo(IBaseDatos bd, IClientePop3 pop3, ServicioCorreo correo, IProcesadorFacturaCompraRecibida? facturas, IReloj? reloj = null,
-        IProcesadorExtractoBancarioRecibido? extractos = null, IProcesadorNominasRecibidas? nominas = null)
+        IProcesadorExtractoBancarioRecibido? extractos = null, IProcesadorNominasRecibidas? nominas = null, IProcesadorRespuestasAutomatizacion? respuestas = null)
     {
+        _respuestas = respuestas;
         _bd = bd;
         _pop3 = pop3;
         _correo = correo;
@@ -285,6 +345,47 @@ public sealed class ServicioRecepcionCorreo
             }
         }
         return cambios;
+    }
+
+    /// <summary>
+    /// Solo las respuestas a los avisos de las automatizaciones, para el agente sin pantalla (plataforma/automatizaciones 2026-12-23 20:11): con el
+    /// programa cerrado nadie mira el buzón, así que el agente lee las cabeceras de lo nuevo y descarga, procesa y responde solo lo que lleva la
+    /// marca de un aviso; el resto lo deja en el servidor para el programa. Si el programa está abierto (tiene el turno de entrada), no hace nada:
+    /// el programa las atiende igual. Devuelve cuántas ha atendido.
+    /// </summary>
+    public async Task<int> AtenderRespuestasAsync(CancellationToken cancelacion = default)
+    {
+        if (_respuestas is null || !await _correo.TomarTurnoAsync(ClaveTurno)) return 0;
+        try
+        {
+            var cuentas = await _bd.EjecutarAsync(s => s.ConsultarAsync(
+                $"SELECT {RepositorioCuentasCorreo.Columnas} FROM CuentasCorreo WHERE Activa = True AND ServidorPop3 Is Not Null", RepositorioCuentasCorreo.Mapear));
+            var hechas = 0;
+            foreach (var cuenta in cuentas.Where(c => !string.IsNullOrWhiteSpace(c.ServidorPop3)))
+            {
+                cancelacion.ThrowIfCancellationRequested();
+                var remotos = await _pop3.ListarAsync(cuenta, cancelacion);
+                var conocidos = (await _bd.EjecutarAsync(s => s.ConsultarAsync(
+                    "SELECT Uidl FROM MensajesRecibidosCorreo WHERE IdCuentaCorreo = ?", f => f.Texto("Uidl") ?? "", cuenta.IdCuentaCorreo))).ToHashSet(StringComparer.Ordinal);
+                var nuevos = remotos.Where(r => !conocidos.Contains(r.Uidl)).Select(r => r.Uidl).ToList();
+                if (nuevos.Count == 0) continue;
+                var asuntos = await _pop3.AsuntosAsync(cuenta, nuevos, cancelacion);
+                foreach (var (uidl, asunto) in asuntos.Where(a => _respuestas.EsRespuesta(a.Value)))
+                {
+                    if (await _pop3.DescargarAsync(cuenta, uidl, cancelacion) is not { } mime) continue;
+                    var id = await GuardarAsync(cuenta, uidl, mime);
+                    await ProcesarAsync(id, cancelacion);
+                    hechas++;
+                }
+                if (hechas > 0 && cuenta.EliminarTrasProcesar)
+                    await EliminarTerminadosAsync(cuenta, remotos.Select(r => r.Uidl).ToHashSet(StringComparer.Ordinal), cancelacion);
+            }
+            return hechas;
+        }
+        finally
+        {
+            await _correo.SoltarTurnoAsync(ClaveTurno);
+        }
     }
 
     /// <summary>
@@ -388,12 +489,28 @@ public sealed class ServicioRecepcionCorreo
         if (m is null || m.Estado != EstadoRecibido.Descargado) return;
         var ctx = await ContextoAsync(m.IdSociedadEjercicio);
         var remitente = await _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-            "SELECT Direccion, PuedeImportar, PuedePedirInformes FROM RemitentesAutorizadosCorreo WHERE IdSociedadEjercicio = ? AND Direccion = ? AND Activo = True",
-            f => new RemitenteAutorizado(f.Texto("Direccion") ?? "", f.Logico("PuedeImportar"), f.Logico("PuedePedirInformes")), m.IdSociedadEjercicio, m.Remitente ?? ""));
+            "SELECT Direccion, PuedeImportar, PuedePedirInformes, PuedeEjecutarAutomatizaciones FROM RemitentesAutorizadosCorreo WHERE IdSociedadEjercicio = ? AND Direccion = ? AND Activo = True",
+            f => new RemitenteAutorizado(f.Texto("Direccion") ?? "", f.Logico("PuedeImportar"), f.Logico("PuedePedirInformes"), f.Logico("PuedeEjecutarAutomatizaciones")),
+            m.IdSociedadEjercicio, m.Remitente ?? ""));
         if (remitente is null)
         {
             await FijarEstadoAsync(idMensaje, EstadoRecibido.NoAutorizado,
                 $"{m.Remitente} no está entre los remitentes autorizados de este ejercicio: no se procesa ni se responde. Si debe poder enviar documentos, añádelo en Parámetros y tablas › Remitentes autorizados y vuelve a procesarlo.");
+            return;
+        }
+        // Respuesta a un aviso de una automatización (plataforma/automatizaciones 2026-12-23 20:11): «SÍ» ejecuta lo preparado, «NO» lo descarta.
+        if (_respuestas is not null && _respuestas.EsRespuesta(m.Asunto))
+        {
+            string resumenRespuesta;
+            if (!remitente.PuedeEjecutarAutomatizaciones)
+                resumenRespuesta = $"{m.Remitente} no tiene permiso para ejecutar automatizaciones por correo: no se ha hecho nada. Si debe poder hacerlo, marca «Puede ejecutar automatizaciones» en Parámetros y tablas › Remitentes autorizados.";
+            else
+            {
+                var primera = m.RutaEmlCompleta is { } eml && File.Exists(eml) ? LectorCorreo.Leer(await File.ReadAllBytesAsync(eml, cancelacion)).PrimeraLinea : null;
+                resumenRespuesta = await _respuestas.ProcesarAsync(m.Asunto ?? "", primera, m.Remitente ?? "", cancelacion);
+            }
+            await FijarEstadoAsync(idMensaje, EstadoRecibido.Procesado, resumenRespuesta);
+            await ResponderAsync(idMensaje);
             return;
         }
         foreach (var a in m.Adjuntos.Where(a => a.Estado == EstadoAdjuntoRecibido.Pendiente))

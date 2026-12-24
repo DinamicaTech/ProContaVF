@@ -259,4 +259,25 @@ public static class MigracionesPlataforma
             new("AutomatizacionesEstado", "TurnoCaduca", "Hasta cuándo vale ese turno: si el que lo tenía se cerró de golpe, caduca y otro puede seguir."),
         ],
     };
+
+    /// <summary>
+    /// Responder para ejecutar (plataforma/automatizaciones 2026-12-23 20:11, desde facturacion/reservas/impuesto-turistico/enlace-para-el-huesped):
+    /// destinatarios propios de los avisos de cada acción, la clave que lleva el asunto del aviso de lo preparado para ejecutarlo o descartarlo
+    /// contestando al correo, y el permiso del remitente autorizado para hacerlo. Solo añade.
+    /// </summary>
+    public static Migracion RespuestaAutomatizaciones { get; } = new(
+        "20261223_2015_AUTOMATIZACIONES_RESPUESTA", 261223201,
+        "Automatizaciones: correo de avisos por acción, clave para ejecutar lo preparado contestando al aviso y permiso del remitente autorizado para hacerlo.",
+        "plataforma/automatizaciones",
+        new AnadirColumna("AutomatizacionesAgenda", "CorreoAvisos", "TEXT(255)"),
+        new AnadirColumna("AutomatizacionesHistorial", "ClaveRespuesta", "TEXT(20)"),
+        new AnadirColumna("RemitentesAutorizadosCorreo", "PuedeEjecutarAutomatizaciones", "YESNO NOT NULL DEFAULT No"))
+    {
+        Descripciones =
+        [
+            new("AutomatizacionesAgenda", "CorreoAvisos", "Direcciones a las que van los correos de aviso de esta acción, separadas por «;»; vacío, a los operadores administradores."),
+            new("AutomatizacionesHistorial", "ClaveRespuesta", "En lo preparado, clave secreta que lleva el asunto del aviso: contestar «SÍ» o «NO» a ese correo lo ejecuta o lo descarta."),
+            new("RemitentesAutorizadosCorreo", "PuedeEjecutarAutomatizaciones", "Puede ejecutar o descartar lo preparado por una automatización contestando a su correo de aviso."),
+        ],
+    };
 }

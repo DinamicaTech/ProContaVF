@@ -91,7 +91,7 @@
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlaceCobro}" Header="Copiar enlace de cobro" Command="{Binding CopiarEnlaceCobroCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
                       ToolTip="Copia el enlace de la web de huéspedes donde el huésped paga la tasa turística, para pegarlo en el chat de la reserva (solo con una seleccionada)" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding EnviarEnlaceCobroCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
-                      ToolTip="Enseña el mensaje con el enlace de cobro de la tasa turística y, si lo confirmas, lo deja en el chat de la reserva por Avaibook (solo con una seleccionada)" />
+                      ToolTip="{Binding AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
             <Separator Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Anular}" Header="{Binding TextoAnular}" Command="{Binding AnularCommand}" ToolTip="Deja fuera de la facturación las seleccionadas pendientes (por ejemplo, una reserva cancelada)" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Reactivar}" Header="{Binding TextoReactivar}" Command="{Binding ReactivarCommand}" ToolTip="Devuelve a pendientes las seleccionadas anuladas" />

@@ -17,6 +17,7 @@
     <ProjectReference Include="..\ProConta.Mantenimiento\ProConta.Mantenimiento.csproj" />
     <ProjectReference Include="..\ProConta.Informes\ProConta.Informes.csproj" />
     <ProjectReference Include="..\ProConta.Correo\ProConta.Correo.csproj" />
+    <ProjectReference Include="..\ProConta.Automatizaciones\ProConta.Automatizaciones.csproj" />
     <ProjectReference Include="..\ProConta.Tareas\ProConta.Tareas.csproj" />
   </ItemGroup>
   <ItemGroup>

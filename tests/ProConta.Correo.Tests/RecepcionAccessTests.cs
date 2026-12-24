@@ -328,4 +328,68 @@ public sealed class RecepcionAccessTests : IDisposable
         }
         catch (IOException) { }
     }
+
+    /// <summary>Respuestas a los avisos programadas: anota lo que recibe.</summary>
+    private sealed class RespuestasFalsas : IProcesadorRespuestasAutomatizacion
+    {
+        public List<(string Asunto, string? Primera, string Remitente)> Recibidas { get; } = [];
+        public bool EsRespuesta(string? asunto) => asunto?.Contains("[AUT ", StringComparison.Ordinal) == true;
+        public Task<string> ProcesarAsync(string asunto, string? primeraLinea, string remitente, CancellationToken cancelacion = default)
+        {
+            Recibidas.Add((asunto, primeraLinea, remitente));
+            return Task.FromResult("Ejecutado «Enviar el enlace de la tasa»: 1 enlace enviado.");
+        }
+    }
+
+    private async Task PermitirEjecutarAsync(bool puede) =>
+        await _bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE RemitentesAutorizadosCorreo SET PuedeEjecutarAutomatizaciones = ? WHERE Direccion = ?", puede, Autorizado));
+
+    private static byte[] Respuesta(string primeraLinea) =>
+        BuzonFalso.Mime(Autorizado, "RE: ProContaVF · Enviar el enlace de la tasa · preparado [AUT 12-ABCDEFGHJK]",
+            m => m.Body = new TextPart("plain") { Text = $"{primeraLinea}\n\nEl mar., 23 dic. 2026, ProContaVF escribió:\n> Contesta «SÍ»…" });
+
+    [Fact]
+    public async Task Contestar_al_aviso_con_permiso_lo_ejecuta_y_responde_con_lo_hecho()
+    {
+        await PermitirEjecutarAsync(true);
+        var respuestas = new RespuestasFalsas();
+        var recepcion = new ServicioRecepcionCorreo(_bd, _buzon, _correo, _facturas, respuestas: respuestas);
+        _buzon.Mensajes["u1"] = Respuesta("Sí, envíalo");
+        await recepcion.SondearCuentaAsync(_cuenta);
+        var (asunto, primera, remitente) = Assert.Single(respuestas.Recibidas);
+        Assert.Contains("[AUT 12-ABCDEFGHJK]", asunto);
+        Assert.Equal("Sí, envíalo", primera);
+        Assert.Equal(Autorizado, remitente);
+        var m = (await recepcion.ObtenerAsync((await recepcion.ListarAsync(Ejercicio)).Single().IdMensaje))!;
+        Assert.Equal(EstadoRecibido.Procesado, m.Estado);
+        Assert.Contains("1 enlace enviado", Assert.Single(_smtp.Enviados).CuerpoHtml);
+        Assert.Empty(_facturas.Procesadas);
+    }
+
+    [Fact]
+    public async Task Contestar_al_aviso_sin_permiso_no_hace_nada_y_dice_por_que()
+    {
+        var respuestas = new RespuestasFalsas();
+        var recepcion = new ServicioRecepcionCorreo(_bd, _buzon, _correo, _facturas, respuestas: respuestas);
+        _buzon.Mensajes["u1"] = Respuesta("SÍ");
+        await recepcion.SondearCuentaAsync(_cuenta);
+        Assert.Empty(respuestas.Recibidas);
+        Assert.Contains("Puede ejecutar automatizaciones", Assert.Single(_smtp.Enviados).CuerpoHtml);
+    }
+
+    [Fact]
+    public async Task El_agente_solo_atiende_las_respuestas_y_deja_el_resto_para_el_programa()
+    {
+        await PermitirEjecutarAsync(true);
+        var respuestas = new RespuestasFalsas();
+        var recepcion = new ServicioRecepcionCorreo(_bd, _buzon, new ServicioCorreo(_bd, _smtp), _facturas, respuestas: respuestas);
+        _buzon.Mensajes["u1"] = BuzonFalso.Mime(Autorizado, "Factura", ("F1.pdf", Pdf));
+        _buzon.Mensajes["u2"] = Respuesta("NO");
+        Assert.Equal(1, await recepcion.AtenderRespuestasAsync());
+        Assert.Equal("NO", Assert.Single(respuestas.Recibidas).Primera);
+        Assert.Single(await recepcion.ListarAsync(Ejercicio));
+        Assert.Empty(_facturas.Procesadas);
+        Assert.True(_buzon.Mensajes.ContainsKey("u1")); // la factura sigue en el servidor para el programa
+        Assert.False(_buzon.Mensajes.ContainsKey("u2"));
+    }
 }

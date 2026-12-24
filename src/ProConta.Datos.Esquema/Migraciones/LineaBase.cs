@@ -181,6 +181,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.WebHuespedes,
         MigracionesConciliacionN43.CuentasBancariasVirtuales,
         MigracionesContratos.BajaContratos,
+        MigracionesPlataforma.RespuestaAutomatizaciones,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

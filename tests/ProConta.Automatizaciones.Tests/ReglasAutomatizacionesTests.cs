@@ -144,4 +144,39 @@ public sealed class ReglasAutomatizacionesTests
         var nada = new SaludAutomatizaciones([], EstadoAutomatizaciones.Vacio, []);
         Assert.Empty(RevisionAutomatizaciones.Evaluar(nada, Ahora).Elementos);
     }
+
+    [Fact]
+    public void La_marca_del_asunto_lleva_la_ejecucion_y_su_clave()
+    {
+        var clave = ClaveRespuesta.Nueva();
+        Assert.Matches("^[A-HJ-NP-Z2-9]{10}$", clave);
+        Assert.NotEqual(clave, ClaveRespuesta.Nueva());
+        var asunto = "RE: Re: ProContaVF · algo · preparado " + ClaveRespuesta.Marca(42, clave);
+        Assert.Equal((42, clave), ClaveRespuesta.Leer(asunto));
+        Assert.Equal((42, clave), ClaveRespuesta.Leer(asunto.ToLowerInvariant()));
+        Assert.Null(ClaveRespuesta.Leer("RE: ProContaVF · algo · preparado"));
+        Assert.Null(ClaveRespuesta.Leer(null));
+    }
+
+    [Theory]
+    [InlineData("Sí", true)]
+    [InlineData("SI, envíalo", true)]
+    [InlineData("ok", true)]
+    [InlineData("  Vale.", true)]
+    [InlineData("No", false)]
+    [InlineData("NO, espera", false)]
+    [InlineData("Descartar", false)]
+    [InlineData("Siempre", null)]
+    [InlineData("¿Qué es esto?", null)]
+    [InlineData(null, null)]
+    public void La_primera_linea_dice_si_ejecutar_o_descartar(string? linea, bool? esperado) =>
+        Assert.Equal(esperado, RespuestasCorreoAutomatizaciones.Orden(linea));
+
+    [Fact]
+    public void Los_avisos_de_una_accion_van_a_sus_direcciones()
+    {
+        var cfg = new ConfiguracionAccion(NivelAutomatizacion.PrepararYAvisar, Horario.CadaLatido, true, null, " ana@example.invalid; Ana@example.invalid ,luis@example.invalid ");
+        Assert.Equal(["ana@example.invalid", "luis@example.invalid"], cfg.DestinatariosAvisos);
+        Assert.Empty((cfg with { CorreoAvisos = null }).DestinatariosAvisos);
+    }
 }

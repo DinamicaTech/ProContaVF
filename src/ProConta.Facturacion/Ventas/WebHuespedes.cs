@@ -293,6 +293,51 @@ public sealed class ServicioWebHuespedes
             .Replace("{salida}", d.Salida.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
+    // ---------- el envío automático (entrega 3) ----------
+
+    /// <summary>Días hacia atrás en que se buscan entradas para el envío automático (estancias más largas no reciben el envío automático).</summary>
+    internal const int DiasBusqueda = 60;
+
+    /// <summary>
+    /// Lo que pagará el huésped con los adultos conocidos, en céntimos: el mismo cálculo que la web (web-huespedes, src/calculo.js), solo para
+    /// enseñarlo en el aviso; el importe que vale es el que calcula la web.
+    /// </summary>
+    public static (int Noches, int NochesQuePagan, int Cuota, int Iva, int Total) Importe(DatosEnlaceTasa d)
+    {
+        var noches = Math.Max(0, (d.Salida.Date - d.Entrada.Date).Days);
+        var pagan = Math.Min(noches, 7);
+        var cuota = d.Adultos * pagan * (d.TarifaGeneralCentimos + d.RecargoCentimos);
+        var iva = (cuota * d.TipoIva + 50) / 100;
+        return (noches, pagan, cuota, iva, cuota + iva);
+    }
+
+    /// <summary>
+    /// ¿Le toca hoy el envío automático? Desde «Días antes» de la entrada (0, el mismo día; −1, el día siguiente) hasta el día de salida incluido
+    /// (propietario 2026-12-23 19:25: se envía también con el huésped ya en el piso), y solo si no se le ha enviado ni ha pagado.
+    /// </summary>
+    public static bool TocaEnviar(VentaPorFacturar v, DatosEnlaceTasa d, int diasAntes, DateTime hoy) =>
+        !string.IsNullOrWhiteSpace(v.IdApiAvaibook) && v.EnlaceTasaEnviado is null && (v.TasaCobrada ?? 0) <= 0
+        && hoy.Date >= d.Entrada.AddDays(-diasAntes) && hoy.Date <= d.Salida;
+
+    /// <summary>
+    /// Las ventas de la sociedad a las que toca enviar hoy el enlace (<see cref="TocaEnviar"/>), con sus datos. Vacío si la conexión con la web
+    /// no está activa. Solo mira; no envía nada.
+    /// </summary>
+    public Task<IReadOnlyList<(VentaPorFacturar Venta, DatosEnlaceTasa Datos)>> PorEnviarAsync(string idSociedad, DateTime hoy) =>
+        _bd.EjecutarAsync<IReadOnlyList<(VentaPorFacturar, DatosEnlaceTasa)>>(async s =>
+        {
+            var conexion = await ConexionAsync(s, idSociedad);
+            if (conexion is not { Activa: true } || ComprobarConexion(conexion) is not null) return [];
+            var parametros = await ServicioImpuestoTuristico.ParametrosAsync(s);
+            var pisos = await ServicioImpuestoTuristico.PisosAsync(s, idSociedad);
+            var ventas = await RepositorioVentas.ListarAsync(s, idSociedad, hoy.Date.AddDays(-DiasBusqueda), hoy.Date.AddDays(Math.Max(0, conexion.DiasAntes) + 1));
+            var lista = new List<(VentaPorFacturar, DatosEnlaceTasa)>();
+            foreach (var v in ventas.OrderBy(v => v.FechaReferencia).ThenBy(v => v.IdVentaPorFacturar))
+                if (Datos(v, pisos, parametros, conexion.TipoIva, hoy) is { EsCorrecto: true } d && TocaEnviar(v, d.Valor, conexion.DiasAntes, hoy))
+                    lista.Add((v, d.Valor));
+            return lista;
+        });
+
     // ---------- el envío por Avaibook ----------
 
     /// <summary>
