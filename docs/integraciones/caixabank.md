@@ -7,7 +7,7 @@ threads:
 ---
 ## Summary
 Borrador: conectar ProContaVF con la pasarela API de La Caixa para enviar remesas SEPA, descargar ficheros N43 y otras operaciones, saliendo por la IP fija del servidor de la nube a través de un túnel cifrado (architecture 2026-12-22 11:05). La conexión y su proxy de salida se configuran en Parámetros y tablas › Integraciones › «La Caixa · Conexión».
-El canal es EBICS (versiones 2.5 y 3.0, respuesta del banco del 2026-12-24); decidido EBICS 3.0 con la firma gestionada por el canal (propietario 2026-12-24 18:51) y propuesta la librería libfintx.EBICS (LGPL-3.0). Pendiente: qué tipos de orden y formatos usa La Caixa para el N43 y las remesas, IPs admitidas, entorno de pruebas, y elegir la técnica del túnel.
+El canal es EBICS (versiones 2.5 y 3.0, respuesta del banco del 2026-12-24); decidido EBICS 3.0 con la firma gestionada por el canal (propietario 2026-12-24 18:51) y propuesta la librería libfintx.EBICS (LGPL-3.0). Hay entorno de pruebas y basta una IP (la del servidor de la nube). Pendiente: la documentación de La Caixa (cómo se descarga el N43 y cómo se dan de alta las claves) y elegir la técnica del túnel.
 **Aceptación:** desde «La Caixa · Conexión», «Probar la conexión» llega a la API del banco por el servidor de la nube (el banco ve su IP) con la IP doméstica variable; con el túnel caído, ProContaVF dice qué pasa y que se pueden seguir importando los N43 a mano; ninguna clave ni certificado está en el repositorio ni en el servidor.
 
 ## Decisions
@@ -25,3 +25,4 @@ El canal es EBICS (versiones 2.5 y 3.0, respuesta del banco del 2026-12-24); dec
 - 2026-12-24 18:50 · [answered 2026-12-24 18:51] question: ¿Qué versión y modalidad de firma? A) EBICS 3.0 con firma gestionada por el canal (recomendada); B) EBICS 2.5 con firma gestionada por el canal; C) firma incorporada en el fichero.
 - 2026-12-24 18:50 · question: Preguntas pendientes para La Caixa: tipo de orden y nombre de servicio para descargar el N43 (¿Norma 43 o camt.053?) y para enviar remesas pain.008 (CORE/B2B); si las claves se dan de alta con cartas INI/HIA o con certificados X.509 de una autoridad; si admiten más de una IP; si hay entorno de pruebas EBICS y con qué IP.
 - 2026-12-24 18:51 · answer: versión y modalidad de firma → EBICS 3.0, firma gestionada por el canal.
+- 2026-12-24 18:51 · answer: preguntas pendientes para La Caixa → el banco aún tiene que enviar la información sobre la descarga del N43 y el alta de las claves; más de una IP: supone que sí, pero no hace falta (solo hay una IP); hay entorno de pruebas.
