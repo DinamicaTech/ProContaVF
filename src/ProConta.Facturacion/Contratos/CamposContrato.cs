@@ -98,6 +98,21 @@ public static partial class CamposContrato
             new("ContactosIntervinientes", "Personas", "Móvil y correo de todas las personas que intervienen y los tienen"),
             new("ContactosArrendatarios", "Personas", "Nombre, teléfono y correo de los arrendatarios"),
             new("ContactosAvalistas", "Personas", "Nombre, teléfono y correo de los avalistas"),
+            new("FechaBajaLarga", "Baja", "Fecha de efecto de la baja, en letra"),
+            new("FechaContratoLarga", "Baja", "Fecha de firma del contrato que termina, en letra"),
+            new("FechaInicioContratoLarga", "Baja", "Fecha de inicio del contrato que termina, en letra"),
+            new("MotivoBaja", "Baja", "Causa de la baja («la renuncia de la parte arrendataria»)"),
+            new("Desperfectos", "Baja", "Descripción de los desperfectos"),
+            new("ImportePendiente", "Baja", "Importe que adeuda el arrendatario en la fecha de la baja, en cifra"),
+            new("ConceptoPendiente", "Baja", "De qué es el importe pendiente"),
+            new("FianzaDepositada", "Baja", "Fianza que tenía depositada el arrendatario, en cifra"),
+            new("FianzaDepositadaLetra", "Baja", "Fianza depositada, en letra"),
+            new("FianzaDevolver", "Baja", "Fianza que se devuelve (o que pasa al contrato nuevo), en cifra"),
+            new("FianzaDevolverLetra", "Baja", "Fianza que se devuelve, en letra"),
+            new("FianzaRetenida", "Baja", "Parte de la fianza que no se devuelve, en cifra"),
+            new("MotivoRetencion", "Baja", "Por qué se retiene esa parte de la fianza"),
+            new("IbanDevolucion", "Baja", "Cuenta a la que se devuelve la fianza"),
+            new("DiasDevolucionLetra", "Baja", "Plazo para devolver la fianza, en días y en letra («treinta»)"),
         };
         r.AddRange(DePersona.Select(p => new CampoContrato($"{Firmante}.{p.Campo}", "Cada firmante", p.Descripcion + ". La cláusula se repite por cada firmante.")));
         r.AddRange(DePersona.Select(p => new CampoContrato($"{Avalista}.{p.Campo}", "Cada avalista", p.Descripcion + ". La cláusula se repite por cada avalista; sin avalistas no sale.")));
@@ -142,5 +157,21 @@ public static partial class CamposContrato
         ("Indice=IPC", "Si el índice de revisión es el IPC"),
         ("ConGarantia", "Si hay garantía adicional"),
         ("ConAvalistas", "Si hay avalistas"),
+    ];
+
+    /// <summary>Condiciones de las cláusulas automáticas de un acuerdo de baja (facturacion/contratos/baja-de-contrato).</summary>
+    public static IReadOnlyList<(string Condicion, string Texto)> CondicionesBaja { get; } =
+    [
+        ("Fianza=Devolucion", "Si la fianza se devuelve"),
+        ("Fianza=Retencion", "Si el arrendador se queda la fianza"),
+        ("Fianza=Traspaso", "Si la fianza pasa al contrato nuevo"),
+        ("ConRetencion", "Si se devuelve la fianza con un descuento"),
+        ("SinRetencion", "Si la fianza se devuelve entera"),
+        ("ConDesperfectos", "Si hay desperfectos"),
+        ("SinDesperfectos", "Si no hay desperfectos"),
+        ("ConPendiente", "Si el arrendatario adeuda algún importe"),
+        ("SinPendiente", "Si el arrendatario no adeuda nada"),
+        ("ConContinuidad", "Si se firma un contrato nuevo en el mismo acto"),
+        ("SinContinuidad", "Si no hay contrato nuevo"),
     ];
 }

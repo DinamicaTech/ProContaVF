@@ -17,7 +17,8 @@ internal static class RepositorioContratos
                 f.EnteroNulo("DuracionAnios") ?? 0, f.EnteroNulo("MesesObligado") ?? 0, f.EnteroNulo("DiasPreaviso") ?? 0, f.EnteroNulo("DiasAvisoNoProrroga") ?? 0,
                 (f.Texto("ClaseFormaPago") ?? "").Trim().ToUpperInvariant(), (f.Texto("Indice") ?? "").Trim().ToUpperInvariant(), f.Logico("ConIva"),
                 f.DecimalNulo("PorcentajeIva") ?? 0m, f.DecimalNulo("PorcentajeRetencion") ?? 0m, f.EnteroNulo("FianzaMensualidades") ?? 0,
-                f.EnteroNulo("GarantiaMensualidades") ?? 0, ConceptoGasto.Leer(f.Texto("ConceptosArrendatario")), f.Entero("Orden")));
+                f.EnteroNulo("GarantiaMensualidades") ?? 0, ConceptoGasto.Leer(f.Texto("ConceptosArrendatario")), f.Entero("Orden"), f.Logico("EsBaja"),
+                f.EnteroNulo("IdTipoBaja")));
         var bloques = await s.ConsultarAsync("SELECT IdBloqueContrato, IdTipoContrato, Codigo, Titulo, Orden, Especial FROM BloquesContrato ORDER BY IdTipoContrato, Orden",
             f => new BloqueContrato(f.Entero("IdBloqueContrato"), f.Entero("IdTipoContrato"), (f.Texto("Codigo") ?? "").Trim(), f.Texto("Titulo") ?? "", f.Entero("Orden"),
                 Nulo(f.Texto("Especial"))?.ToUpperInvariant()));
@@ -85,9 +86,9 @@ internal static class RepositorioContratos
         if (idBase is int b)
             await s.EjecutarAsync(
                 "INSERT INTO TiposContrato (Codigo, Nombre, Titulo, ElInmueble, UsoManifiestan, TiposActivo, DuracionAnios, MesesObligado, DiasPreaviso, DiasAvisoNoProrroga, " +
-                "ClaseFormaPago, Indice, ConIva, PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, Orden, EstaActivo) " +
+                "ClaseFormaPago, Indice, ConIva, PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, Orden, EstaActivo, EsBaja, IdTipoBaja) " +
                 "SELECT ?, ?, Titulo, ElInmueble, UsoManifiestan, TiposActivo, DuracionAnios, MesesObligado, DiasPreaviso, DiasAvisoNoProrroga, ClaseFormaPago, Indice, ConIva, " +
-                "PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, ?, True FROM TiposContrato WHERE IdTipoContrato = ?",
+                "PorcentajeIva, PorcentajeRetencion, FianzaMensualidades, GarantiaMensualidades, ConceptosArrendatario, ?, True, EsBaja, IdTipoBaja FROM TiposContrato WHERE IdTipoContrato = ?",
                 codigo, Recortar(nombre, 60), (short)orden, b);
         else
             await s.EjecutarAsync(
@@ -138,20 +139,20 @@ internal static class RepositorioContratos
     private const string Columnas =
         "IdSociedad, IdTipoContrato, IdActivo, Estado, LugarFirma, FechaFirma, FechaInicio, DuracionAnios, FechaVencimiento, MesesObligado, DiasPreaviso, " +
         "DiasAvisoNoProrroga, Renta, FormaDePago, Indice, ConIva, PorcentajeIva, PorcentajeRetencion, ConceptosArrendatario, FianzaMensualidades, " +
-        "GarantiaMensualidades, Actividad, Ocupantes, Juzgado, CrearProgramada, Notas";
+        "GarantiaMensualidades, Actividad, Ocupantes, Juzgado, CrearProgramada, Notas, IdContratoOrigen";
 
     private static object?[] Valores(ContratoAlquiler c) =>
     [
         c.IdSociedad, c.IdTipoContrato, c.IdActivo, c.Estado, Nulo(c.LugarFirma), c.FechaFirma?.Date, c.FechaInicio?.Date, (short?)c.DuracionAnios,
         c.FechaVencimiento, (short?)c.MesesObligado, (short?)c.DiasPreaviso, (short?)c.DiasAvisoNoProrroga, c.Renta, c.FormaDePago, Nulo(c.Indice), c.ConIva,
         c.PorcentajeIva, c.PorcentajeRetencion, Nulo(ConceptoGasto.Escribir(c.ConceptosArrendatario)), (short)c.FianzaMensualidades, (short)c.GarantiaMensualidades,
-        Nulo(c.Actividad), (short?)c.Ocupantes, Nulo(c.Juzgado), c.CrearProgramada, Nulo(c.Notas),
+        Nulo(c.Actividad), (short?)c.Ocupantes, Nulo(c.Juzgado), c.CrearProgramada, Nulo(c.Notas), c.Baja?.IdContratoOrigen,
     ];
 
     public static async Task<int> InsertarAsync(ISesionDatos s, ContratoAlquiler c, DateTime ahora, string operador)
     {
         await s.EjecutarAsync(
-            $"INSERT INTO ContratosAlquiler ({Columnas}, GeneradoComoBorrador, FechaAlta, OperadorAlta, Version) VALUES ({string.Join(", ", Enumerable.Repeat("?", 26))}, False, ?, ?, 0)",
+            $"INSERT INTO ContratosAlquiler ({Columnas}, GeneradoComoBorrador, FechaAlta, OperadorAlta, Version) VALUES ({string.Join(", ", Enumerable.Repeat("?", 27))}, False, ?, ?, 0)",
             [.. Valores(c), ahora, operador]);
         c.Id = await s.UltimoIdAsync();
         c.Version = 0;
@@ -189,7 +190,57 @@ internal static class RepositorioContratos
         foreach (var p in c.Propias.Where(x => !string.IsNullOrWhiteSpace(x.Texto) || !string.IsNullOrWhiteSpace(x.Nombre)))
             await s.EjecutarAsync("INSERT INTO ContratosAlquilerClausulasPropias (IdContratoAlquiler, IdBloqueContrato, Orden, Nombre, Texto) VALUES (?, ?, ?, ?, ?)",
                 c.Id, p.IdBloque, ++o, Nulo(p.Nombre), p.Texto ?? "");
+        if (c.Baja is { } b) await GuardarBajaAsync(s, c.Id, b);
     }
+
+    /// <summary>Los datos de la baja que edita la ficha; lo que deja la confirmación (fechas, programada, tarea) no se toca aquí.</summary>
+    private static async Task GuardarBajaAsync(ISesionDatos s, int id, DatosBaja b)
+    {
+        object?[] valores =
+        [
+            b.FechaEfecto?.Date, b.Motivo, Nulo(b.MotivoTexto), b.ConContinuidad, b.ConDesperfectos, Nulo(b.Desperfectos), b.ImportePendiente, Nulo(b.ConceptoPendiente),
+            b.ImporteFianza, b.DestinoFianza, b.ImporteRetenido, Nulo(b.MotivoRetencion), Nulo(b.IbanDevolucion), (short?)b.DiasDevolucion, b.UltimoMes,
+        ];
+        var existe = Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM ContratosAlquilerBajas WHERE IdContratoAlquiler = ?", id)) > 0;
+        if (existe)
+            await s.EjecutarAsync(
+                "UPDATE ContratosAlquilerBajas SET FechaEfecto = ?, Motivo = ?, MotivoTexto = ?, ConContinuidad = ?, ConDesperfectos = ?, Desperfectos = ?, ImportePendiente = ?, " +
+                "ConceptoPendiente = ?, ImporteFianza = ?, DestinoFianza = ?, ImporteRetenido = ?, MotivoRetencion = ?, IbanDevolucion = ?, DiasDevolucion = ?, UltimoMes = ? " +
+                "WHERE IdContratoAlquiler = ?", [.. valores, id]);
+        else
+            await s.EjecutarAsync(
+                "INSERT INTO ContratosAlquilerBajas (FechaEfecto, Motivo, MotivoTexto, ConContinuidad, ConDesperfectos, Desperfectos, ImportePendiente, ConceptoPendiente, ImporteFianza, " +
+                "DestinoFianza, ImporteRetenido, MotivoRetencion, IbanDevolucion, DiasDevolucion, UltimoMes, ProgramadaPausadaPorBaja, IdContratoAlquiler) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, False, ?)", [.. valores, id]);
+    }
+
+    public static Task<DatosBaja?> CargarBajaAsync(ISesionDatos s, int id, int idOrigen) =>
+        s.ConsultarPrimeroAsync("SELECT * FROM ContratosAlquilerBajas WHERE IdContratoAlquiler = ?", f => new DatosBaja
+        {
+            IdContratoOrigen = idOrigen,
+            FechaEfecto = f.FechaNula("FechaEfecto"),
+            Motivo = (f.Texto("Motivo") ?? "RENUNCIA").Trim().ToUpperInvariant(),
+            MotivoTexto = f.Texto("MotivoTexto"),
+            ConContinuidad = f.Logico("ConContinuidad"),
+            ConDesperfectos = f.Logico("ConDesperfectos"),
+            Desperfectos = f.Texto("Desperfectos"),
+            ImportePendiente = f.DecimalNulo("ImportePendiente"),
+            ConceptoPendiente = f.Texto("ConceptoPendiente"),
+            ImporteFianza = f.DecimalNulo("ImporteFianza"),
+            DestinoFianza = (f.Texto("DestinoFianza") ?? DestinosFianza.Devolucion).Trim().ToUpperInvariant(),
+            ImporteRetenido = f.DecimalNulo("ImporteRetenido"),
+            MotivoRetencion = f.Texto("MotivoRetencion"),
+            IbanDevolucion = f.Texto("IbanDevolucion"),
+            DiasDevolucion = f.EnteroNulo("DiasDevolucion"),
+            UltimoMes = (f.Texto("UltimoMes") ?? UltimoMesBaja.Completo).Trim().ToUpperInvariant(),
+            FechaConfirmacion = f.FechaNula("FechaConfirmacion"),
+            OperadorConfirmacion = f.Texto("OperadorConfirmacion"),
+            ProgramadaFechaFinAnterior = f.FechaNula("ProgramadaFechaFinAnterior"),
+            ProgramadaPausadaPorBaja = f.Logico("ProgramadaPausadaPorBaja"),
+            EstadoOrigenAnterior = f.Texto("EstadoOrigenAnterior")?.Trim(),
+            IdTareaFianza = f.EnteroNulo("IdTareaFianza"),
+            ResultadoConfirmacion = f.Texto("ResultadoConfirmacion"),
+        }, id);
 
     public static async Task<ContratoAlquiler?> CargarAsync(ISesionDatos s, int id)
     {
@@ -230,8 +281,11 @@ internal static class RepositorioContratos
             FechaAlta = f.FechaNula("FechaAlta"),
             OperadorAlta = f.Texto("OperadorAlta"),
             Version = f.Entero("Version"),
+            FechaBaja = f.FechaNula("FechaBaja"),
+            Baja = f.EnteroNulo("IdContratoOrigen") is int origen ? new DatosBaja { IdContratoOrigen = origen } : null,
         }, id);
         if (c is null) return null;
+        if (c.Baja is { } vacia) c.Baja = await CargarBajaAsync(s, id, vacia.IdContratoOrigen) ?? vacia;
         c.Personas = [.. await s.ConsultarAsync("SELECT Papel, IdTercero, IdTerceroRepresentante FROM ContratosAlquilerPersonas WHERE IdContratoAlquiler = ? ORDER BY Papel DESC, Orden",
             f => new PersonaContrato((f.Texto("Papel") ?? "").Trim(), f.Entero("IdTercero"), f.EnteroNulo("IdTerceroRepresentante")), id)];
         c.Marcadas = (await s.ConsultarAsync("SELECT IdClausulaContrato, Marcada FROM ContratosAlquilerClausulas WHERE IdContratoAlquiler = ?",
@@ -245,16 +299,20 @@ internal static class RepositorioContratos
     {
         var filas = await s.ConsultarAsync(
             "SELECT c.IdContratoAlquiler, t.Nombre AS Tipo, a.Nombre AS Activo, c.FechaInicio, c.FechaVencimiento, c.Renta, c.Estado, c.IdFacturaProgramada, " +
-            "c.FechaGeneracion, c.GeneradoComoBorrador FROM (ContratosAlquiler AS c INNER JOIN TiposContrato AS t ON c.IdTipoContrato = t.IdTipoContrato) " +
-            "LEFT JOIN Activos AS a ON c.IdActivo = a.IdActivo WHERE c.IdSociedad = ? ORDER BY c.FechaInicio DESC, c.IdContratoAlquiler DESC",
+            "c.FechaGeneracion, c.GeneradoComoBorrador, c.IdContratoOrigen, c.FechaBaja, b.FechaEfecto, b.FechaConfirmacion " +
+            "FROM ((ContratosAlquiler AS c INNER JOIN TiposContrato AS t ON c.IdTipoContrato = t.IdTipoContrato) " +
+            "LEFT JOIN Activos AS a ON c.IdActivo = a.IdActivo) LEFT JOIN ContratosAlquilerBajas AS b ON c.IdContratoAlquiler = b.IdContratoAlquiler " +
+            "WHERE c.IdSociedad = ? ORDER BY c.FechaInicio DESC, c.IdContratoAlquiler DESC",
             f => new ResumenContrato(f.Entero("IdContratoAlquiler"), f.Texto("Tipo") ?? "", "", f.Texto("Activo") ?? "", f.FechaNula("FechaInicio"),
                 f.FechaNula("FechaVencimiento"), f.DecimalNulo("Renta"), (f.Texto("Estado") ?? "").Trim(), f.EnteroNulo("IdFacturaProgramada"),
-                f.FechaNula("FechaGeneracion"), f.Logico("GeneradoComoBorrador")), idSociedad);
+                f.FechaNula("FechaGeneracion"), f.Logico("GeneradoComoBorrador"), f.EnteroNulo("IdContratoOrigen"), f.FechaNula("FechaBaja"),
+                f.FechaNula("FechaEfecto"), f.FechaNula("FechaConfirmacion") is not null), idSociedad);
         var nombres = (await s.ConsultarAsync(
                 "SELECT p.IdContratoAlquiler, t.Nombre FROM (ContratosAlquilerPersonas AS p INNER JOIN Terceros AS t ON p.IdTercero = t.IdTercero) " +
                 "INNER JOIN ContratosAlquiler AS c ON p.IdContratoAlquiler = c.IdContratoAlquiler WHERE c.IdSociedad = ? AND p.Papel = ? ORDER BY p.IdContratoAlquiler, p.Orden",
                 f => (f.Entero("IdContratoAlquiler"), (f.Texto("Nombre") ?? "").Trim()), idSociedad, PapelesContrato.Arrendatario))
             .GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(x => x.Item2)));
-        return filas.Select(r => r with { Arrendatarios = nombres.GetValueOrDefault(r.Id, "") }).ToList();
+        var acuerdos = filas.Where(r => r.IdContratoOrigen is not null).GroupBy(r => r.IdContratoOrigen!.Value).ToDictionary(g => g.Key, g => g.Max(r => r.Id));
+        return filas.Select(r => r with { Arrendatarios = nombres.GetValueOrDefault(r.Id, ""), IdAcuerdoBaja = acuerdos.TryGetValue(r.Id, out var ab) ? ab : null }).ToList();
     }
 }

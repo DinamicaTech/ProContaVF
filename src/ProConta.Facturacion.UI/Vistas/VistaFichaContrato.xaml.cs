@@ -42,7 +42,8 @@ public partial class VistaFichaContrato : UserControl
     {
         Dispatcher.BeginInvoke(() =>
         {
-            if (FindName("C_" + campo) is Control c)
+            // En un acuerdo de baja los campos comunes (firma, lugar, juzgados) tienen su copia «C_Baja…» en el apartado de la baja.
+            if ((FindName("C_" + campo) is FrameworkElement { IsVisible: true } visible ? visible : FindName("C_Baja" + campo) ?? FindName("C_" + campo)) is FrameworkElement c)
             {
                 c.BringIntoView();
                 c.Focus();

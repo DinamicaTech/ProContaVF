@@ -21,3 +21,4 @@ Pantalla de contratos de alquiler con su fecha de firma, inmueble y factura prog
 - 2026-12-08 16:34 · 8. Los incorporaré manualmente
 - 2026-12-09 18:56 · Derived from facturacion/contratos: la ficha guarda los avalistas del contrato (ninguno, uno o varios terceros).
 - 2026-12-09 20:10 · «un arrendatario puede ser un tercero (una persona física) que represente a una persona jurídica (lo habitual en alquiler de locales, por ejemplo)»
+- 2026-12-23 20:25 · Derived from facturacion/contratos/baja-de-contrato: el listado lleva «Dar de baja…» en el menú contextual, la columna «Baja» y el estado «De baja»; la ficha, abierta sobre un acuerdo de baja, cambia renta, garantías y programada por los datos de la baja y lleva «Confirmar la baja» y «Deshacer la baja».

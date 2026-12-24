@@ -314,6 +314,25 @@ public sealed class ModuloFacturacion
         _ = ficha.CargarAsync(id);
     }
 
+    /// <summary>Abre el acuerdo de baja de un contrato: el que ya tenga o uno nuevo sin guardar (facturacion/contratos/baja-de-contrato).</summary>
+    public async void DarDeBajaContrato(int idContrato)
+    {
+        if (Contratos is null) return;
+        try
+        {
+            if (await Contratos.AcuerdoDeBajaAsync(idContrato) is int ya) { AbrirContrato(ya); return; }
+        }
+        catch (ProConta.Datos.Persistencia.ExcepcionDatos ex)
+        {
+            Dialogos.MostrarErrores("No he podido abrir la baja del contrato", [ex.Error]);
+            return;
+        }
+        var ficha = new FichaContratoVM(this, Contratos);
+        _fichasContrato.Add(ficha);
+        _anfitrion.Abrir(ficha);
+        _ = ficha.BajaDeAsync(idContrato);
+    }
+
     internal void FichaContratoCerrada(FichaContratoVM ficha) => _fichasContrato.Remove(ficha);
 
     internal void ContratoGuardado(FichaContratoVM ficha, bool eraNuevo) => _ = _contratos?.CargarAsync(ficha.Id);

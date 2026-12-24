@@ -16,6 +16,7 @@
     <pc:Atajo Id="Contratos.Nuevo" Command="{Binding NuevoCommand}" />
     <pc:Atajo Id="Contratos.Generar" Command="{Binding GenerarCommand}" />
     <pc:Atajo Id="Contratos.VerProgramada" Command="{Binding VerProgramadaCommand}" />
+    <pc:Atajo Id="Contratos.DarDeBaja" Command="{Binding DarDeBajaCommand}" />
     <pc:Atajo Id="Contratos.Eliminar" Command="{Binding EliminarCommand}" />
   </UserControl.InputBindings>
 
@@ -60,6 +61,8 @@
                     ToolTip="Genera el documento en PDF de los seleccionados con los datos actuales y lo guarda en Documentos; si faltan datos, sale con la marca «BORRADOR»" />
           <MenuItem Header="Ver su factura programada" Command="{Binding VerProgramadaCommand}" InputGestureText="{pc:Tecla Contratos.VerProgramada}"
                     ToolTip="Abre la factura programada que se creó con el contrato (solo con uno seleccionado)" />
+          <MenuItem Header="{Binding TextoDarDeBaja}" Command="{Binding DarDeBajaCommand}" InputGestureText="{pc:Tecla Contratos.DarDeBaja}"
+                    ToolTip="Prepara el acuerdo de baja del contrato (o abre el que ya tiene): fecha, estado del inmueble, liquidación y destino de la fianza. El contrato sigue vigente hasta que se confirma la baja" />
           <Separator />
           <MenuItem Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" InputGestureText="{pc:Tecla Contratos.Eliminar}"
                     ToolTip="Elimina los contratos seleccionados; su factura programada, sus documentos y sus tareas se quedan" />
@@ -78,8 +81,9 @@
           <DataGridTextColumn Header="Activo" Binding="{Binding Activo}" Width="220" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="activo" />
           <DataGridTextColumn Header="Inicio" Binding="{Binding Inicio}" SortMemberPath="InicioOrden" Width="95" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="inicio" />
           <DataGridTextColumn Header="Vencimiento" Binding="{Binding Vencimiento}" SortMemberPath="VencimientoOrden" Width="95" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="vencimiento" />
+          <DataGridTextColumn Header="Baja" Binding="{Binding Baja}" SortMemberPath="BajaOrden" Width="95" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="baja" />
           <DataGridTextColumn Header="Renta" Binding="{Binding Renta}" SortMemberPath="RentaOrden" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="renta" />
-          <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
+          <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
           <DataGridTextColumn Header="Generado" Binding="{Binding Generado}" Width="95" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="generado" />
           <DataGridTextColumn Header="Programada" Binding="{Binding Programada}" Width="95" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="programada" />
         </pc:TablaProConta.Columns>

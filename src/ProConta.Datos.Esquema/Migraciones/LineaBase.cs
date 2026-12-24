@@ -180,6 +180,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.RepartoCompensacionComision,
         MigracionesVentas.WebHuespedes,
         MigracionesConciliacionN43.CuentasBancariasVirtuales,
+        MigracionesContratos.BajaContratos,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
