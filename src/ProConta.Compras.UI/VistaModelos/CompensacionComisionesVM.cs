@@ -132,6 +132,16 @@ public sealed class FilaComisionVM : ModeloVista, IFilaMarcable
     };
 
     internal void Refrescar() => Avisar(nameof(EstadoClave), nameof(EstadoTexto), nameof(AyudaFila));
+
+    private (decimal Valor, bool NoCuadra)? _diferencia;
+    /// <summary>
+    /// Suma de las diferencias de su cruce (comisión prevista de cada factura de venta menos lo compensado, con lo de este cruce aunque sea solo una
+    /// propuesta): la misma cifra que el total de la columna Diferencia del detalle. Null sin cruce.
+    /// </summary>
+    internal (decimal Valor, bool NoCuadra)? DiferenciaCruce { get => _diferencia; set { _diferencia = value; Avisar(nameof(Diferencia), nameof(DiferenciaOrden), nameof(DiferenciaNoCuadra)); } }
+    public decimal DiferenciaOrden => _diferencia?.Valor ?? 0m;
+    public string Diferencia => _diferencia is not { } d ? "–" : d.Valor == 0m ? "cuadra" : !d.NoCuadra ? $"cuadra ({Formatos.Importe(Math.Abs(d.Valor))})" : Formatos.Importe(d.Valor);
+    public bool DiferenciaNoCuadra => _diferencia is { NoCuadra: true };
 }
 
 /// <summary>Fila de la lista de facturas de venta.</summary>
@@ -247,13 +257,15 @@ public sealed class LineaRepartoVM : ModeloVista
     /// <summary>Unos céntimos de diferencia entre la plataforma y Avaibook (hasta <see cref="ReglasPropuestaComision.ToleranciaCodigo"/>): cuadra.</summary>
     internal bool Redondeo => Venta is not null && DiferenciaValor != 0m && Math.Abs(DiferenciaValor) <= ReglasPropuestaComision.ToleranciaCodigo;
     public bool DiferenciaNoCuadra => Venta is not null && DiferenciaValor != 0m && !Redondeo;
+    /// <summary>La factura de venta ya tiene comisión compensada por otras facturas de comisión: cuánto y cuáles.</summary>
+    public string NotaOtros => Venta is null || Otros == 0m ? "" : $"Ya compensada {Formatos.Importe(Otros)} por la factura de comisión {_pantalla.OtrasComisiones(IdFactura)}";
     public string AyudaDiferencia => Venta is null ? "" : Otros == 0m
         ? "Comisión prevista menos lo que se compensa"
         : $"Comisión prevista menos lo que se compensa y los {Formatos.Importe(Otros)} ya compensados por otras facturas de comisión";
 
     public ICommand QuitarCommand { get; }
 
-    internal void AvisarImporte() => Avisar(nameof(Diferencia), nameof(DiferenciaNoCuadra), nameof(DiferenciaValor), nameof(AyudaDiferencia), nameof(ImporteFijo));
+    internal void AvisarImporte() => Avisar(nameof(Diferencia), nameof(DiferenciaNoCuadra), nameof(DiferenciaValor), nameof(AyudaDiferencia), nameof(ImporteFijo), nameof(NotaOtros));
 
     internal static decimal? Leer(string texto)
     {
@@ -274,7 +286,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     public const string ComisionesCompensadas = "Compensadas";
     public const string ComisionesAntiguas = "Compensadas sin factura de venta";
     public const string VentasSinCuadrar = "Sin cuadrar";
-    public const string VentasFaltaComision = "Falta la comisión";
+    public const string VentasSinCompensar = "Sin compensar";
     public const string VentasTodas = "Todas";
     public const string VentasCuadradas = "Cuadradas";
 
@@ -296,7 +308,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     private string _mensajeEstado = "";
     private bool _ocupado;
     private string _filtroComisiones = ComisionesPorCompensar;
-    private string _filtroVentas = VentasSinCuadrar;
+    private string _filtroVentas = VentasSinCompensar;
     private string _texto = "";
     private IReadOnlyList<CifraCompensacionVM> _cifras = [];
     private IReadOnlyList<LineaRepartoVM> _lineas = [];
@@ -380,7 +392,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
 
     // ---------- listas ----------
     public IReadOnlyList<string> FiltrosComisiones { get; } = [ComisionesPorCompensar, ComisionesTodas, ComisionesCompensadas, ComisionesAntiguas];
-    public IReadOnlyList<string> FiltrosVentas { get; } = [VentasSinCuadrar, VentasFaltaComision, VentasTodas, VentasCuadradas];
+    public IReadOnlyList<string> FiltrosVentas { get; } = [VentasSinCompensar, VentasSinCuadrar, VentasTodas, VentasCuadradas];
     public string FiltroComisiones { get => _filtroComisiones; set { if (Fijar(ref _filtroComisiones, value ?? ComisionesPorCompensar)) FiltrarComisiones(); } }
     public string FiltroVentas { get => _filtroVentas; set { if (Fijar(ref _filtroVentas, value ?? VentasSinCuadrar)) FiltrarVentas(); } }
     public string Texto { get => _texto; set { if (Fijar(ref _texto, value ?? "")) FiltrarVentas(); } }
@@ -430,7 +442,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     public string DetalleEstado => _detalleVenta ? _venta?.EstadoTexto ?? "" : _comision?.EstadoTexto ?? "";
     public string DetalleEstadoClave => _detalleVenta ? _venta?.Estado.ToString() ?? "" : _comision?.EstadoClave ?? "";
     public string DetalleSubtitulo => _detalleVenta
-        ? _venta is { } v ? $"Periodo {v.Periodo} · emitida el {v.Fecha} · {v.Huesped} · {v.Reserva} · {Cuenta430}" : ""
+        ? _venta is { } v ? $"Periodo {v.Periodo} · emitida el {v.Fecha} · {v.Huesped} · {v.Reserva} · {v.Datos.Cuenta430 ?? Cuenta430}" : ""
         : _comision is { } c ? $"{c.Fecha} · {c.Importe} · {c.Datos.Cuenta410} · {_plataforma?.Nombre}" : "";
     public string AyudaSinDetalle => _plataformas.Count == 0 ? "" :
         "Elige una factura de comisión para ver o preparar su cruce con las facturas de venta, o una factura de venta para ver cómo se ha saldado: lo cobrado por el banco y las comisiones compensadas.";
@@ -471,7 +483,30 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
                 ? $"· {x.Codigo} {Formatos.Importe(x.Neto)}: sin factura de venta (¿anulada fuera de plazo?), se queda en la 410 hasta que la saldes con su ingreso."
                 : $"· {x.Codigo} {Formatos.Importe(x.Neto)}: abono de una reserva anulada; se compensa con su cargo original, en otra factura de comisión."));
 
-    private void AvisarCuadre() => Avisar(nameof(TotalPrevista), nameof(TotalSeCompensa), nameof(TotalDiferencia), nameof(TotalNoCuadra), nameof(Cuadra), nameof(SinRepartirExplicado),
+    /// <summary>Números de las otras facturas de comisión compensadas contra la factura de venta (no la elegida).</summary>
+    internal string OtrasComisiones(int idFactura) => _plataforma is not { } p ? "" : string.Join(", ", p.Datos.Repartos
+        .Where(r => r.IdFactura == idFactura && r.IdRegistro != _comision?.Datos.IdRegistro)
+        .Select(r => p.Datos.Comisiones.FirstOrDefault(c => c.IdRegistro == r.IdRegistro)?.Numero ?? $"(registro {r.IdRegistro})").Distinct());
+
+    /// <summary>Diferencia del cruce de una factura de comisión, para su columna en la lista: la del borrador si se edita, la del reparto grabado si no.</summary>
+    private (decimal Valor, bool NoCuadra)? DiferenciaDe(FilaComisionVM c)
+    {
+        if (_plataforma is not { } p) return null;
+        var t = ReglasPropuestaComision.ToleranciaCodigo;
+        var difs = Editable(c)
+            ? (c.Borrador?.Lineas ?? []).Select(l => VentaDe(l.IdFactura) is { } v ? v.Prevista - v.Compensado - l.Importe : (decimal?)null)
+            : p.Datos.Repartos.Where(r => r.IdRegistro == c.Datos.IdRegistro).Select(r => VentaDe(r.IdFactura) is { } v ? v.Prevista - v.Compensado : (decimal?)null);
+        var lista = difs.Where(d => d is not null).Select(d => d!.Value).ToList();
+        return lista.Count == 0 ? null : (lista.Sum(), lista.Any(d => Math.Abs(d) > t));
+    }
+
+    private void AvisarCuadre()
+    {
+        if (_comision is { } c) c.DiferenciaCruce = DiferenciaDe(c);
+        AvisarCuadreTextos();
+    }
+
+    private void AvisarCuadreTextos() => Avisar(nameof(TotalPrevista), nameof(TotalSeCompensa), nameof(TotalDiferencia), nameof(TotalNoCuadra), nameof(Cuadra), nameof(SinRepartirExplicado),
         nameof(TextoCuadre), nameof(NotaSinVenta));
     public string NotaProblema => DetalleComision ? _comision!.Datos.Problema ?? "" : "";
     public string NotaAntigua => DetalleComision && _comision!.Datos.Antigua
@@ -493,7 +528,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
 
     public IReadOnlyList<ApunteCompensacionVM> AsientoPrevisto => DetalleComision && Editable(_comision) && _comision!.Borrador is { Lineas.Count: > 0 } b
         ? [new(_comision.Datos.Cuenta410 ?? "410", _comision.Numero, Formatos.Importe(b.Repartido), ""),
-           .. b.Lineas.Select(l => new ApunteCompensacionVM(Cuenta430, VentaDe(l.IdFactura)?.Numero ?? "", "", Formatos.Importe(l.Importe)))]
+           .. b.Lineas.Select(l => new ApunteCompensacionVM(VentaDe(l.IdFactura)?.Cuenta430 ?? Cuenta430, VentaDe(l.IdFactura)?.Numero ?? "", "", Formatos.Importe(l.Importe)))]
         : [];
     public bool HayAsientoPrevisto => AsientoPrevisto.Count > 0;
     public string AsientoConcepto => _comision is { } c ? $"Compensación comisión {_plataforma?.Nombre} fra. {c.Numero} · {c.Fecha}" : "";
@@ -619,6 +654,7 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
         if (_detalleVenta && _venta is null) _detalleVenta = false;
         if (_comision is not null) _comision.Marcado = true;
         if (_venta is not null) _venta.Marcado = true;
+        foreach (var c in _todasComisiones) c.DiferenciaCruce = DiferenciaDe(c);
         Parejas();
         FiltrarComisiones();
         FiltrarVentas();
@@ -704,7 +740,8 @@ public sealed class CompensacionComisionesVM : ModeloVista, IPestanaTrabajo
     private bool PasaFiltro(FilaVentaVM v) => _filtroVentas switch
     {
         VentasSinCuadrar => v.Estado != EstadoVenta.Cuadrada,
-        VentasFaltaComision => v.Estado is EstadoVenta.FaltaComision or EstadoVenta.ComisionAMedias,
+        // Le falta comisión por compensar, tenga cobro o no (2026-12-24).
+        VentasSinCompensar => v.Datos.Prevista - v.Datos.Compensado > ReglasPropuestaComision.ToleranciaCodigo,
         VentasCuadradas => v.Estado == EstadoVenta.Cuadrada,
         _ => true,
     };

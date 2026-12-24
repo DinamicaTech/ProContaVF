@@ -190,8 +190,11 @@ public sealed class ServicioCobrosPlataformasN43(IBaseDatos bd)
         {
             var p = porId[f.Origen];
             // La comisión que de verdad descontó la plataforma, si ya se compensó en «Compensar comisiones» (sale de su factura de comisión);
-            // si no, la de la venta (Avaibook), que no cambia cuando la reserva se modifica después.
-            var comision = repartidas.TryGetValue(f.Id, out var repartida) ? repartida : f.Comision;
+            // si no, la de la venta (Avaibook), que no cambia cuando la reserva se modifica después. La factura de comisión de Booking lleva también
+            // su cargo por cobrar, que el cobro esperado ya resta aparte: se quita del reparto para no restarlo dos veces (2026-12-24).
+            var comision = repartidas.TryGetValue(f.Id, out var repartida)
+                ? repartida - Math.Round(f.Total * p.Plazos.CargoPorcentaje / 100m, 2, MidpointRounding.AwayFromZero)
+                : f.Comision;
             var reserva = new ReservaFacturada(f.Id, f.Origen, f.Entrada, f.Salida ?? f.Entrada, f.Total, comision);
             return (reserva, new FacturaReservaPlataforma(f.Id, f.Numero, f.Titular, reserva.Entrada, reserva.Salida, f.Total, comision,
                 ReglasCobrosPlataformas.CobroEsperado(reserva, p.Plazos), p.Nombre));

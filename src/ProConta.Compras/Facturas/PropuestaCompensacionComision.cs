@@ -8,7 +8,7 @@ namespace ProConta.Compras.Facturas;
 /// plataforma descuenta del cobro además de la comisión (Booking 1,3 %; lo factura con la comisión). <paramref name="CobroTrasSalida"/>: la fecha
 /// de la estancia que cuenta es la salida (Booking) y no la entrada (Airbnb).
 /// </summary>
-public sealed record PlataformaComision(int IdProveedor, string Nombre, int IdCliente, string? Cuenta430, decimal CargoCobro, bool CobroTrasSalida);
+public sealed record PlataformaComision(int IdProveedor, string Nombre, int IdCliente, string? Cuenta430, decimal CargoCobro, bool CobroTrasSalida, int? IdOrigen = null);
 
 /// <summary>
 /// Factura de comisión exportada de una plataforma. <paramref name="Importe"/>: lo que su asiento llevó a la 410 (total menos retención; negativo
@@ -46,7 +46,7 @@ public enum EstadoComision { SinCompensar, Parcial, Compensada, SinFacturaVenta 
 /// </summary>
 public sealed record VentaPlataforma(int IdFactura, string Numero, DateTime Fecha, string Nombre, string Reservas, int? IdActivo, DateTime? Entrada, DateTime? Salida,
     DateTime? Referencia, decimal Total, decimal Cobrado, decimal Prevista, decimal Compensado, IReadOnlyList<int> LineasN43,
-    DateTime? PeriodoDesde = null, DateTime? PeriodoHasta = null)
+    DateTime? PeriodoDesde = null, DateTime? PeriodoHasta = null, string? Cuenta430 = null)
 {
     /// <summary>Lo que queda vivo en la 430: total menos lo cobrado y lo compensado.</summary>
     public decimal Pendiente => Total - Cobrado - Compensado;

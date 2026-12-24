@@ -200,6 +200,17 @@
                     <DataGridTextColumn Header="Sin comp." Binding="{Binding SinCompensar}" SortMemberPath="SinCompensarOrden" Width="90" ElementStyle="{StaticResource Texto.Celda.Importe}"
                                         HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="sin-compensar" pc:TablaProConta.RutaExportar="SinCompensarOrden"
                                         pc:TablaProConta.Ayuda="Parte de la factura que sigue viva en la 410" />
+                    <DataGridTextColumn Header="Diferencia" Binding="{Binding Diferencia}" SortMemberPath="DiferenciaOrden" Width="90" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}"
+                                        pc:TablaProConta.Clave="diferencia" pc:TablaProConta.RutaExportar="DiferenciaOrden"
+                                        pc:TablaProConta.Ayuda="Comisión prevista de las facturas de venta de su cruce menos lo compensado (con lo propuesto): «cuadra» si es cero, en rojo si no; entre paréntesis, céntimos de redondeo">
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Celda.Importe}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding DiferenciaNoCuadra}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
                     <DataGridTextColumn Header="Estado" Binding="{Binding EstadoTexto}" Width="135" ElementStyle="{StaticResource Celda.EstadoComision}" pc:TablaProConta.Clave="estado"
                                         pc:TablaProConta.Ayuda="Propuesta (segura), Dudosa, Cruce a mano, Sin cruce, Compensada, Parcial, Sin factura de venta (compensada antes de esta pantalla) o No se puede compensar" />
                   </pc:TablaProConta.Columns>
@@ -259,7 +270,8 @@
             </DockPanel>
           </Grid>
 
-          <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" />
+          <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeDirection="Rows"
+                        ResizeBehavior="PreviousAndNext" Cursor="SizeNS" ToolTip="Arrastra para cambiar el alto del detalle" AutomationProperties.Name="Alto del detalle" />
 
           <!-- Panel del cruce o de la factura de venta -->
           <Border Grid.Row="3" Style="{StaticResource Tarjeta}" Padding="0">
@@ -328,6 +340,7 @@
                                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Huesped}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Huesped}" />
                                     <TextBlock Text="{Binding Motivo}" Style="{StaticResource Texto.Apagado}" FontSize="11" TextWrapping="Wrap" Visibility="{Binding Motivo, Converter={StaticResource Visible}}" />
+                                    <TextBlock Text="{Binding NotaOtros}" Foreground="{StaticResource Pincel.Ambar}" FontSize="11" TextWrapping="Wrap" Visibility="{Binding NotaOtros, Converter={StaticResource Visible}}" />
                                   </StackPanel>
                                   <TextBlock Grid.Column="2" Text="{Binding Prevista}" Style="{StaticResource Texto.Mono}" TextAlignment="Right" VerticalAlignment="Center" />
                                   <TextBox Grid.Column="3" Text="{Binding ImporteTexto, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Campo.Importe}" Margin="6,0,0,0"
