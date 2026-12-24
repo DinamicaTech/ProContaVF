@@ -133,7 +133,8 @@ public static class LibroActasReglas
         if (libro.SinFirmar is { Count: > 0 } sinFirmar)
             r.Add(new(GravedadLegalizacion.Aviso, sinFirmar.Count == 1 ? "Un acta va sin la copia firmada" : $"{sinFirmar.Count} actas van sin la copia firmada",
                 $"{Lista(sinFirmar, es)}: el libro llevará el acta tal como la generó el programa, sin las firmas del presidente y del secretario.",
-                "Adjunta la firmada: en Reparto de dividendos, clic derecho sobre el reparto › «Adjuntar el acta firmada…», o suéltala en la bandeja de Datos maestros › Documentos."));
+                "Adjunta la firmada: la del reparto de dividendos, en Reparto de dividendos con clic derecho sobre el reparto › «Adjuntar el acta firmada…»; la de la junta ordinaria, " +
+                "en Fin de ejercicio › Aplicación del resultado › «Adjuntar el acta firmada…»; o suéltala en la bandeja de Datos maestros › Documentos."));
         if (libro.PorClasificar is { Count: > 0 } porClasificar)
             r.Add(new(GravedadLegalizacion.Aviso,
                 porClasificar.Count == 1 ? "Un acta sigue por clasificar" : $"{porClasificar.Count} actas siguen por clasificar",
