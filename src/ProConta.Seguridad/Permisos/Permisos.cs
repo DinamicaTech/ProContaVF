@@ -70,6 +70,11 @@ public static class Acciones
     public const string Amortizacion = "PROCESOS.AMORTIZACION";
     /// <summary>Saldar los céntimos residuales: confirmar y deshacer sus asientos del 31/12 (contabilidad/procesos/centimos-residuales 2026-11-17).</summary>
     public const string CentimosResiduales = "PROCESOS.CENTIMOS_RESIDUALES";
+    /// <summary>
+    /// Contabilidad › Cierre mensual (contabilidad/procesos/cierre-mensual 2026-12-26): marcar un mes como revisado, quitar la marca y dar por bueno un
+    /// punto con una nota. Solo guarda la revisión, no toca la contabilidad: sin grupos asignados, la tiene cualquier operador.
+    /// </summary>
+    public const string CierreMensual = "PROCESOS.CIERRE_MENSUAL";
     /// <summary>Ver y modificar los activos: listado, ficha, alta y generación de sus subcuentas (activos 2026-11-17 18:50).</summary>
     public const string Activos = "MAESTROS.ACTIVOS";
     /// <summary>

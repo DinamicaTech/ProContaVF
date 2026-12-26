@@ -44,6 +44,8 @@ La ficha de Catálogos › Actividades (IVA) lee y guarda todos sus campos (tamb
 
 - 2026-12-15 12:40 · Catálogos › Actividades (IVA) lee todas las columnas de su ficha, sacadas de la lista de campos: antes solo leía código, nombre, deducción, serie y «Activa», así que «Bonificación IS por alquiler de viviendas» y «Relación de facturas a inquilinos» volvían desmarcadas tras guardar y Clave, Epígrafe IAE, CNAE y Orden del 390 se vaciaban en la BD en cada Guardar. La prueba ActividadesAccessTests guarda cada campo editable y falla si uno no vuelve igual o si se añade un campo sin cubrirlo.
 - 2026-12-15 19:46 · Validado por el propietario: las casillas de Actividades (IVA) y los datos del 390 se guardan y se ven (PR #392), y la ayuda de la clave del 390 da las claves de la AEAT (PR #393).
+- 2026-12-26 11:52 · Nuevo nodo hijo cierre-mensual (borrador, sale del laboratorio): la pantalla Contabilidad › Cierre mensual, una lista de comprobación por mes que no graba asientos; en el menú va antes de «Fin de trimestre».
+
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 16 RF-GES-01..05: procesos, propuestas, IVA, Sociedades, cierre y reapertura
 - 2026-10-28 12:28 · draft: Implementar los procesos contables con propuesta y confirmación.
