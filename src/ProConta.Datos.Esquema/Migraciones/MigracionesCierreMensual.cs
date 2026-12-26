@@ -6,7 +6,7 @@ public static class MigracionesCierreMensual
     /// <summary>Meses marcados como revisados y puntos de la lista dados por buenos a mano con su nota.</summary>
     /// <remarks>Sin relación con Sociedades: Access no admite más índices en esa tabla (como Tareas).</remarks>
     public static Migracion CierreMensual { get; } = new(
-        "20261226_1200_CIERRE_MENSUAL", 261226120,
+        "20261226_1240_CIERRE_MENSUAL", 261226124,
         "Cierre mensual guiado: meses revisados con su operador y fecha, y puntos de la lista dados por buenos con una nota.",
         "contabilidad/procesos/cierre-mensual",
         new CrearTabla("CierresMensuales",

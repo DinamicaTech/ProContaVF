@@ -12,6 +12,7 @@ threads:
 ---
 ## Summary
 Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o entidad sin personalidad; NIF revisable y no único; domicilio principal y adicionales. Nunca se fusionan terceros solos por NIF o nombre: solo cuando el operador elige las fichas. Contrato `IRepositorioTerceros` (src/ProConta.Terceros/Tercero): obtener la ficha, buscar con criterios múltiples (Busqueda/BuscadorTerceros), leer su historial y guardar la ficha completa (domicilios, datos de contacto, contactos libres, roles, perfiles, relaciones y cuentas de los roles) en una transacción con concurrencia optimista e historial. `BajasFusionesTerceros` (src/ProConta.Terceros/Tercero/BajasFusiones.cs) elimina las fichas que nada usa y fusiona una ficha repetida en la buena (pendiente de validar por el propietario).
+Duplicar (2026-12-26): `CopiasTercero.Duplicar` hace una ficha nueva sin guardar con «(copia) » delante del nombre; `Tercero.FechaNacimiento` para los particulares.
 **Aceptación:** dos terceros con igual NIF siguen siendo distintos; una ficha en uso no se elimina; al fusionar, la ficha repetida desaparece y todo lo suyo (facturas, apuntes, contactos, documentos) queda en la buena, con los asientos cuadrados. Los certificados generados impiden eliminar la ficha y pasan a la buena al fusionar (validado el 2026-12-16).
 
 ## Decisions
@@ -45,6 +46,9 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-16 18:08 · Validado por el propietario: certificados al eliminar y fusionar terceros (decisión del 2026-12-16 17:50, PR #409).
 - 2026-12-22 10:30 · Textos clave de compras (TextosClaveCompra.IdProveedor, compras/pantallas 2026-12-22 10:30): eliminar un proveedor borra sus textos clave; fusionarlo los pasa a la ficha que queda y, si ya tiene el mismo texto en la misma empresa, se queda el suyo.
 
+- 2026-12-26 13:15 · Duplicar (propietario 2026-12-26 12:18; NIF «No se copia» 12:23): `CopiasTercero.Duplicar` copia en una ficha nueva el tipo de persona e identificación, el nombre con «(copia) » delante del nombre y de cada apellido (o de la razón social, o del nombre sin desglosar), el nombre comercial, el domicilio principal y los adicionales, los emails y teléfonos con sus marcas de envío, las personas de contacto sin ficha con sus datos, los perfiles activos que el catálogo aún admite, las notas y la zona fiscal. No copia el NIF, los roles, las subcuentas, el IBAN ni su titular, las relaciones, los documentos, las tareas, el historial ni la fecha de nacimiento. Solo se crea al guardarla.
+- 2026-12-26 13:15 · Fecha de nacimiento (propietario 2026-12-26 12:18): columna `Terceros.FechaNacimiento` (fecha, opcional; esquema 137), solo para particulares: en otro tipo de persona se guarda vacía. Posterior a hoy da el error `Tercero.NacimientoFuturo`. Va al historial y, al fusionar, la buena sin fecha toma la de la repetida.
+- 2026-12-26 13:15 · Bajas y fusiones (terceros/roles 2026-12-26): ser titular de la cuenta de otro cliente (`Clientes.IdTerceroTitularIban`) es un uso que impide eliminar la ficha («Es titular de la cuenta (IBAN) de un cliente: …», con qué hacer); al fusionar, el campo pasa a la buena y se vacía donde la buena queda titular de su propia cuenta.
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7 RF-TER-01, 02, 06: identidad, tipos de persona, domicilios
 - 2026-10-28 12:28 · draft: Implementar el ente Tercero y publicar su contrato.
@@ -64,6 +68,10 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-16 17:41 · Ok a todo.
 - 2026-12-16 17:41 · Q1 a)
 - 2026-12-16 18:08 · Validado
+- 2026-12-26 12:18 · En la búsqueda de terceros, un contextual 'Duplicar', que clonará el tercero con un '(copia)' delante de nombre y apellidos y abrirá la ficha para su edición
+- 2026-12-26 12:18 · En el caso de un particular, falta poder introducir la fecha de nacimiento
+- 2026-12-26 12:23 · answer: ¿se copia el NIF al duplicar? → «No se copia»
+- 2026-12-26 12:18 · Derived from terceros/roles: el titular del IBAN de un cliente cuenta como uso al eliminar y pasa a la ficha buena al fusionar.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.

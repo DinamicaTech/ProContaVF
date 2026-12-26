@@ -52,6 +52,7 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 14:36 · Ver los cobros y recibos SEPA en la ficha del cliente queda como borrador aparte, facturacion/cobros-cliente (pestaña «Cobros»), a petición del propietario.
 - 2026-12-13 11:00 · Un recibo también se marca como devuelto desde la pestaña Cobros de la ficha del cliente (facturacion/cobros-cliente), con la misma marca manual (fecha y motivo) que la pantalla de devoluciones.
 
+- 2026-12-26 13:15 · Deudor de cada recibo (terceros/roles 2026-12-26): el titular de la cuenta del cliente si lo tiene, si no el cliente (`ReglasRemesasSepa.NombreDeudor`, hasta 70 caracteres). Su nombre se guarda al generar la remesa en `RecibosSEPA.NombreDeudor` (esquema 137) y el fichero lo lleva en Dbtr/Nm; los recibos anteriores, sin ese nombre, siguen usando el del cliente de la factura.
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19
@@ -80,3 +81,4 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 13:19 · El fichero N43 se carga a principios del mes siguiente, por lo que debería aceptar una devolución pese a no tener el cargo en N43.
 - 2026-12-12 14:30 · en terceros no tengo una visual de los recibos emitidos, devueltos, etc.
 - 2026-12-13 11:00 · Derivado de facturacion/cobros-cliente: marcar como devuelto desde la ficha del cliente.
+- 2026-12-26 12:18 · Derived from terceros/roles: el deudor de cada recibo es el titular de la cuenta del cliente; su nombre se guarda en el recibo.

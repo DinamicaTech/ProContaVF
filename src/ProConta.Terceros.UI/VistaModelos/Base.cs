@@ -118,4 +118,10 @@ public interface IDialogos : IDialogosBase
     /// null si se cancela.
     /// </summary>
     EdicionMandatoSepa? EditarMandatoSepa(string titulo, string explicacion, EdicionMandatoSepa actual) => null;
+
+    /// <summary>
+    /// «Nuevo titular…» de la cuenta de <paramref name="cliente"/> (terceros/roles 2026-12-26): nombre, apellidos, DNI o NIE y si se
+    /// copian el domicilio y los emails y teléfonos del cliente; null si se cancela.
+    /// </summary>
+    DatosTitularNuevo? PedirTitularNuevo(string cliente) => null;
 }

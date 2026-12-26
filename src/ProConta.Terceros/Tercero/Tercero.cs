@@ -66,6 +66,9 @@ public sealed class Tercero
     /// </summary>
     public ZonaFiscal? ZonaFiscal { get; set; }
 
+    /// <summary>Fecha de nacimiento de un particular (terceros/tercero 2026-12-26); solo se guarda en personas físicas.</summary>
+    public DateTime? FechaNacimiento { get; set; }
+
     public string? Notas { get; set; }
     public string? NotasInternas { get; set; }
     public bool Activo { get; set; } = true;
@@ -120,7 +123,7 @@ public sealed class Tercero
             IdTercero = IdTercero, TipoPersona = TipoPersona, Nombre = Nombre, NombrePersona = NombrePersona, PrimerApellido = PrimerApellido,
             SegundoApellido = SegundoApellido, RazonSocial = RazonSocial, NombreComercial = NombreComercial, Nif = Nif, TipoIdentificacion = TipoIdentificacion,
             Telefono = Telefono, Email = Email, Pais = Pais, CodigoPostal = CodigoPostal, Provincia = Provincia, Poblacion = Poblacion, Direccion = Direccion, ZonaFiscal = ZonaFiscal,
-            Notas = Notas, NotasInternas = NotasInternas, Activo = Activo, FechaAlta = FechaAlta, Version = Version,
+            FechaNacimiento = FechaNacimiento, Notas = Notas, NotasInternas = NotasInternas, Activo = Activo, FechaAlta = FechaAlta, Version = Version,
             CuentasRoles = CuentasRoles?.Clonar(),
         };
         copia.Domicilios.AddRange(Domicilios);
@@ -175,6 +178,9 @@ public sealed class Tercero
             errores.Add(new Error("Tercero.IbanNoValido", $"El IBAN «{iban.Trim()}» del cliente no es válido.", registro,
                 "No tiene el formato de un IBAN o sus dígitos de control no cuadran (un IBAN español tiene 24 caracteres: ES, 2 dígitos de control y los 20 del CCC).",
                 "Revísalo con el documento del banco o déjalo vacío."));
+        if (FechaNacimiento is { } nacimiento && TipoPersona == Terceros.TipoPersona.Fisica && nacimiento.Date > DateTime.Today)
+            errores.Add(new Error("Tercero.NacimientoFuturo", $"La fecha de nacimiento ({nacimiento:dd/MM/yyyy}) es posterior a hoy.", registro,
+                "Una fecha de nacimiento no puede ser futura.", "Corrígela en la pestaña Tercero o déjala vacía."));
         if (Email is { Length: > 254 })
             errores.Add(new Error("Tercero.EmailLargo", "El email tiene más de 254 caracteres.", registro, "No cabe en la ficha.", "Revisa la dirección."));
 

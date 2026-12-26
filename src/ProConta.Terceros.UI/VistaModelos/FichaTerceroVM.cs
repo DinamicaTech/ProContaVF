@@ -21,7 +21,7 @@ namespace ProConta.Terceros.UI.VistaModelos;
 
 /// <summary>
 /// Ficha del tercero en su pestaña (terceros/pantallas): cabecera con identidad, estado e insignias de roles; pestañas
-/// Identidad, Contacto, Roles, Perfiles, Ventas, Cobros, Compras, Contabilidad, Notas, Documentos e Historial; barra al pie con
+/// Tercero (identidad, domicilios y contacto), Roles, Perfiles, Ventas, Cobros, Compras, Contabilidad, Notas, Documentos e Historial; barra al pie con
 /// Guardar, Descartar y los cambios pendientes. Todo se guarda junto, en una transacción, con el repositorio del ente.
 /// </summary>
 public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotifyDataErrorInfo, IEdicionEnCurso
@@ -299,7 +299,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         if (T.IdTercero != id) return;
         _nominas = vista;
         Avisar(nameof(NominasEmpleado), nameof(HayNominas));
-        if (_nominas is null && PestanaActiva == (int)PestanaFicha.Nominas) PestanaActiva = (int)PestanaFicha.Identidad;
+        if (_nominas is null && PestanaActiva == (int)PestanaFicha.Nominas) PestanaActiva = (int)PestanaFicha.Tercero;
     }
 
     // ---------- pestañas Ventas y Compras (terceros/pantallas 2026-12-01): se leen al abrirlas, no al abrir la ficha ----------
@@ -427,6 +427,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     /// <summary>Rehace las partes editables a partir de la copia de trabajo.</summary>
     private void Reconstruir()
     {
+        OlvidarTextoNacimiento();
         Domicilios.Clear();
         Domicilios.Add(new DomicilioVM(this, T, null));
         foreach (var d in T.Domicilios) Domicilios.Add(new DomicilioVM(this, T, d));
@@ -706,7 +707,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
     }
 
     /// <summary>Aviso de que los cambios de identidad o domicilio no alteran facturas ya emitidas (solo si hay alguno pendiente).</summary>
-    public bool MostrarNotaFacturas => _cambios.Any(c => c.Pestana == PestanaFicha.Identidad);
+    public bool MostrarNotaFacturas => _cambios.Any(c => c.Pestana == PestanaFicha.Tercero);
 
     public string NotaFacturas => "Los cambios de identidad o domicilio no alteran las facturas ya emitidas o registradas: cada una conserva los datos con que se emitió.";
 
@@ -950,10 +951,10 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                     null, new OpcionMensaje("Entendido", "Cierra este mensaje", Principal: true, Cancelar: true));
                 return;
             }
-            var datos = new DatosMandatoSepa(edicion.Referencia.Trim(), NombreCabecera,
-                new DomicilioSepa(T.Direccion?.Trim() ?? "", T.CodigoPostal?.Trim() ?? "", T.Poblacion?.Trim() ?? "", T.Provincia?.Trim() ?? "",
-                    Paises.EsEspana(T.Pais) ? "España" : Paises.Nombre(T.Pais)),
-                T.Roles.Cliente.Iban!, acreedor!, DateTime.Today);
+            // El deudor es el titular de la cuenta si la ficha lo indica (terceros/roles/mandato-sepa 2026-12-26).
+            var titular = T.Roles.Cliente.IdTerceroTitularIban is int idTitular ? await Servicios.Repositorio.ObtenerAsync(idTitular) : null;
+            var (deudor, nifDeudor, domicilioDeudor) = DeudorMandato(T, NombreCabecera, titular);
+            var datos = new DatosMandatoSepa(edicion.Referencia.Trim(), deudor, domicilioDeudor, T.Roles.Cliente.Iban!, acreedor!, DateTime.Today, nifDeudor);
             var pdf = await Task.Run(() => aPdf(MandatoSepa.Html(datos)));
             var carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF", "Mandatos SEPA");
             Directory.CreateDirectory(carpeta);
@@ -1344,7 +1345,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
             nameof(NotasContacto), nameof(Insignias), nameof(EmpleadoActivo), nameof(IdEmpleado), nameof(EstadoEmpleado), nameof(CodigoTrabajador),
             nameof(SocioActivo), nameof(IdSocio), nameof(EstadoSocio), nameof(ParticipacionSocio), nameof(AdministradorEmpleado), nameof(CargoAdministrador),
             nameof(NacionalidadEmpleado), nameof(ProfesionEmpleado), nameof(EstadoCivilEmpleado), nameof(ParticipacionesSocio), nameof(NumeracionParticipacionesSocio),
-            nameof(CargoJuntaSocio));
+            nameof(CargoJuntaSocio), nameof(NombreTitularIban), nameof(SinTitularIban), nameof(AyudaTitularIban));
         foreach (var c in CuentasDeRoles) c.AvisarAuto();
     }
 
@@ -1625,15 +1626,15 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private void RecalcularErrores()
     {
-        _errores = ValidacionFicha.Revisar(T, Domicilios, T.Roles.Proveedor is { Activo: true } && _original.Roles.Proveedor is not { Activo: true }).Concat(Partes().SelectMany(p => p.ErroresPropios())).Concat(_erroresGuardado).ToList();
+        _errores = ValidacionFicha.Revisar(T, Domicilios, T.Roles.Proveedor is { Activo: true } && _original.Roles.Proveedor is not { Activo: true }).Concat(Partes().SelectMany(p => p.ErroresPropios())).Concat(ErroresNacimiento()).Concat(_erroresGuardado).ToList();
         foreach (var p in Partes()) p.RefrescarErrores();
-        foreach (var c in new[] { "TipoPersona", nameof(NombrePersona), nameof(RazonSocial), nameof(Nif), nameof(NombreAntiguo), nameof(EmailPrincipal), nameof(IbanCliente), nameof(ZonaFiscal) })
+        foreach (var c in new[] { "TipoPersona", nameof(NombrePersona), nameof(RazonSocial), nameof(Nif), nameof(NombreAntiguo), nameof(EmailPrincipal), nameof(IbanCliente), nameof(ZonaFiscal), nameof(TextoFechaNacimiento) })
             ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(c));
         if (_intentoGuardar) RellenarResumen();
         Avisar(nameof(Marcas), nameof(Cabeceras));
     }
 
-    private static readonly string[] _nombresPestanas = ["Identidad", "Contacto", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Tareas", "Historial"];
+    private static readonly string[] _nombresPestanas = ["Tercero", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Tareas", "Historial"];
 
     /// <summary>Título, número (perfiles, movimientos) y marca de cada pestaña.</summary>
     public IReadOnlyList<CabeceraPestana> Cabeceras
@@ -1687,8 +1688,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
 
     private static string NombrePestana(PestanaFicha p) => p switch
     {
-        PestanaFicha.Identidad => "Identidad",
-        PestanaFicha.Contacto => "Contacto",
+        PestanaFicha.Tercero => "Tercero",
         PestanaFicha.Roles => "Roles",
         PestanaFicha.Perfiles => "Perfiles",
         PestanaFicha.Notas => "Notas",
@@ -1813,17 +1813,19 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         var texto = e.Mensaje + (e.AccionCorrectora is { } a ? " " + a : "");
         return e.Codigo switch
         {
-            "Tercero.SinTipo" => new(PestanaFicha.Identidad, T, "TipoPersona", texto),
-            "Tercero.SinNombre" => new(PestanaFicha.Identidad, T, T.TipoPersona == TipoPersona.Fisica ? nameof(NombrePersona) : "Nombre", texto),
-            "Tercero.SinRazonSocial" => new(PestanaFicha.Identidad, T, nameof(RazonSocial), texto),
-            "Tercero.EmailLargo" => new(PestanaFicha.Contacto, T, "Email", texto),
+            "Tercero.SinTipo" => new(PestanaFicha.Tercero, T, "TipoPersona", texto),
+            "Tercero.SinNombre" => new(PestanaFicha.Tercero, T, T.TipoPersona == TipoPersona.Fisica ? nameof(NombrePersona) : "Nombre", texto),
+            "Tercero.SinRazonSocial" => new(PestanaFicha.Tercero, T, nameof(RazonSocial), texto),
+            "Tercero.EmailLargo" => new(PestanaFicha.Tercero, T, "Email", texto),
             "Tercero.IbanNoValido" => new(PestanaFicha.Roles, T, nameof(IbanCliente), texto),
-            var c when c.StartsWith("NIF.", StringComparison.Ordinal) => new(PestanaFicha.Identidad, T, nameof(Nif), texto),
-            var c when c.StartsWith("Contactos.", StringComparison.Ordinal) || c.StartsWith("Relaciones.", StringComparison.Ordinal) => new(PestanaFicha.Contacto, new object(), "", texto),
+            "Tercero.NacimientoFuturo" => new(PestanaFicha.Tercero, T, nameof(TextoFechaNacimiento), texto),
+            "Tercero.TitularNoExiste" => new(PestanaFicha.Roles, new object(), "", texto),
+            var c when c.StartsWith("NIF.", StringComparison.Ordinal) => new(PestanaFicha.Tercero, T, nameof(Nif), texto),
+            var c when c.StartsWith("Contactos.", StringComparison.Ordinal) || c.StartsWith("Relaciones.", StringComparison.Ordinal) => new(PestanaFicha.Tercero, new object(), "", texto),
             var c when c.StartsWith("Perfiles.", StringComparison.Ordinal) => new(PestanaFicha.Perfiles, new object(), "", texto),
             var c when c.StartsWith("Roles.", StringComparison.Ordinal) || c.StartsWith("Cuentas.", StringComparison.Ordinal) || c.StartsWith("Seguridad.", StringComparison.Ordinal)
                 => new(PestanaFicha.Roles, new object(), "", texto),
-            _ => new(PestanaFicha.Identidad, new object(), "", texto),
+            _ => new(PestanaFicha.Tercero, new object(), "", texto),
         };
     }
 
