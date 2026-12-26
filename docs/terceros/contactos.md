@@ -20,6 +20,7 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 - 2026-11-01 15:48 · Validado por el propietario (pantalla de Terceros y revisión 1).
 - 2026-11-01 15:48 · Los 59 «teléfonos» antiguos que son direcciones indicaban el inmueble alquilado; no se migran: eso se llevará con los contratos de activos.
 
+- 2026-12-26 13:15 · Tipo de relación habitual «Titular de la cuenta» (terceros/roles 2026-12-26): persona = titular del IBAN, organización = el cliente; la añade sola la ficha al elegir o crear el titular, si no hay ya una vigente igual.
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7.1 RF-TER-07..11: datos de contacto, destinatarios, contactos libres, relaciones
 - 2026-10-28 12:28 · draft: Implementar contactos, resolución de destinatarios, contactos libres y relaciones.

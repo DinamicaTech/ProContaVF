@@ -88,6 +88,7 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
         ReintentarCommand = new ComandoDelegado(() => _ = BuscarAsync());
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
         FusionarCommand = new ComandoDelegado(() => _ = FusionarAsync(), () => PuedeEliminarOFusionar && Elegidas.Count > 0);
+        DuplicarCommand = new ComandoDelegado(Duplicar, () => _modulo is not null && Elegidas.Count == 1);
         _ = ComprobarPermisoAsync();
     }
 
@@ -277,6 +278,18 @@ public sealed partial class BuscadorTercerosVM : Observable, IPestanaTrabajo
         Pie = r.Recortado
             ? $"Muestro {Formatos.Recuento(r.Filas.Count)} de {Formatos.Plural(r.Total, "tercero", "terceros")}: afina la búsqueda para ver el resto"
             : Formatos.Plural(r.Total, "tercero", "terceros");
+    }
+
+    /// <summary>
+    /// «Duplicar» del menú contextual (terceros/tercero 2026-12-26), solo con una ficha seleccionada: abre una ficha nueva, sin guardar,
+    /// con sus datos y «(copia) » delante del nombre; se crea al pulsar Guardar. Sin permiso propio: quien puede crear terceros.
+    /// </summary>
+    public ICommand DuplicarCommand { get; }
+
+    private void Duplicar()
+    {
+        if (Elegidas is not [var f]) return;
+        _modulo?.DuplicarFicha(f.IdTercero);
     }
 
     private void Abrir()

@@ -22,9 +22,11 @@ public sealed record AcreedorSepa(string Nombre, string Nif, DomicilioSepa Domic
 
 /// <summary>
 /// Datos de la orden de domiciliación SEPA Core que firma el cliente (terceros/roles/mandato-sepa 2026-11-23): referencia = código de
-/// cliente, pago periódico, sin SWIFT; la fecha es la de emisión y la localidad, la de la sociedad.
+/// cliente, pago periódico, sin SWIFT; la fecha es la de emisión y la localidad, la de la sociedad. El deudor es el titular de la cuenta
+/// del cliente si su ficha lo indica (terceros/roles/mandato-sepa 2026-12-26), con su NIF; si no, el propio cliente.
 /// </summary>
-public sealed record DatosMandatoSepa(string Referencia, string Deudor, DomicilioSepa DomicilioDeudor, string Iban, AcreedorSepa Acreedor, DateTime Fecha)
+public sealed record DatosMandatoSepa(string Referencia, string Deudor, DomicilioSepa DomicilioDeudor, string Iban, AcreedorSepa Acreedor, DateTime Fecha,
+    string? NifDeudor = null)
 {
     public string Localidad => Acreedor.Domicilio.Poblacion;
 }
@@ -97,7 +99,9 @@ public static class MandatoSepa
         sbHtml.Append($"<p class=\"texto\">Mediante la firma de esta orden de domiciliación, el deudor autoriza (A) al acreedor <b>{H(a.Nombre)}</b> a enviar " +
             "instrucciones a la entidad del deudor para adeudar su cuenta y (B) a la entidad para efectuar los adeudos en su cuenta siguiendo las " +
             "instrucciones del acreedor.</p>");
-        sbHtml.Append(Bloque("DATOS DEL DEUDOR", d.Deudor, d.DomicilioDeudor, ("Número de cuenta (IBAN)", Ibanes.Agrupar(d.Iban) ?? "", "mono")));
+        sbHtml.Append(string.IsNullOrWhiteSpace(d.NifDeudor)
+            ? Bloque("DATOS DEL DEUDOR", d.Deudor, d.DomicilioDeudor, ("Número de cuenta (IBAN)", Ibanes.Agrupar(d.Iban) ?? "", "mono"))
+            : Bloque("DATOS DEL DEUDOR", d.Deudor, d.DomicilioDeudor, ("NIF", d.NifDeudor.Trim(), "mono"), ("Número de cuenta (IBAN)", Ibanes.Agrupar(d.Iban) ?? "", "mono")));
         sbHtml.Append(Bloque("DATOS DEL ACREEDOR", a.Nombre, a.Domicilio, ("Identificador del acreedor", a.Identificador, "mono")));
         sbHtml.Append("<h2>TIPO DE PAGO</h2><p>Pago periódico<span class=\"casilla\">X</span> &nbsp;&nbsp; Pago único<span class=\"casilla\"></span></p>");
         sbHtml.Append($"<div class=\"firma\"><div><table>{Fila("Localidad", d.Localidad)}{Fila("Fecha", d.Fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture))}</table></div>" +

@@ -12,6 +12,8 @@
       <ContextMenu x:Key="Menu.Terceros" Opened="Menu_Opened">
         <MenuItem Header="Abrir la ficha" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Abre la ficha del tercero seleccionado en su pestaña (también con doble clic o Intro)" />
+        <MenuItem Header="Duplicar" Command="{Binding DuplicarCommand}" InputGestureText="{pc:Tecla BuscadorTerceros.Duplicar}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Abre una ficha nueva, sin guardar, con los datos del tercero seleccionado y «(copia)» delante del nombre y los apellidos: domicilios, emails, teléfonos, personas de contacto, perfiles y notas. No copia el NIF, los roles, las cuentas, el IBAN ni las relaciones. Se crea al pulsar Guardar. Solo con una ficha seleccionada" />
         <Separator />
         <MenuItem Header="Fusionar…" Command="{Binding FusionarCommand}" InputGestureText="{pc:Tecla BuscadorTerceros.Fusionar}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Fichas repetidas del mismo tercero: eliges la que se queda y las demás le pasan sus facturas, apuntes, contactos y documentos, y se eliminan. Con una sola seleccionada, eliges después la otra" />
@@ -26,6 +28,7 @@
     <pc:Atajo Id="BuscadorTerceros.QuitarFiltros" Command="{Binding QuitarFiltrosCommand}" />
     <pc:Atajo Id="BuscadorTerceros.Eliminar" Command="{Binding EliminarCommand}" />
     <pc:Atajo Id="BuscadorTerceros.Fusionar" Command="{Binding FusionarCommand}" />
+    <pc:Atajo Id="BuscadorTerceros.Duplicar" Command="{Binding DuplicarCommand}" />
   </UserControl.InputBindings>
 
   <DockPanel>

@@ -885,7 +885,8 @@ public partial class VentanaPrincipal : Window
                 AbrirDocumento = id => _documentos.AbrirDocumento(id, false),
                 AbrirFicha = (id, pestana) => _terceros.AbrirFicha(id, pestana switch
                 {
-                    "Contacto" => ProConta.Terceros.UI.Logica.PestanaFicha.Contacto,
+                    // La antigua pestaña Contacto está dentro de «Tercero» desde el 2026-12-26 (terceros/pantallas).
+                    "Contacto" or "Tercero" => ProConta.Terceros.UI.Logica.PestanaFicha.Tercero,
                     "Ventas" => ProConta.Terceros.UI.Logica.PestanaFicha.Ventas,
                     _ => (ProConta.Terceros.UI.Logica.PestanaFicha?)null,
                 }),

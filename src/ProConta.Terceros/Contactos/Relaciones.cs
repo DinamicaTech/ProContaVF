@@ -13,7 +13,7 @@ public sealed class RelacionContacto
 
     /// <summary>Tipos propuestos en la ficha; se admite cualquier otro texto.</summary>
     public static readonly IReadOnlyList<string> TiposHabituales =
-        ["Persona de contacto", "Administrador", "Representante", "Empleado", "Socio", "Asesor"];
+        ["Persona de contacto", "Administrador", "Representante", "Empleado", "Socio", "Asesor", "Titular de la cuenta"];
 
     public int IdRelacionContacto { get; internal set; }
     public int IdTerceroPersona { get; set; }

@@ -3,7 +3,7 @@ title: Mandato SEPA del cliente
 depends_on: [terceros/roles, informes/reporting, organizacion]
 ---
 ## Summary
-Orden de domiciliación de adeudo directo SEPA Core que firma el cliente, en PDF de una página, desde el botón «Mandato SEPA…» junto a su IBAN en la pestaña Roles de la ficha (terceros/pantallas). Deudor: nombre, domicilio principal e IBAN de la ficha guardada; acreedor: la sociedad activa (nombre, NIF, domicilio y población fiscales); referencia de la orden: el código de cliente; pago periódico; sin SWIFT; fecha de emisión y localidad de la sociedad. El PDF se guarda en la carpeta temporal del equipo («ProContaVF\Mandatos SEPA») y se abre para imprimirlo. Código: `MandatoSepa`, `DatosMandatoSepa`, `AcreedorSepa` y `LectorAcreedorSepa` (src/ProConta.Terceros/Roles/MandatoSepa.cs), botón y flujo en `FichaTerceroVM.MandatoSepaCommand`.
+Orden de domiciliación de adeudo directo SEPA Core que firma el cliente, en PDF de una página, desde el botón «Mandato SEPA…» junto a su IBAN en la pestaña Roles de la ficha (terceros/pantallas). Deudor: nombre, domicilio principal e IBAN de la ficha guardada o, si el cliente tiene titular de la cuenta (2026-12-26), nombre, NIF y domicilio principal del titular con el IBAN del cliente; acreedor: la sociedad activa (nombre, NIF, domicilio y población fiscales); referencia de la orden: el código de cliente; pago periódico; sin SWIFT; fecha de emisión y localidad de la sociedad. El PDF se guarda en la carpeta temporal del equipo («ProContaVF\Mandatos SEPA») y se abre para imprimirlo. Código: `MandatoSepa`, `DatosMandatoSepa`, `AcreedorSepa` y `LectorAcreedorSepa` (src/ProConta.Terceros/Roles/MandatoSepa.cs), botón y flujo en `FichaTerceroVM.MandatoSepaCommand`.
 **Aceptación:** en un cliente guardado con IBAN, «Mandato SEPA…» abre un PDF de una página con sus datos y los de la sociedad, el identificador de acreedor calculado, la casilla de pago periódico marcada y sin SWIFT; si a la sociedad le falta el nombre, el NIF o el domicilio o la población fiscales, un mensaje dice cuáles y dónde se completan.
 
 ## Decisions
@@ -12,6 +12,7 @@ Orden de domiciliación de adeudo directo SEPA Core que firma el cliente, en PDF
 - 2026-11-23 10:45 · Se genera con los datos guardados: con cambios pendientes o en una ficha nueva, el botón ofrece «Guardar y generar». HTML › PDF con el motor de informes (`ConversorHtmlPdf`, A4 con márgenes de 18 mm, marca «PRUEBAS» en la copia de pruebas). No se archiva en el gestor documental: el firmado se puede soltar en la pestaña Documentos del tercero.
 - 2026-11-23 11:45 · Validado por el propietario (PR #133).
 
+- 2026-12-26 13:15 · Titular de la cuenta (terceros/roles 2026-12-26): si el cliente tiene titular, el mandato sale a su nombre, con su NIF (fila «NIF» del bloque del deudor) y su domicilio principal; sin titular, como hasta ahora, a nombre del cliente y sin NIF.
 ## Requirements
 - 2026-11-23 10:23 · También necesito un botón para imprimir un mandato SEPA al lado del IBAN para que lo firme el cliente.
 - 2026-11-23 10:23 · Te adjunto la plantilla actual que puedes modificar libremente, intentando que ocupe solo una página por simplicidad.
