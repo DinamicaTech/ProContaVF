@@ -38,3 +38,4 @@ Esquema 139 (tablas ConexionesNuki y CerradurasNuki, VentasPorFacturar.IdAutoriz
 - 2026-12-26 14:00 · answer: horas de validez del código → de 15:00 a 12:00, configurable (Ok).
 - 2026-12-26 14:00 · answer: código elegido al azar por el programa → Ok.
 - 2026-12-26 14:00 · answer: envío automático como borrador aparte → Ok.
+- 2026-12-26 17:05 · Derived from integraciones/nuki/gestion-cerraduras: leer de Nuki el estado de cada cerradura (cerrada o abierta, puerta, conexión, batería de la cerradura y del teclado, ajustes) y su registro de accesos, y activar o desactivar un código sin borrarlo.

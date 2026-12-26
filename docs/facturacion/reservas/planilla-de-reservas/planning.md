@@ -30,3 +30,4 @@ Trae consigo: campos nuevos en la venta (esquema 138), la tasa cobrada en metál
 - 2026-12-26 13:40 · answer: enviar el código al huésped por el chat de Avaibook, igual que el enlace de la tasa → Sí
 - 2026-12-26 13:40 · answer: marcar a mano la tasa cobrada en metálico, sin factura ni asiento, como la de la web → Sí
 - 2026-12-26 13:45 · draft: programar la pestaña «Planning» de Ventas por facturar según la maqueta v2, con los campos nuevos de la reserva (código de acceso, código enviado, hora de llegada), la tasa cobrada en metálico, la consulta a la web de huéspedes de las tasas pagadas al abrir y al actualizar, la columna «Por hacer» e «Imprimir planilla…».
+- 2026-12-26 17:05 · Derived from integraciones/nuki/gestion-cerraduras: la hora del primer uso del código de Nuki de la reserva rellena la columna Hora si está vacía, sin pisar nunca la escrita a mano.
