@@ -10,6 +10,7 @@ Trae consigo: campos nuevos en la venta (código de acceso, código enviado, hor
 
 ## Decisions
 - 2026-12-26 13:45 · Creado como borrador al repartir en entregas la planilla de reservas (facturacion/reservas/planilla-de-reservas 2026-12-26 13:45). Respuestas del propietario (13:40): «Enviar el código al huésped» por el chat de Avaibook, sí; marcar a mano la tasa cobrada en metálico, sin factura ni asiento, sí; preguntar por las tasas pagadas al abrir las pestañas y al actualizar, sí.
+- 2026-12-26 13:55 · Campos acordados con el hilo de integraciones/nuki: esta entrega crea en VentasPorFacturar `CodigoAcceso` TEXT(10), `CodigoAccesoEnviado` DATETIME (vacío = nunca, como `EnlaceTasaEnviado`) y `HoraLlegada` TEXT(5) «HH:mm», los tres fuera de lo que pisa la reimportación de Avaibook, y un método en el repositorio de ventas para marcar el envío del código, que reutiliza Nuki. Nuki añade después, con su propia migración, `IdAutorizacionNuki` y sus tablas de conexión y cerraduras.
 
 ## Requirements
 - 2026-12-26 13:08 · 2) Modo planing. Te adjunto lo que estamos haciendo ahora actualmente a mano para que lo puedas replicar.
