@@ -348,6 +348,14 @@ public sealed class ServicioProgramadas
         return r.OrderBy(x => x.Vencimientos[0]).ToList();
     }
 
+    /// <summary>
+    /// Vencimientos sin emitir hasta <paramref name="hasta"/> de las programadas activas de la sociedad, con su rótulo, contados igual que
+    /// <see cref="PendientesAsync"/>: para la lista del cierre mensual (contabilidad/procesos/cierre-mensual 2026-12-26). Solo lee.
+    /// </summary>
+    public static Task<IReadOnlyList<(string Rotulo, DateTime Vencimiento)>> VencimientosSinEmitirAsync(IBaseDatos bd, string idSociedad, DateTime hasta) =>
+        bd.EjecutarAsync<IReadOnlyList<(string Rotulo, DateTime Vencimiento)>>(async s =>
+            (await RepositorioProgramadas.ListarAsync(s, idSociedad)).Where(p => p.Activa).SelectMany(p => Vencimientos(p, hasta).Select(v => (p.Rotulo, v))).ToList());
+
     private static IReadOnlyList<DateTime> Vencimientos(FacturaProgramada p, DateTime hasta)
     {
         var r = new List<DateTime>();

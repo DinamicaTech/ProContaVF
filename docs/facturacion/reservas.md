@@ -73,6 +73,7 @@ threads:
 - 2026-12-15 18:22 · Parte de viajeros por el código de Avaibook (propietario 2026-12-15 18:22): `CompletarConViajerosAsync` cruza primero cada reserva del parte con la venta de huésped que tiene su mismo código de Avaibook (VentasPorFacturar.IdAvaibook, sin distinguir mayúsculas), aunque las fechas no coincidan; entonces basta con reconocer al titular entre los viajeros con dos palabras del nombre o, si no, con una que solo comparta él. Si no lo reconoce, la reserva sale como no cruzada con su motivo. Sin código, sigue el cruce por fechas y nombre de la decisión 2026-12-14 09:38. Prueba: `VentasAccessTests.ElParteDeViajerosCompletaLasFichasYLasFacturasDeLosHuespedes`.
 - 2026-12-15 20:25 · Validado por el propietario: parte de viajeros de Avaibook, documento en la ficha del huésped, facturas emitidas sin VeriFactu completadas, F1 por encima de 400 € y cruce por el código de Avaibook (decisiones 2026-12-14 09:38 y 2026-12-15 18:22), probado en producción con la versión main.2342.
 - 2026-12-15 23:35 · En la regla de venta, el cliente y el acreedor de la comisión se eligen en la ventana común «Buscar tercero» (terceros/pantallas), el primero entre los clientes y el segundo entre los proveedores; el acreedor vacío sigue siendo el mismo tercero que el cliente.
+- 2026-12-26 12:35 · Cumplida la línea «Derived from contabilidad/procesos/cierre-mensual» del 2026-12-26 11:52: el punto «Reservas con salida en el mes facturadas» usa la misma lectura que la Salud (`VentasPendientesAsync`, sin factura o con la factura en borrador): las del mes son las pendientes antes del día 1 del mes siguiente menos las de antes del día 1 del mes. Rama claude/project-thread-yd6o4g, hecho, pendiente de validar.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 13 RF-RES-01..03: reservas de alojamiento
@@ -149,6 +150,7 @@ threads:
 - 2026-12-15 18:22 · Hazlo ahora y fusiona y así ya pruebo lo definitivo
 - 2026-12-15 20:25 · Validado
 - 2026-12-15 23:35 · Derived from tareas: el cliente y el acreedor de la regla de venta se eligen en la ventana común «Buscar tercero».
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que las reservas con salida en él están facturadas, con las que faltan. Entrega 1.
 
 ## Hand-over
 - 2026-12-14 10:04 · Hecho y fusionado sin probar en pantalla (PR #386, OK del propietario a fusionar para que impuesto-turistico ponga el botón «Importar ficheros de Avaibook…»): parte de viajeros, documento en la ficha del huésped, facturas emitidas sin VeriFactu completadas y F1 por encima de 400 €; 84/84 pruebas. Pendiente de validar en pantalla cuando exista el botón: cargar el parte en una copia de producción y revisar el resumen, unas fichas y unas facturas (historial, documento, tipo). Pendiente también: cruzar por el Id de Avaibook y guardar los menores cuando impuesto-turistico tenga sus campos.
