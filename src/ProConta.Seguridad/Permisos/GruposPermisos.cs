@@ -30,6 +30,7 @@ public static class CatalogoAcciones
         new(Acciones.CentimosResiduales, "Saldar los céntimos residuales", "Contabilidad", "Asientos de redondeo del 31/12"),
         new(Acciones.ImpuestoSociedades, "Contabilizar el Impuesto sobre Sociedades", "Contabilidad", "Gasto por impuesto y saldo de las 473"),
         new(Acciones.CierreEjercicio, "Cerrar y reabrir el ejercicio", "Contabilidad", "Regularización, cierre, apertura del siguiente y reapertura"),
+        new(Acciones.CierreMensual, "Revisar el cierre mensual", "Contabilidad", "Contabilidad › Cierre mensual: marcar un mes como revisado, quitar la marca y dar por bueno un punto con una nota"),
         new(Acciones.Dividendos, "Repartir dividendos", "Contabilidad", "Repartir, corregir y deshacer un reparto de dividendos"),
         new(Acciones.MantenimientoEditar, "Editar Parámetros y tablas", "Datos maestros", "Modificar parámetros, series, conceptos, formas de pago…"),
         new(Acciones.Activos, "Ver y modificar los activos", "Datos maestros", "Listado, ficha, alta y subcuentas de los activos"),

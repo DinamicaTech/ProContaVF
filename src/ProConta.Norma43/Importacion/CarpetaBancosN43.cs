@@ -217,6 +217,16 @@ public sealed class CarpetaBancosN43(IBaseDatos bd, ServicioImportacionN43 impor
     }
 
     /// <summary>
+    /// Tramos importados y cuentas virtuales, como los usan <see cref="Huecos"/> y <see cref="Cobertura"/>, sin barrer la carpeta: para la lista del
+    /// cierre mensual (contabilidad/procesos/cierre-mensual 2026-12-26).
+    /// </summary>
+    public async Task<(IReadOnlyList<TramoExtractoN43> Tramos, IReadOnlySet<int> Virtuales)> ImportadosAsync(ContextoSociedadEjercicio contexto, CancellationToken cancelacion = default)
+    {
+        var (_, _, tramos, virtuales) = await LeerBdAsync(contexto, cancelacion);
+        return (tramos, virtuales);
+    }
+
+    /// <summary>
     /// Cuentas de la sociedad, lotes Norma 43 por huella, tramos importados (sin lotes revertidos, extractos virtuales ni descuadrados) y las
     /// cuentas bancarias marcadas como virtuales.
     /// </summary>

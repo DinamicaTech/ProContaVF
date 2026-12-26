@@ -70,6 +70,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-11 19:45 · Aviso de espera (usabilidad/splash-screen): `App.OnStartup` arranca el vigilante de esperas; el área de pestañas le dice la pantalla activa y la barra de estado (`Avisar`) le pasa su texto, que el aviso enseña si se pone durante una espera.
 - 2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): opción «Impuesto turístico» en el menú Ventas, tras «Ventas por facturar», que comprueba el permiso MODELOS.IMPUESTO_TURISTICO antes de abrir la pantalla.
 - 2026-12-15 23:35 · Entrada «Tareas» de primer nivel en el menú lateral, justo después de Inicio, que abre una sola pestaña con las tareas de la sociedad de trabajo (tareas). Sin permiso propio: la ve todo operador.
+- 2026-12-26 12:35 · Cumplida la línea «Derived from contabilidad/procesos/cierre-mensual» del 2026-12-26 11:52: entrada «Cierre mensual» en Contabilidad › Procesos contables, justo antes de «Fin de trimestre», con el permiso propio PROCESOS.CIERRE_MENSUAL («Revisar el cierre mensual», área Contabilidad); sin grupos asignados lo tiene cualquier operador, porque solo guarda la revisión. Rama claude/project-thread-yd6o4g, hecho, pendiente de validar.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 6 RF-UI-01, 04, 05, 07: contenedor, avisos técnicos discretos, ciclo de vida de fichas y rendimiento
@@ -120,6 +121,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-15 23:35 · Derived from tareas: entrada «Tareas» de primer nivel en el menú, tras Inicio.
 - 2026-12-16 18:52 · Derived from usabilidad: el aviso de ejercicio toma como actual el ejercicio abierto del año en curso (si no lo hay, el último abierto), para que con el ejercicio siguiente ya abierto el del año no avise.
 - 2026-12-23 10:45 · Derived from plataforma/automatizaciones: opción Configuración › Automatizaciones en el menú lateral (después de Grupos y permisos), con su pestaña, solo para quien tiene PLATAFORMA.AUTOMATIZACIONES.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: entrada «Cierre mensual» en el menú Contabilidad, antes de «Fin de trimestre», con su permiso. Entrega 1.
 
 ## Hand-over
 - 2026-10-31 19:30 · Hecho: ejecutable con arranque, primer administrador, acceso y ventana principal; revisado renderizando las ventanas fuera de pantalla contra una copia de la maestra en la versión 6. Pendiente (próximas entregas): búsqueda «Ir a», pestañas de pantallas con cambios pendientes, cambio de sociedad o ejercicio sin volver a entrar, franja de iconos por debajo de 150 px y posición del separador guardada por operador, barra de título propia de la maqueta, doble pantalla y el resto del catálogo de atajos.

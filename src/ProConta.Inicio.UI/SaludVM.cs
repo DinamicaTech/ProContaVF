@@ -293,7 +293,15 @@ public sealed class SaludVM : ModeloVista
 
     private bool Abrible(DestinoSalud d) => Accion(d) is not null;
 
-    private Action? Accion(DestinoSalud d) => d.Pantalla switch
+    private Action? Accion(DestinoSalud d) => d.Pantalla == PantallaSalud.CompletarDescripcionSubcuentas
+        ? _acciones.CompletarDescripcionSubcuentas is { } completar ? () => _ = CompensarAsync(completar) : null
+        : AccionDe(_acciones, d);
+
+    /// <summary>
+    /// La acción que abre la pantalla de un destino con las acciones de Inicio; null si no hay pantalla. La usan también los puntos del cierre mensual
+    /// (contabilidad/procesos/cierre-mensual), para abrir lo mismo que la Salud. Sin las acciones que no abren una pantalla (completar descripciones).
+    /// </summary>
+    public static Action? AccionDe(AccionesInicio _acciones, DestinoSalud d) => d.Pantalla switch
     {
         PantallaSalud.VentasPorFacturar => _acciones.AbrirVentas,
         PantallaSalud.Ejercicios => _acciones.AbrirParametros is { } p ? () => p("ejercicios") : null,
@@ -313,7 +321,6 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.CentimosResiduales => _acciones.AbrirCentimosResiduales,
         PantallaSalud.ModelosTributarios => _acciones.AbrirModelosTributarios is { } m ? () => m(d.Modelo, d.Periodo) : null,
         PantallaSalud.CompensarComisiones => _acciones.AbrirCompensacionComisiones,
-        PantallaSalud.CompletarDescripcionSubcuentas => _acciones.CompletarDescripcionSubcuentas is { } completar ? () => _ = CompensarAsync(completar) : null,
         PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         PantallaSalud.Automatizaciones => _acciones.AbrirAutomatizaciones,
         _ => null,
