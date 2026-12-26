@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planilla de reservas</title>
+<meta name="claude:search" content="Maqueta de la planilla de reservas de ProContaVF, un programa de facturación de escritorio. Dos vistas nuevas de las reservas de pisos turísticos: un calendario mensual con cada reserva dibujada sobre sus días y un planning en forma de tabla por piso, con el código de acceso, la tasa turística y las notas. Datos ficticios; menú contextual con las acciones habituales.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Maqueta con los tokens del resto de maquetas de ProContaVF (azul marino, naranja, papel claro, IBM Plex).
+   Idea: la misma lista de reservas vista de dos maneras; el calendario para ver huecos y cambios de huésped,
+   el planning para trabajar cada llegada (código, tasa, notas) como en la hoja de papel. */
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--selb:#DCE8F6;--gris:#EEF0F3;--grisb:#D5D9E0;
+  --topln:#3A4A6A;--top1:#DCE1EA;--top2:#C9CED8;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo .ver{margin-left:auto;font:12px var(--f-mono)}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:2px 9px;font-size:12.5px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.dtabs{display:flex;gap:2px;background:var(--bg);padding-top:6px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.dtabs span{flex:none;padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap}
+.dtabs span.on{background:var(--card);color:var(--ink);font-weight:600;border:1px solid var(--ln3);border-bottom-color:var(--card);margin-bottom:-1px}
+.cuerpo{padding-block:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-height:80vh}
+h1{font:600 18px var(--f-ui);margin:0}
+h2{font:600 14px var(--f-ui);margin:0}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.ic{padding:5px 9px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.lbl{font-size:12.5px;color:var(--mut)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.vtabs{display:flex;gap:4px;border-bottom:2px solid var(--ln3)}
+.vtabs button{border:0;background:none;padding:7px 14px;cursor:pointer;font-size:14px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px}
+.vtabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--or2)}
+.vtabs .nuevo{font:600 10px var(--f-mono);background:var(--or);color:var(--ink);border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.gr{background:var(--gris);color:var(--mut)}.pill.az{background:var(--blueb);color:var(--blue)}
+.pill.ro{background:var(--redb);color:var(--red)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{padding:9px 14px;border-right:1px solid var(--ln2)}
+.kpi:last-child{border-right:0}
+.kpi .t{font-size:12px;color:var(--mut)}
+.kpi .v{font:600 18px var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .s{font-size:12px;color:var(--mut)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--ln2)}}
+.nota{background:var(--blueb);border:1px solid #C9D9EC;color:#17466B;border-radius:8px;padding:8px 12px;font-size:13px}
+.hoybar{background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
+.hoybar b{font-weight:600}
+/* origen */
+.og{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:4px;font:600 10.5px var(--f-mono);color:var(--white);flex:none}
+.og.A{background:#C4443C}.og.B{background:#1D4F91}.og.V{background:var(--pur)}.og.D{background:var(--green)}
+/* calendario */
+.calwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+@media (max-width:1100px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.calsc{overflow-x:auto}
+.cal{min-width:860px;border:1px solid var(--ln3);border-radius:9px;overflow:hidden}
+.dow{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr));background:var(--bg2);border-bottom:1px solid var(--ln3);font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dow div{padding:5px 8px}
+.wk{border-bottom:1px solid var(--ln3);position:relative}
+.wk:last-child{border-bottom:0}
+.dias,.lane{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr))}
+.dias .d{padding:3px 8px 0;font:500 12.5px var(--f-mono);color:var(--txt2);border-left:1px solid var(--ln2);display:flex;gap:6px;align-items:baseline}
+.dias .d.fuera{color:#A9AEB9;background:var(--bg2)}
+.dias .d.hoy{background:var(--ambb)}
+.dias .d.hoy span{background:var(--or2);color:var(--white);border-radius:10px;padding:0 6px}
+.dias .d em{font:400 10.5px var(--f-ui);color:var(--mut);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative;height:30px}
+.lane.alta{height:44px}
+.lane .pn{font-size:11.5px;color:var(--mut);padding:0 8px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.lane .pn i{width:8px;height:8px;border-radius:2px;flex:none}
+.lane .c{border-left:1px solid var(--ln2)}
+.lane .c.fuera{background:var(--bg2)}
+.lane .c.hoy{background:#FFF6EA}
+.track{position:absolute;left:78px;right:0;top:0;bottom:0;pointer-events:none}
+.rv{position:absolute;top:3px;bottom:3px;border-radius:6px;display:flex;align-items:center;gap:5px;padding:0 6px;font-size:12.5px;white-space:nowrap;overflow:hidden;cursor:pointer;pointer-events:auto;border:1px solid transparent;text-align:left}
+.rv.cl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}
+.rv.cr{border-top-right-radius:0;border-bottom-right-radius:0;border-right-style:dashed}
+.rv .nm{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rv .im{font:500 12px var(--f-mono);margin-left:auto;padding-left:4px}
+.rv .sub{font-size:11px;opacity:.85}
+.rv.sel{outline:2px solid var(--or2);outline-offset:1px;z-index:2}
+/* color por estado */
+.rv.fin{background:#F4F5F7;color:#8B909C;border-color:#E3E6EB}
+.rv.fin .og,.rv.fin .ts{opacity:.6}
+.rv.cur{background:var(--green);color:var(--white);border-color:var(--green)}
+.rv.fut{background:var(--blueb);color:#17466B;border-color:#B5CCE6}
+/* color por origen */
+.porO .rv.oA{background:#FBE9E7;color:#8C2B24;border-color:#EDC2BD}
+.porO .rv.oB{background:#E3ECF6;color:#17407A;border-color:#B5CCE6}
+.porO .rv.oV{background:var(--purb);color:var(--pur);border-color:#D3C6E4}
+.porO .rv.oD{background:var(--greenb);color:var(--green);border-color:#BFDCCB}
+/* color por tasa */
+.porT .rv.tok{background:var(--greenb);color:var(--green);border-color:#BFDCCB}
+.porT .rv.tenv{background:var(--blueb);color:#17466B;border-color:#B5CCE6}
+.porT .rv.tpen{background:var(--ambb);color:var(--amb);border-color:#F2CFA5}
+.porT .rv.tdeu{background:var(--redb);color:var(--red);border-color:#F0C4BE}
+.porT .rv.tex{background:var(--gris);color:var(--txt2);border-color:var(--grisb)}
+.porO .rv.fin,.porT .rv.fin{opacity:.72}
+.rv.libre{background:transparent;border:1px dashed #C9CED8;color:var(--mut);font-size:11.5px;justify-content:center;cursor:default}
+/* marca de tasa */
+.ts{width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;font:700 9.5px var(--f-mono);flex:none;border:1.5px solid var(--white)}
+.ts.ok{background:var(--green);color:var(--white)}
+.ts.env{background:var(--blue);color:var(--white)}
+.ts.pen{background:var(--or);color:var(--ink)}
+.ts.deu{background:var(--red);color:var(--white)}
+.ts.ex{background:#A9AEB9;color:var(--white)}
+.ley{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--mut);align-items:center}
+.ley span{display:inline-flex;gap:5px;align-items:center}
+.ley .sw{width:22px;height:12px;border-radius:3px;border:1px solid var(--grisb)}
+/* panel */
+.panel{padding:12px 14px;display:flex;flex-direction:column;gap:8px;position:sticky;top:8px}
+.panel .vac{color:var(--mut);font-size:13px}
+.panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px}
+.panel dt{color:var(--mut)}
+.panel dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.panel hr{border:0;border-top:1px solid var(--ln2);margin:2px 0;width:100%}
+.panel .acc{display:flex;gap:6px;flex-wrap:wrap}
+.mono{font-family:var(--f-mono)}
+/* planning */
+.tw{overflow-x:auto;border:1px solid var(--ln3);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln3);white-space:nowrap}
+th.g{border-left:1px solid var(--ln3)}
+td{padding:4px 8px;border-bottom:1px solid var(--ln2);white-space:nowrap;vertical-align:middle}
+td.g{border-left:1px solid var(--ln2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.ctr,th.ctr{text-align:center}
+tr.r{cursor:default}
+tr.r:hover td{background:var(--bg2)}
+tr.r.sel td{background:var(--selb)}
+tr.fin td{color:#8B909C}
+tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+tr.cur .hu{font-weight:600}
+tr.hoyfila td{background:var(--ambb);color:var(--amb);font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.05em;padding:2px 8px}
+tr.librefila td{color:var(--mut);font-size:12px;font-style:italic;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--ln2) 6px 7px)}
+.pisoh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+.pisoh h2{font-size:15px;display:flex;gap:7px;align-items:center}
+.pisoh h2 i{width:10px;height:10px;border-radius:3px}
+.pisoh .s{color:var(--mut);font-size:12.5px}
+.cel{border:1px solid transparent;background:transparent;border-radius:5px;padding:2px 5px;width:100%}
+.cel:hover{border-color:var(--inb);background:var(--inbg)}
+.cel:focus{border-color:var(--or2);background:var(--white);outline:0}
+.cel.cod{width:74px;font-family:var(--f-mono);letter-spacing:.04em}
+.cel.hora{width:56px;font-family:var(--f-mono)}
+.cel.nota{min-width:150px}
+.tick{width:20px;height:20px;border-radius:5px;border:1.5px solid #B9BEC9;background:var(--white);cursor:pointer;display:inline-grid;place-items:center;font-size:12px;line-height:1;color:transparent;padding:0}
+.tick[aria-checked=true]{background:var(--green);border-color:var(--green);color:var(--white)}
+.tick.auto[aria-checked=true]{background:var(--blue);border-color:var(--blue)}
+.tick:disabled{opacity:.35;cursor:default}
+.tick.auto:disabled[aria-checked=true]{opacity:1}
+.cob{display:inline-flex;gap:6px;align-items:center;min-width:104px}
+.hacer{display:flex;gap:4px;flex-wrap:wrap}
+.mas{border:0;background:none;cursor:pointer;border-radius:5px;padding:0 6px;font-size:16px;color:var(--mut)}
+.mas:hover{background:var(--ln2);color:var(--ink)}
+/* menú contextual */
+.menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 28px rgba(20,33,58,.22);padding:4px;min-width:270px;display:none}
+.menu.on{display:block}
+.menu .cab{font-size:11.5px;color:var(--mut);padding:5px 10px 4px;border-bottom:1px solid var(--ln2);margin-bottom:3px}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:8px}
+.menu button:hover:not(:disabled){background:var(--selb)}
+.menu button:disabled{color:#A9AEB9;cursor:default}
+.menu button .k{margin-left:auto;color:var(--mut);font:11.5px var(--f-mono)}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:3px 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="demo pad"><b>MAQUETA</b><span>Planilla de reservas · datos ficticios · «hoy» es el sábado 26/12/2026 · clic en una reserva para ver su detalle, botón derecho (o «⋯») para el menú contextual</span><span class="ver">v2 · 2026-12-26</span></div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador</span></div>
+<div class="dtabs pad"><span>Inicio</span><span class="on">Ventas por facturar</span><span>Facturas</span></div>
+
+<div class="cuerpo pad">
+  <div class="barra">
+    <h1>Ventas por facturar</h1>
+    <span class="lbl" id="sinc">Reservas de Avaibook de hoy a las 10:02 · tasas de la web comprobadas hace 2 min</span>
+    <span class="sp"></span>
+    <button class="btn" data-t="Vuelve a pedir las reservas a Avaibook y a la web de huéspedes qué tasas están pagadas." title="Trae de Avaibook las reservas nuevas o cambiadas y pregunta a la web de huéspedes qué tasas se han pagado">Importar de Avaibook…</button>
+    <button class="btn" data-t="Abre el diálogo de los Excel de Avaibook (sin cambios)." title="Carga los Excel «Exportar reservas» y «Exportar viajeros» de Avaibook">Importar ficheros de Avaibook…</button>
+    <button class="btn" data-t="«Facturar todo» (sin cambios)." title="Factura las ventas pendientes según sus reglas de venta">Facturar todo</button>
+    <button class="btn pri" data-t="Abre la ficha de una venta nueva (sin cambios)." title="Da de alta a mano una venta o una reserva directa">Nueva venta</button>
+  </div>
+
+  <div class="vtabs" role="tablist">
+    <button role="tab" data-v="listado" aria-selected="false">Listado</button>
+    <button role="tab" data-v="calendario" aria-selected="true">Calendario<span class="nuevo">NUEVO</span></button>
+    <button role="tab" data-v="planning" aria-selected="false">Planning<span class="nuevo">NUEVO</span></button>
+  </div>
+
+  <!-- filtros comunes a las dos vistas nuevas -->
+  <div class="barra" id="filtros">
+    <span class="lbl">Piso</span>
+    <div class="seg" id="fPiso"><button data-p="" aria-pressed="true">Todos</button><button data-p="P">Piso Playa</button><button data-p="C">Piso Can Bou</button></div>
+    <span class="lbl">Origen</span>
+    <select class="btn" id="fOrigen" title="Enseña solo las reservas de una plataforma"><option value="">Todos</option><option>Airbnb</option><option>Booking</option><option>Vrbo</option><option>Directa</option></select>
+    <label class="chk" title="Dibuja los días sin reserva entre dos estancias, con sus noches libres"><input type="checkbox" id="fLibres" checked> Huecos libres</label>
+    <label class="chk" title="Enseña también las reservas anuladas, tachadas"><input type="checkbox" id="fAnul"> Anuladas</label>
+  </div>
+
+  <!-- ============ CALENDARIO ============ -->
+  <section id="v-calendario">
+    <div class="barra" style="margin-bottom:10px">
+      <button class="btn ic" id="mAnt" title="Mes anterior">‹</button>
+      <h2 id="mesT" style="min-width:150px;text-align:center;font-size:16px"></h2>
+      <button class="btn ic" id="mSig" title="Mes siguiente">›</button>
+      <button class="btn" id="mHoy" title="Vuelve al mes de hoy">Hoy</button>
+      <span class="sp"></span>
+      <span class="lbl">Color según</span>
+      <div class="seg" id="fColor"><button data-c="" aria-pressed="true" title="Finalizada, en curso o futura">Estado</button><button data-c="porO" title="Airbnb, Booking, Vrbo o directa">Origen</button><button data-c="porT" title="Tasa cobrada, enlace enviado, pendiente o sin cobrar tras la salida">Tasa</button></div>
+      <span class="lbl">En la reserva</span>
+      <div class="seg" id="fImp"><button data-i="imp" aria-pressed="true" title="Lo que paga el huésped">Importe</button><button data-i="neto" title="Importe menos la comisión de la plataforma">Neto</button><button data-i="per" title="Personas y noches">Personas</button></div>
+    </div>
+    <div class="card kpis" id="kpis" style="margin-bottom:10px"></div>
+    <div class="calwrap">
+      <div>
+        <div class="calsc"><div class="cal" id="cal"></div></div>
+        <div class="ley" id="ley" style="margin-top:8px"></div>
+      </div>
+      <aside class="card panel" id="panel"></aside>
+    </div>
+  </section>
+
+  <!-- ============ PLANNING ============ -->
+  <section id="v-planning" hidden>
+    <div class="barra" style="margin-bottom:10px">
+      <span class="lbl">Reservas</span>
+      <div class="seg" id="fRango"><button data-r="prox" aria-pressed="true" title="En curso, futuras y las finalizadas que aún tienen algo por hacer">Por atender</button><button data-r="mes" title="Las que tocan algún día del mes en curso">Diciembre</button><button data-r="todo" title="Todas las del ejercicio">Todas</button></div>
+      <label class="chk" title="Deja solo las reservas con algo por hacer: código, enlace, cobro de la tasa o factura"><input type="checkbox" id="fHacer"> Solo con algo por hacer</label>
+      <span class="sp"></span>
+      <button class="btn" data-t="Saca la planilla en PDF, una hoja apaisada con un bloque por piso, como la hoja que se rellena hoy a mano." title="PDF apaisado con un bloque por piso, para imprimir o colgar">Imprimir planilla…</button>
+      <button class="btn" data-t="Exporta la tabla a Excel (F11, como en el resto de listados)." title="Exporta lo que se ve a Excel (F11)">Exportar a Excel</button>
+    </div>
+    <div class="hoybar" id="hoybar" style="margin-bottom:10px"></div>
+    <div id="plan"></div>
+    <p class="lbl" style="margin:8px 0 0">Las casillas en verde se marcan a mano; las azules las marca el programa (enlace enviado por Avaibook, tasa cobrada en la web). Código, hora de llegada y notas se escriben en la propia celda.</p>
+  </section>
+
+  <!-- ============ LISTADO (pantalla actual) ============ -->
+  <section id="v-listado" hidden>
+    <div class="nota" style="margin-bottom:10px">Esta pestaña es el listado de hoy, sin cambios: mismas columnas, filtros y menú contextual. Se enseña aquí solo para situar las dos pestañas nuevas.</div>
+    <div class="tw"><table id="lis"></table></div>
+  </section>
+</div>
+
+<div class="menu" id="menu" role="menu"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const HOY='2026-12-26', TARIFA=3.5, IVA=0.10;
+const PISOS={P:{n:'Piso Playa',c:'#2F6F8F'},C:{n:'Piso Can Bou',c:'#B8792A'}};
+const dn=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const nd=n=>new Date(n*864e5);
+const iso=n=>nd(n).toISOString().slice(0,10);
+const eur=v=>v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eur0=v=>Math.round(v).toLocaleString('es-ES')+' €';
+const dm=s=>{const d=nd(dn(s));return d.getUTCDate()+'/'+(d.getUTCMonth()+1)};
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DOW=['lun','mar','mié','jue','vie','sáb','dom'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// tasa: 'web' cobrada en la web · 'efe' cobrada en metálico · 'env' enlace enviado · 'pen' sin enviar · 'ex' exenta
+let R=[
+ {p:'P',o:'Airbnb', i:'2026-11-28',s:'2026-12-03',h:'Lena Brandt',     a:2,m:0,imp:540,com:81, tel:'+49 151 5550 101',cod:'418822',ce:1,t:'web',hora:'16:30',nota:'',fac:'F26-0398'},
+ {p:'P',o:'Booking',i:'2026-12-04',s:'2026-12-08',h:'Marc Dubois',     a:2,m:1,imp:412,com:70, tel:'+33 6 5550 0102',cod:'730164',ce:1,t:'efe',hora:'18:00',nota:'Cuna',fac:'F26-0404'},
+ {p:'P',o:'Airbnb', i:'2026-12-10',s:'2026-12-13',h:'Sofia Ricci',     a:4,m:0,imp:365,com:55, tel:'+39 320 555 0103',cod:'225907',ce:1,t:'env',hora:'',nota:'No contesta al mensaje de la tasa',fac:'F26-0411'},
+ {p:'P',o:'Airbnb', i:'2026-12-14',s:'2026-12-20',h:'Kaitlyn Moore',   a:4,m:0,imp:690,com:104,tel:'+1 415 555 0104',cod:'678799',ce:1,t:'web',hora:'15:00',nota:'',fac:'F26-0419'},
+ {p:'P',o:'Booking',i:'2026-12-20',s:'2026-12-27',h:'Adel Haddad',     a:3,m:0,imp:980,com:167,tel:'+33 7 5550 0105',cod:'717277',ce:1,t:'env',hora:'20:00',nota:'Paga la tasa en metálico a la salida',fac:null},
+ {p:'P',o:'Directa',i:'2026-12-27',s:'2027-01-02',h:'Javier Soler',    a:2,m:0,imp:870,com:0,  tel:'+34 600 555 106',cod:'676788',ce:0,t:'env',hora:'18:00',nota:'Pide factura a nombre de su empresa',fac:null},
+ {p:'P',o:'Airbnb', i:'2027-01-02',s:'2027-01-06',h:'Chris Novak',     a:2,m:2,imp:560,com:84, tel:'+420 601 555 107',cod:'949822',ce:0,t:'pen',hora:'',nota:'',fac:null},
+ {p:'P',o:'Vrbo',   i:'2027-01-08',s:'2027-01-11',h:'Agathe Lemaire',  a:4,m:0,imp:330,com:26, tel:'+33 6 5550 0108',cod:'',ce:0,t:'pen',hora:'',nota:'',fac:null},
+ {p:'P',o:'Booking',i:'2027-01-15',s:'2027-01-22',h:'Daulet Akhmetov', a:2,m:0,imp:700,com:119,tel:'+7 701 555 0109',cod:'',ce:0,t:'pen',hora:'',nota:'',fac:null},
+ {p:'C',o:'Booking',i:'2026-11-29',s:'2026-12-02',h:'Natalia Paz',     a:2,m:0,imp:285,com:48, tel:'+34 686 555 110',cod:'858577',ce:1,t:'efe',hora:'19:00',nota:'',fac:'F26-0399'},
+ {p:'C',o:'Vrbo',   i:'2026-12-05',s:'2026-12-09',h:'Soren Breit',     a:1,m:2,imp:380,com:30, tel:'+49 162 555 0111',cod:'494847',ce:1,t:'efe',hora:'',nota:'Efectivo',fac:'F26-0405'},
+ {p:'C',o:'Airbnb', i:'2026-12-11',s:'2026-12-15',h:'Sarah Klein',     a:2,m:2,imp:396,com:59, tel:'+49 170 555 0112',cod:'383844',ce:1,t:'web',hora:'19:15',nota:'Salida a las 7:15',fac:'F26-0412'},
+ {p:'C',o:'Booking',i:'2026-12-19',s:'2026-12-22',h:'Ayelén Ríos',     a:1,m:2,imp:270,com:46, tel:'+54 11 5550 0113',cod:'989788',ce:1,t:'env',hora:'18:00',nota:'',fac:'Borrador B-0031'},
+ {p:'C',o:'Airbnb', i:'2026-12-22',s:'2026-12-27',h:'Giska Wessel',    a:3,m:2,imp:610,com:92, tel:'+49 491 555 0114',cod:'798988',ce:1,t:'web',hora:'17:00',nota:'',fac:null},
+ {p:'C',o:'Airbnb', i:'2026-12-27',s:'2026-12-30',h:'Damien Roux',     a:3,m:1,imp:345,com:52, tel:'+33 6 5550 0115',cod:'595899',ce:1,t:'env',hora:'',nota:'',fac:null},
+ {p:'C',o:'Booking',i:'2026-12-30',s:'2027-01-03',h:'Yigit Demir',     a:2,m:0,imp:520,com:88, tel:'+90 532 555 0116',cod:'828355',ce:0,t:'pen',hora:'',nota:'',fac:null},
+ {p:'C',o:'Directa',i:'2027-01-05',s:'2027-01-07',h:'Marta Vidal',     a:2,m:0,imp:180,com:0,  tel:'+34 610 555 117',cod:'',ce:0,t:'ex',hora:'',nota:'Estancia exenta: motivo de salud',fac:null},
+ {p:'C',o:'Airbnb', i:'2027-01-12',s:'2027-01-19',h:'Tom Becker',      a:4,m:0,imp:760,com:114,tel:'+49 151 5550 118',cod:'',ce:0,t:'pen',hora:'',nota:'',fac:null},
+ {p:'P',o:'Airbnb', i:'2027-01-11',s:'2027-01-14',h:'Olga Petrova',    a:2,m:0,imp:290,com:44, tel:'',cod:'',ce:0,t:'pen',hora:'',nota:'Cancelada por el huésped',fac:null,anul:1},
+].map((r,k)=>({id:k+1,ref:'AB'+(735100+k*37),...r}));
+
+let st={vista:'calendario',piso:'',origen:'',libres:true,anul:false,color:'',mostrar:'imp',mes:'2026-12',rango:'prox',hacer:false,sel:null};
+
+const noches=r=>dn(r.s)-dn(r.i);
+const estado=r=>r.anul?'anul':dn(r.s)<dn(HOY)?'fin':dn(r.i)<=dn(HOY)?'cur':'fut';
+const EST={fin:'Finalizada',cur:'En curso',fut:'Futura',anul:'Anulada'};
+const tasa=r=>r.t==='ex'?0:Math.round(r.a*Math.min(noches(r),7)*TARIFA*(1+IVA)*100)/100;
+const cobrada=r=>r.t==='web'||r.t==='efe';
+// clase de la tasa: ok cobrada · env enlace enviado · pen sin enviar · deu sin cobrar tras la salida · ex exenta
+const tcl=r=>r.t==='ex'?'ex':cobrada(r)?'ok':estado(r)==='fin'?'deu':r.t==='env'?'env':'pen';
+const TTXT={ok:'Tasa cobrada',env:'Enlace enviado, sin pagar',pen:'Tasa pendiente, enlace sin enviar',deu:'Tasa sin cobrar y el huésped ya se ha ido',ex:'Estancia exenta'};
+const TSIG={ok:'✓',env:'✉',pen:'€',deu:'!',ex:'–'};
+const pers=r=>r.a+'A'+(r.m?' + '+r.m+(r.m>1?' niños':' niño'):'');
+const visibles=()=>R.filter(r=>(!st.piso||r.p===st.piso)&&(!st.origen||r.o===st.origen)&&(st.anul||!r.anul)).sort((x,y)=>dn(x.i)-dn(y.i));
+const og=r=>`<span class="og ${r.o[0]}" title="${r.o}">${r.o[0]}</span>`;
+const tsm=r=>{const c=tcl(r);return `<span class="ts ${c}" title="${TTXT[c]}${r.t==='ex'?'':' · '+eur(tasa(r))}${r.t==='web'?' (web, PayPal)':r.t==='efe'?' (en metálico)':''}">${TSIG[c]}</span>`};
+
+function hacer(r){ // lo que queda por hacer en una reserva
+  const e=estado(r),f=dn(r.i)-dn(HOY),out=[];
+  if(e==='anul')return out;
+  if(e!=='fin'){
+    if(!r.cod&&f<=7)out.push(['av','Apuntar el código']);
+    else if(r.cod&&!r.ce&&f<=3)out.push(['av','Enviar el código']);
+    if(r.t==='pen'&&f<=1)out.push(['av','Enviar el enlace']);
+  }
+  if(e==='cur'&&!cobrada(r)&&r.t!=='ex')out.push(['az','Cobrar la tasa']);
+  if(e==='fin'&&!cobrada(r)&&r.t!=='ex')out.push(['ro','Tasa sin cobrar']);
+  if(e==='fin'&&!r.fac)out.push(['av','Facturar']);
+  return out;
+}
+function libres(lista,p){ // huecos entre reservas consecutivas de un piso
+  const l=lista.filter(r=>r.p===p&&!r.anul),o=[];
+  for(let k=0;k<l.length-1;k++){const a=dn(l[k].s),b=dn(l[k+1].i);if(b>a)o.push({libre:1,p,i:iso(a),s:iso(b)});}
+  return o;
+}
+
+/* ---------- calendario ---------- */
+function pintaCal(){
+  const [y,m]=st.mes.split('-').map(Number);
+  document.getElementById('mesT').textContent=MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1)+' '+y;
+  const d1=Date.UTC(y,m-1,1)/864e5, dU=Date.UTC(y,m,0)/864e5;
+  const ini=d1-((nd(d1).getUTCDay()+6)%7), fin=dU+(6-(nd(dU).getUTCDay()+6)%7);
+  const lista=visibles(), pisos=Object.keys(PISOS).filter(p=>!st.piso||p===st.piso), hoy=dn(HOY);
+  const alta=pisos.length===1;
+  let h='<div class="dow"><div></div>'+DOW.map(d=>`<div>${d}</div>`).join('')+'</div>';
+  for(let ws=ini;ws<=fin;ws+=7){
+    h+='<div class="wk"><div class="dias"><div></div>';
+    for(let k=0;k<7;k++){const n=ws+k,fu=n<d1||n>dU;
+      const en=lista.filter(r=>!r.anul&&dn(r.i)===n).length,sa=lista.filter(r=>!r.anul&&dn(r.s)===n).length;
+      const mov=(sa?'↑'+sa+' ':'')+(en?'↓'+en:'');
+      h+=`<div class="d${fu?' fuera':''}${n===hoy?' hoy':''}"><span>${nd(n).getUTCDate()}</span>${mov?`<em title="${sa?sa+' salida(s) ':''}${en?en+' entrada(s)':''}${sa&&en?' · cambio de huésped: limpieza':''}">${mov}</em>`:''}</div>`;}
+    h+='</div>';
+    for(const p of pisos){
+      h+=`<div class="lane${alta?' alta':''}"><div class="pn"><i style="background:${PISOS[p].c}"></i>${PISOS[p].n.replace('Piso ','')}</div>`;
+      for(let k=0;k<7;k++){const n=ws+k;h+=`<div class="c${n<d1||n>dU?' fuera':''}${n===hoy?' hoy':''}"></div>`;}
+      h+='<div class="track">';
+      const fila=lista.filter(r=>r.p===p).concat(st.libres?libres(lista,p):[]);
+      for(const r of fila){
+        let a=dn(r.i)-ws+.5,b=dn(r.s)-ws+.5; if(b<=0||a>=7)continue;
+        const cl=a<0,cr=b>7; a=Math.max(0,a); b=Math.min(7,b);
+        const pos=`left:calc(${a/7*100}% + 2px);width:calc(${(b-a)/7*100}% - 4px)`;
+        if(r.libre){const nn=dn(r.s)-dn(r.i);h+=`<div class="rv libre${cl?' cl':''}${cr?' cr':''}" style="${pos}" title="Libre del ${dm(r.i)} al ${dm(r.s)}: ${nn} noche${nn>1?'s':''}">${(b-a)>=1?nn+' n libre'+(nn>1?'s':''):''}</div>`;continue;}
+        const e=estado(r),tc=tcl(r);
+        const dato=st.mostrar==='imp'?eur0(r.imp):st.mostrar==='neto'?eur0(r.imp-r.com):pers(r)+' · '+noches(r)+' n';
+        const corto=(b-a)<1.2;
+        h+=`<button class="rv ${e} o${r.o[0]} t${tc}${cl?' cl':''}${cr?' cr':''}${st.sel===r.id?' sel':''}" data-id="${r.id}" style="${pos}${r.anul?';text-decoration:line-through;opacity:.5':''}" title="${esc(r.h)} · ${r.o} · ${dm(r.i)} → ${dm(r.s)} (${noches(r)} noches) · ${eur(r.imp)} · ${EST[e]} · ${TTXT[tc]}">`
+          +(corto?'':og(r))+`<span class="nm">${cl&&corto?'':esc(r.h)}${alta&&!corto?`<br><span class="sub">${pers(r)} · ${noches(r)} n · ${EST[e].toLowerCase()}</span>`:''}</span>`
+          +(corto?'':`<span class="im">${dato}</span>`)+tsm(r)+'</button>';
+      }
+      h+='</div></div>';
+    }
+    h+='</div>';
+  }
+  const cal=document.getElementById('cal');cal.innerHTML=h;cal.className='cal '+st.color;
+  // indicadores del mes
+  const k=document.getElementById('kpis');let kh='';
+  const act=lista.filter(r=>!r.anul);
+  for(const p of pisos){let n=0;for(const r of act.filter(r=>r.p===p))n+=Math.max(0,Math.min(dn(r.s),dU+1)-Math.max(dn(r.i),d1));
+    const tot=dU-d1+1;kh+=`<div class="kpi"><div class="t">Ocupación · ${PISOS[p].n}</div><div class="v">${Math.round(n/tot*100)} %</div><div class="s">${n} de ${tot} noches · ${tot-n} libres</div></div>`;}
+  const delMes=act.filter(r=>dn(r.i)>=d1&&dn(r.i)<=dU);
+  const ing=delMes.reduce((s,r)=>s+r.imp,0),com=delMes.reduce((s,r)=>s+r.com,0);
+  kh+=`<div class="kpi"><div class="t">Reservas con entrada en el mes</div><div class="v">${delMes.length}</div><div class="s">${eur0(ing)} cobrados · ${eur0(ing-com)} netos</div></div>`;
+  const tc=delMes.filter(cobrada).reduce((s,r)=>s+tasa(r),0),tp=delMes.filter(r=>!cobrada(r)).reduce((s,r)=>s+tasa(r),0);
+  const deu=delMes.filter(r=>tcl(r)==='deu');
+  kh+=`<div class="kpi"><div class="t">Tasa turística del mes</div><div class="v">${eur(tc)}</div><div class="s">cobrada · ${eur(tp)} por cobrar</div></div>`;
+  kh+=`<div class="kpi"><div class="t">Sin cobrar tras la salida</div><div class="v" style="color:${deu.length?'var(--red)':'inherit'}">${deu.length}</div><div class="s">${deu.length?eur(deu.reduce((s,r)=>s+tasa(r),0))+' · '+deu.map(r=>esc(r.h.split(' ')[0])).join(', '):'todo cobrado'}</div></div>`;
+  if(pisos.length===1)kh+=`<div class="kpi"><div class="t">Precio medio por noche</div><div class="v">${eur0(ing/Math.max(1,delMes.reduce((s,r)=>s+noches(r),0)))}</div><div class="s">de las reservas del mes</div></div>`;
+  k.innerHTML=kh;
+  // leyenda
+  const L={'':[['fin','Finalizada'],['cur','En curso'],['fut','Futura']],porO:[['fut oA','Airbnb'],['fut oB','Booking'],['fut oV','Vrbo'],['fut oD','Directa']],porT:[['fut tok','Cobrada'],['fut tenv','Enlace enviado'],['fut tpen','Pendiente'],['fut tdeu','Sin cobrar tras la salida'],['fut tex','Exenta']]}[st.color];
+  document.getElementById('ley').innerHTML=`<span class="${st.color}" style="display:inline-flex;gap:14px;flex-wrap:wrap">`+L.map(([c,t])=>`<span><i class="sw rv ${c}" style="position:static;padding:0"></i>${t}</span>`).join('')+'</span>'
+    +'<span style="margin-left:8px">Tasa:</span>'+['ok','env','pen','deu','ex'].map(c=>`<span><i class="ts ${c}">${TSIG[c]}</i>${TTXT[c].split(',')[0]}</span>`).join('')
+    +'<span>↑ salidas · ↓ entradas del día</span>';
+  pintaPanel();
+}
+function pintaPanel(){
+  const el=document.getElementById('panel'),r=R.find(x=>x.id===st.sel);
+  if(!r){el.innerHTML='<h2>Reserva</h2><p class="vac">Elige una reserva del calendario para ver aquí sus datos, el estado de la tasa y lo que queda por hacer.</p>';return;}
+  const e=estado(r),tc=tcl(r),hz=hacer(r);
+  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center">${og(r)}<h2 style="flex:1">${esc(r.h)}</h2><button class="mas" data-menu="${r.id}" title="Acciones sobre esta reserva">⋯</button></div>
+  <div><span class="pill ${e==='cur'?'ok':e==='fut'?'az':'gr'}">${EST[e]}</span> <span class="lbl">${PISOS[r.p].n} · ${r.o} · ${r.ref}</span></div>
+  <dl><dt>Entrada</dt><dd>${dm(r.i)}${r.hora?' · '+r.hora+' h':''}</dd><dt>Salida</dt><dd>${dm(r.s)} · ${noches(r)} noches</dd>
+  <dt>Personas</dt><dd>${pers(r)}</dd><dt>Teléfono</dt><dd class="mono">${esc(r.tel)||'—'}</dd></dl><hr>
+  <dl><dt>Importe cobrado</dt><dd><b>${eur(r.imp)}</b></dd><dt>Comisión</dt><dd>${r.com?'− '+eur(r.com):'—'}</dd><dt>Neto</dt><dd>${eur(r.imp-r.com)}</dd>
+  <dt>Factura</dt><dd>${r.fac?esc(r.fac):'<span class="pill av">Pendiente</span>'}</dd></dl><hr>
+  <dl><dt>Tasa turística</dt><dd>${r.t==='ex'?'—':eur(tasa(r))}</dd><dt>Estado</dt><dd><span class="pill ${ {ok:'ok',env:'az',pen:'av',deu:'ro',ex:'gr'}[tc]}">${TTXT[tc].split(',')[0]}</span></dd>
+  ${r.t==='web'?'<dt>Cobro</dt><dd>Web · PayPal</dd>':r.t==='efe'?'<dt>Cobro</dt><dd>En metálico</dd>':''}
+  <dt>Código de acceso</dt><dd class="mono">${r.cod||'—'} ${r.cod?(r.ce?'<span class="pill ok">enviado</span>':'<span class="pill av">sin enviar</span>'):''}</dd></dl>
+  ${r.nota?`<hr><div class="lbl">Notas</div><div>${esc(r.nota)}</div>`:''}
+  ${hz.length?`<hr><div class="lbl">Por hacer</div><div class="hacer">${hz.map(([c,t])=>`<span class="pill ${c}">${t}</span>`).join('')}</div>`:''}
+  <hr><div class="acc"><button class="btn" data-acc="abrir" data-id="${r.id}" title="Abre la ficha de la reserva">Abrir la reserva</button><button class="btn" data-ir="${r.id}" title="Enseña esta reserva en la pestaña Planning">Ver en el planning</button></div>`;
+}
+
+/* ---------- planning ---------- */
+function pintaPlan(){
+  const hoy=dn(HOY),d1=dn('2026-12-01'),dU=dn('2026-12-31');
+  let lista=visibles();
+  if(st.rango==='prox')lista=lista.filter(r=>estado(r)!=='fin'||hacer(r).length);
+  if(st.rango==='mes')lista=lista.filter(r=>dn(r.s)>=d1&&dn(r.i)<=dU);
+  if(st.hacer)lista=lista.filter(r=>hacer(r).length);
+  // franja de hoy y mañana
+  const act=visibles().filter(r=>!r.anul),mov=n=>{const sa=act.filter(r=>dn(r.s)===n),en=act.filter(r=>dn(r.i)===n);
+    return (sa.length||en.length)?[...sa.map(r=>`↑ sale ${esc(r.h)} (${PISOS[r.p].n.replace('Piso ','')})`),...en.map(r=>`↓ entra ${esc(r.h)} (${PISOS[r.p].n.replace('Piso ','')}${r.hora?', '+r.hora+' h':''})`)].join(' · '):'sin entradas ni salidas'};
+  document.getElementById('hoybar').innerHTML=`<span><b>Hoy, sáb 26/12:</b> ${mov(hoy)}</span><span><b>Mañana, dom 27/12:</b> ${mov(hoy+1)}</span>`;
+  let h='';
+  for(const p of Object.keys(PISOS).filter(p=>!st.piso||p===st.piso)){
+    const l=lista.filter(r=>r.p===p), pend=l.reduce((s,r)=>s+hacer(r).length,0);
+    const hue=st.libres&&!st.hacer?libres(l,p):[];
+    const filas=l.concat(hue).sort((x,y)=>dn(x.i)-dn(y.i)||(x.libre?-1:1));
+    h+=`<div class="pisoh"><h2><i style="background:${PISOS[p].c}"></i>${PISOS[p].n.toUpperCase()}</h2><span class="s">${l.length} reservas · ${pend?pend+' cosas por hacer':'nada por hacer'}</span></div>
+    <div class="tw" style="margin:6px 0 14px"><table><thead><tr>
+    <th title="Plataforma por la que llega la reserva: Airbnb, Booking, Vrbo o Directa"></th><th>Fechas</th><th class="num" title="Número de noches">Noches</th><th>Huésped</th><th title="Adultos y menores de 17 años">Personas</th><th>Teléfono</th>
+    <th class="g" title="Código de la cerradura para esta estancia">Código</th><th class="ctr" title="El código ya se ha enviado al huésped">Enviado</th>
+    <th class="g num" title="Tasa turística con su IVA: adultos × noches (máximo 7) × tarifa">Tasa</th><th class="ctr" title="El enlace de cobro ya se ha enviado al huésped">Enlace</th><th title="La tasa está cobrada: en la web (la marca el programa) o en metálico (se marca a mano)">Cobrada</th>
+    <th class="g" title="Hora a la que el huésped ha dicho que llega">Llegada</th><th>Notas</th><th>Por hacer</th><th></th></tr></thead><tbody>`;
+    let puesto=false;
+    for(const r of filas){
+      if(!puesto&&dn(r.i)>hoy&&st.rango!=='prox'){h+='<tr class="hoyfila"><td colspan="15">▼ a partir de hoy</td></tr>';puesto=true;}
+      if(r.libre){const nn=dn(r.s)-dn(r.i);h+=`<tr class="librefila"><td></td><td>${dm(r.i)} – ${dm(r.s)}</td><td class="num">${nn}</td><td colspan="12">libre</td></tr>`;continue;}
+      const e=estado(r),tc=tcl(r),hz=hacer(r),ro=r.anul?' disabled':'';
+      h+=`<tr class="r ${e}${st.sel===r.id?' sel':''}" data-id="${r.id}"${r.anul?' style="text-decoration:line-through"':''}>
+      <td>${og(r)}</td>
+      <td title="${EST[e]}">${dm(r.i)} – ${dm(r.s)}${e==='cur'?' <span class="pill ok">en curso</span>':''}</td><td class="num">${noches(r)}</td>
+      <td class="hu">${esc(r.h)}</td><td>${pers(r)}</td><td class="mono" style="font-size:12px">${esc(r.tel)}</td>
+      <td class="g"><input class="cel cod" data-f="cod" value="${esc(r.cod)}" placeholder="······" maxlength="6" inputmode="numeric" aria-label="Código de acceso de ${esc(r.h)}" title="Código de la cerradura para esta estancia"${ro}></td>
+      <td class="ctr"><button class="tick" role="checkbox" data-f="ce" aria-checked="${!!r.ce}" aria-label="Código enviado" title="${r.ce?'Código enviado al huésped':'Marca cuando hayas enviado el código'}"${r.cod&&!r.anul?'':' disabled'}>✓</button></td>
+      <td class="g num">${r.t==='ex'?'<span class="pill gr">exenta</span>':eur(tasa(r))}</td>
+      <td class="ctr"><button class="tick auto" role="checkbox" data-f="env" aria-checked="${r.t!=='pen'&&r.t!=='ex'}" aria-label="Enlace enviado" title="${r.t==='pen'?'Enlace de cobro sin enviar: clic para enviarlo por Avaibook':'Enlace de cobro enviado al huésped'}"${r.t==='ex'||r.anul?' disabled':''}>✓</button></td>
+      <td><span class="cob"><button class="tick${r.t==='web'?' auto':''}" role="checkbox" data-f="cob" aria-checked="${cobrada(r)}" aria-label="Tasa cobrada" title="${r.t==='web'?'Cobrada en la web (PayPal): la marca el programa':r.t==='efe'?'Cobrada en metálico: clic para quitar la marca':'Marca cuando la cobres en metálico'}"${r.t==='ex'||r.t==='web'||r.anul?' disabled':''}>✓</button>${r.t==='web'?'<span class="pill az">web</span>':r.t==='efe'?'<span class="pill ok">metálico</span>':tc==='deu'?'<span class="pill ro">sin cobrar</span>':''}</span></td>
+      <td class="g"><input class="cel hora" data-f="hora" value="${esc(r.hora)}" placeholder="--:--" maxlength="5" aria-label="Hora de llegada de ${esc(r.h)}" title="Hora a la que llega el huésped"${ro}></td>
+      <td><input class="cel nota" data-f="nota" value="${esc(r.nota)}" aria-label="Notas de ${esc(r.h)}" title="Notas de la reserva"${ro}></td>
+      <td><div class="hacer">${hz.map(([c,t])=>`<span class="pill ${c}">${t}</span>`).join('')}</div></td>
+      <td><button class="mas" data-menu="${r.id}" title="Acciones sobre esta reserva">⋯</button></td></tr>`;
+    }
+    if(!l.length)h+='<tr><td colspan="15" style="color:var(--mut);padding:14px">No hay reservas con estos filtros.</td></tr>';
+    h+='</tbody></table></div>';
+  }
+  document.getElementById('plan').innerHTML=h;
+}
+
+/* ---------- listado (actual) ---------- */
+function pintaLis(){
+  document.getElementById('lis').innerHTML='<thead><tr><th>Entrada</th><th>Salida</th><th>Origen</th><th>Activo relacionado</th><th>Huésped</th><th>Personas</th><th class="num">Noches</th><th class="num">Importe</th><th class="num">Comisión</th><th>Tasa web</th><th>Estado</th><th>Factura</th></tr></thead><tbody>'
+  +visibles().map(r=>`<tr class="r" data-id="${r.id}"><td>${dm(r.i)}</td><td>${dm(r.s)}</td><td>${r.o}</td><td>${PISOS[r.p].n}</td><td>${esc(r.h)}</td><td class="num">${r.a+r.m}</td><td class="num">${noches(r)}</td><td class="num">${eur(r.imp)}</td><td class="num">${r.com?eur(r.com):''}</td><td>${r.t==='web'?'cobrada':r.t==='env'?'enviado':''}</td><td>${r.anul?'Anulada':r.fac&&!r.fac.startsWith('B')?'Facturada':r.fac?'En borrador':'Pendiente'}</td><td>${r.fac||''}</td></tr>`).join('')+'</tbody>';
+}
+
+/* ---------- menú contextual ---------- */
+function abreMenu(id,x,y){
+  const r=R.find(v=>v.id===id);if(!r)return;st.sel=id;pinta();
+  const ex=r.t==='ex',an=r.anul,fin=estado(r)==='fin';
+  const it=(a,t,o={})=>`<button role="menuitem" data-acc="${a}" data-id="${id}"${o.dis?' disabled':''} title="${o.tip||''}">${t}${o.k?`<span class="k">${o.k}</span>`:''}</button>`;
+  const m=document.getElementById('menu');
+  m.innerHTML=`<div class="cab">${esc(r.h)} · ${PISOS[r.p].n} · ${dm(r.i)} – ${dm(r.s)}</div>`
+   +it('abrir','Abrir la reserva',{k:'Intro'})
+   +it('factura','Ver su factura',{dis:!r.fac,tip:r.fac?'':'Aún no tiene factura'})
+   +it('facturar','Facturar esta reserva…',{dis:!!r.fac||an,tip:r.fac?'Ya está facturada o en borrador':''})+'<hr>'
+   +it('copiar','Copiar enlace de cobro de la tasa',{dis:ex||an||cobrada(r),tip:ex?'Estancia exenta':cobrada(r)?'La tasa ya está cobrada':''})
+   +it('enviar',r.t==='env'?'Volver a enviar el enlace de cobro…':'Enviar enlace de cobro al huésped…',{dis:ex||an||cobrada(r)})
+   +it('metalico',r.t==='efe'?'Quitar el cobro en metálico':'Marcar la tasa como cobrada en metálico…',{dis:ex||an||r.t==='web',tip:r.t==='web'?'Ya está cobrada en la web':''})
+   +it('exenta',ex?'Quitar la exención de la tasa':'Marcar la estancia como exenta…',{dis:an||cobrada(r)})+'<hr>'
+   +it('codigo',r.ce?'Volver a enviar el código de acceso…':'Enviar el código de acceso al huésped…',{dis:!r.cod||an||fin,tip:!r.cod?'Apunta antes el código en el planning':''})
+   +it('mensaje','Enviar un mensaje al huésped…',{dis:an,tip:'Lo deja en la conversación de la reserva en Avaibook'})
+   +it('tel','Copiar el teléfono',{dis:!r.tel})+'<hr>'
+   +it('otra',st.vista==='calendario'?'Ver en el planning':'Ver en el calendario')
+   +it('anular',an?'Reactivar':'Anular…',{dis:!!r.fac})
+   +it('act','Actualizar',{k:'F5'});
+  m.classList.add('on');
+  const w=m.offsetWidth,hh=m.offsetHeight;
+  m.style.left=Math.max(6,Math.min(x,innerWidth-w-6))+'px';m.style.top=Math.max(6,Math.min(y,innerHeight-hh-6))+'px';
+  m.querySelector('button:not(:disabled)')?.focus();
+}
+const cierraMenu=()=>document.getElementById('menu').classList.remove('on');
+let tt;function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3800);}
+function accion(a,id){
+  const r=R.find(v=>v.id===id);if(!r)return;const n=r.h.split(' ')[0];
+  ({abrir:()=>toast('Abre la ficha de la reserva de '+r.h+' (la de hoy, con la tarjeta «Impuesto turístico»).'),
+    factura:()=>toast('Abre la factura '+r.fac+'.'),
+    facturar:()=>toast('«Facturar las seleccionadas…» con esta reserva, según su regla de venta.'),
+    copiar:()=>toast('Enlace de cobro de '+eur(tasa(r))+' copiado al portapapeles.'),
+    enviar:()=>{r.t='env';toast('Enseña el mensaje con el enlace, pide confirmación y lo deja en el chat de Avaibook de '+n+'.')},
+    metalico:()=>{if(r.t==='efe'){r.t='env';toast('Cobro en metálico quitado.')}else{r.t='efe';toast('Tasa de '+eur(tasa(r))+' apuntada como cobrada en metálico hoy.')}},
+    exenta:()=>{r.t=r.t==='ex'?'pen':'ex';toast(r.t==='ex'?'Pide el motivo y deja la estancia exenta de la tasa.':'Exención quitada.')},
+    codigo:()=>{r.ce=1;toast('Enseña el mensaje con el código '+r.cod+' y las instrucciones de entrada, y lo deja en el chat de Avaibook de '+n+'.')},
+    mensaje:()=>toast('Abre una ventana para escribir un mensaje a '+n+' por Avaibook.'),
+    tel:()=>toast('Teléfono '+r.tel+' copiado.'),
+    otra:()=>{st.sel=id;if(st.vista==='calendario')ir('planning');else{st.mes=r.i.slice(0,7);ir('calendario')}},
+    anular:()=>{r.anul=r.anul?0:1;if(r.anul)st.anul=true,document.getElementById('fAnul').checked=true;toast(r.anul?'Reserva anulada (pide el motivo).':'Reserva reactivada.')},
+    act:()=>toast('Vuelve a leer las reservas y pregunta a la web de huéspedes qué tasas se han pagado.')
+  })[a]?.();
+  pinta();
+}
+
+/* ---------- eventos ---------- */
+function pinta(){
+  for(const v of ['calendario','planning','listado'])document.getElementById('v-'+v).hidden=v!==st.vista;
+  document.querySelectorAll('.vtabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===st.vista));
+  document.getElementById('filtros').hidden=st.vista==='listado';
+  ({calendario:pintaCal,planning:pintaPlan,listado:pintaLis})[st.vista]();
+}
+function ir(v){st.vista=v;try{history.replaceState(null,'','#'+v)}catch(e){}pinta();
+  if(v==='planning'&&st.sel)document.querySelector(`tr.r[data-id="${st.sel}"]`)?.scrollIntoView({block:'center'});}
+const seg=(id,attr,key)=>document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  st[key]=b.dataset[attr];document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));pinta();});
+seg('fPiso','p','piso');seg('fColor','c','color');seg('fImp','i','mostrar');seg('fRango','r','rango');
+document.getElementById('fOrigen').onchange=e=>{st.origen=e.target.value;pinta()};
+document.getElementById('fLibres').onchange=e=>{st.libres=e.target.checked;pinta()};
+document.getElementById('fAnul').onchange=e=>{st.anul=e.target.checked;pinta()};
+document.getElementById('fHacer').onchange=e=>{st.hacer=e.target.checked;pinta()};
+const mueve=k=>{let [y,m]=st.mes.split('-').map(Number);m+=k;if(m<1){m=12;y--}if(m>12){m=1;y++}st.mes=y+'-'+String(m).padStart(2,'0');pinta()};
+document.getElementById('mAnt').onclick=()=>mueve(-1);document.getElementById('mSig').onclick=()=>mueve(1);
+document.getElementById('mHoy').onclick=()=>{st.mes=HOY.slice(0,7);pinta()};
+document.querySelector('.vtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ir(b.dataset.v)});
+document.addEventListener('click',e=>{
+  const mb=e.target.closest('[data-menu]');if(mb){const q=mb.getBoundingClientRect();abreMenu(+mb.dataset.menu,q.left-240,q.bottom+4);e.stopPropagation();return;}
+  const ac=e.target.closest('[data-acc]');if(ac){cierraMenu();accion(ac.dataset.acc,+ac.dataset.id);return;}
+  cierraMenu();
+  const irb=e.target.closest('[data-ir]');if(irb){st.sel=+irb.dataset.ir;ir('planning');return;}
+  const t=e.target.closest('[data-t]');if(t){toast(t.dataset.t);return;}
+  const tk=e.target.closest('.tick');if(tk&&!tk.disabled){const r=R.find(v=>v.id===+tk.closest('tr').dataset.id),f=tk.dataset.f;
+    if(f==='ce')r.ce=r.ce?0:1;
+    if(f==='env'){if(r.t==='pen'){r.t='env';toast('Enseña el mensaje con el enlace, pide confirmación y lo envía por Avaibook.')}else if(r.t==='env')r.t='pen';}
+    if(f==='cob')r.t=r.t==='efe'?'env':'efe';
+    pinta();return;}
+  const rv=e.target.closest('.rv[data-id]');if(rv){st.sel=+rv.dataset.id;pinta();return;}
+  const tr=e.target.closest('tr.r');if(tr&&!e.target.closest('input')){st.sel=+tr.dataset.id;document.querySelectorAll('tr.r').forEach(x=>x.classList.toggle('sel',x===tr));}
+});
+document.addEventListener('dblclick',e=>{const rv=e.target.closest('.rv[data-id]');if(rv)accion('abrir',+rv.dataset.id);});
+document.addEventListener('contextmenu',e=>{const el=e.target.closest('.rv[data-id],tr.r');if(!el)return;e.preventDefault();abreMenu(+el.dataset.id,e.clientX,e.clientY);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cierraMenu();});
+document.addEventListener('change',e=>{const c=e.target.closest('.cel');if(!c)return;const r=R.find(v=>v.id===+c.closest('tr').dataset.id);
+  r[c.dataset.f]=c.value.trim();if(c.dataset.f==='cod'&&!r.cod)r.ce=0;pinta();});
+addEventListener('scroll',cierraMenu,true);
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['calendario','planning','listado'].includes(v)&&v!==st.vista)ir(v)});
+
+function arranca(d){
+  if(d&&d.R&&d.st){R=d.R;st=d.st;}
+  const v=location.hash.slice(1);if(['calendario','planning','listado'].includes(v))st.vista=v;
+  document.getElementById('fLibres').checked=st.libres;document.getElementById('fAnul').checked=st.anul;document.getElementById('fHacer').checked=st.hacer;document.getElementById('fOrigen').value=st.origen;
+  for(const [id,attr,key] of [['fPiso','p','piso'],['fColor','c','color'],['fImp','i','mostrar'],['fRango','r','rango']])
+    document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x.dataset[attr]===st[key]));
+  pinta();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({R,st}));
+if(hot?.ready)hot.ready(arranca);else arranca(hot?.data??{});
+</script>
+</body>
+</html>
