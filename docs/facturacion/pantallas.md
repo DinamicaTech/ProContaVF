@@ -122,7 +122,7 @@ Editor: «Nueva factura» abre el editor con el buscador de cliente ya abierto; 
 - 2026-12-04 09:20 · Derived from facturacion/verifactu/pdf-qr: no enviar por correo las pendientes de la AEAT, marcar las aceptadas en pruebas y ofrecer el correo de las programadas al aceptarlas.
 - 2026-12-11 11:40 · Derived from plataforma/contenedor: «Facturas» pasa a «Facturas de venta» y Ventas se ordena: Contratos, Revisiones IPC/IRAV, Facturas programadas, Ventas por facturar, Facturas de venta.
 - 2026-12-15 23:35 · Derived from tareas: el cliente se elige en la ventana común «Buscar tercero».
-- 2026-12-26 10:26 · Necesito una columna con la forma de pago de las facturas programadas y facturas de venta
+- 2026-12-26 11:26 · Necesito una columna con la forma de pago de las facturas programadas y facturas de venta
 
 ## Hand-over
 - 2026-11-01 18:15 · Hecho: las dos pantallas compiladas y en el menú. Pendiente: probarlas en el equipo del propietario y validarlas contra la maqueta; el motivo de la rectificación y la doble pantalla quedan por decidir.
