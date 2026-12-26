@@ -44,6 +44,7 @@ public static class DuenosTablas
         Asignar("contabilidad", "contabilidad/procesos/amortizacion-de-activos", "AmortizacionExclusiones");
         Asignar("contabilidad", "contabilidad/procesos/cuentas-anuales", "CuentasAnualesMemoria");
         Asignar("contabilidad", "contabilidad/procesos/centimos-residuales", "CentimosResidualesExclusiones");
+        Asignar("contabilidad", "contabilidad/procesos/cierre-mensual", "CierresMensuales", "CierresMensualesPuntos");
         Asignar("contabilidad", "contabilidad/modelos-tributarios/presentacion", "PresentacionesAeat");
         Asignar("organizacion", "organizacion/sociedades-ejercicios", "CargosSociedad");
         Asignar("nominas", "nominas", "FamiliaresEmpleado");
