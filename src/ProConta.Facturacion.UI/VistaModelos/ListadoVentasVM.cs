@@ -93,6 +93,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<OrigenVenta> _origenes = [];
     private IReadOnlyList<ReglaVenta> _reglas = [];
     private IReadOnlyDictionary<int, string> _nombresConcepto = new Dictionary<int, string>();
+    private IReadOnlyList<ActivoVenta> _activos = [];
+    private IReadOnlyList<AlojamientoAvaibook> _alojamientos = [];
+    private int _tipoIvaTasa = ServicioWebHuespedes.TipoIvaPorDefecto;
+    private int _pestana;
 
     internal ListadoVentasVM(ModuloFacturacion modulo, ServicioVentas ventas)
     {
@@ -126,6 +130,61 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
+        Calendario = new CalendarioVentasVM(this, _s.Trabajo.Ejercicio);
+    }
+
+    // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------
+
+    /// <summary>Pestaña «Calendario» de la pantalla, con las mismas ventas que el listado.</summary>
+    public CalendarioVentasVM Calendario { get; }
+
+    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario».</summary>
+    public int Pestana
+    {
+        get => _pestana;
+        set
+        {
+            if (!Fijar(ref _pestana, value)) return;
+            // En el calendario las acciones van solo sobre la reserva elegida en él (sin ella, sobre ninguna); al volver, la vista devuelve la selección de la tabla.
+            if (EnCalendario) Calendario.AlMostrar();
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    internal bool EnCalendario => _pestana == 1;
+
+    /// <summary>Se lanza al acabar cada lectura de las ventas, para que el calendario se vuelva a dibujar.</summary>
+    internal event Action? Cargado;
+
+    /// <summary>Todas las ventas leídas, sin los filtros del listado (el calendario tiene los suyos y cruza de ejercicio).</summary>
+    internal IReadOnlyList<FilaVentaVM> Todas => _todas;
+    internal IReadOnlyList<ActivoVenta> ActivosVenta => _activos;
+    internal IReadOnlyList<OrigenVenta> Origenes => _origenes;
+    internal IReadOnlyList<AlojamientoAvaibook> Alojamientos => _alojamientos;
+    internal ParametrosImpuestoTuristico? ParametrosImpuesto => _parametrosImpuesto;
+    internal IReadOnlyDictionary<int, (string Nombre, string? Municipio)> Pisos => _pisos;
+    internal int TipoIvaTasa => _tipoIvaTasa;
+
+    /// <summary>La reserva elegida en el calendario pasa a ser la selección sobre la que actúan las acciones del menú contextual.</summary>
+    internal void SeleccionarDesdeCalendario(FilaVentaVM? fila) => CambiarSeleccion(fila is null ? [] : [fila]);
+
+    /// <summary>«Abrir» del calendario: vuelve al listado con la venta como activa, quitando los filtros que la escondan, para ver y editar su ficha.</summary>
+    internal void MostrarEnListado(int id)
+    {
+        var fila = _todas.FirstOrDefault(f => f.Id == id);
+        if (fila is null) return;
+        if (!Cumple(fila))
+        {
+            _texto = "";
+            _filtroEstado = OpcionesEstado[0];
+            _filtroOrigen = OpcionesOrigen.FirstOrDefault() ?? _filtroOrigen;
+            _filtroActivo = OpcionesActivo.FirstOrDefault() ?? _filtroActivo;
+            _filtroEjercicio = OpcionesEjercicio.FirstOrDefault(o => o.Id is int x && x == fila.Fecha.Year) ?? OpcionesEjercicio[0];
+            Avisar(nameof(Texto), nameof(FiltroEstado), nameof(FiltroOrigen), nameof(FiltroActivo), nameof(FiltroEjercicio));
+            Filtrar();
+        }
+        Pestana = 0;
+        Activa = fila;
     }
 
     // ---------- pestaña ----------
@@ -298,7 +357,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         _ => "Se envía de una en una: selecciona solo una reserva.",
     };
 
-    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 ? _seleccion : _activa is null ? [] : [_activa];
+    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 || EnCalendario ? _seleccion : _activa is null ? [] : [_activa];
     private List<FilaVentaVM> AAnular => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Pendiente).ToList();
     private List<FilaVentaVM> AReactivar => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Anulada).ToList();
     private List<FilaVentaVM> AEliminar => Ambito.Where(f => f.Datos.Fuente == FuenteVenta.Manual && f.Datos.Estado is EstadoVenta.Pendiente or EstadoVenta.Anulada).ToList();
@@ -530,6 +589,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private void Nueva()
     {
         if (FichaCambiada && !ConfirmarDescartar()) return;
+        Pestana = 0;
         var origen = _filtroOrigen.Id is int o ? _origenes.FirstOrDefault(x => x.IdOrigenVenta == o) : _origenes.FirstOrDefault(x => x.Activo && x.EsDirecta) ?? _origenes.FirstOrDefault(x => x.Activo);
         _activa = null;
         Avisar(nameof(Activa));
@@ -655,6 +715,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             var tiposIva = await _s.Apoyo.TiposIvaAsync();
             _clientes = await _ventas.NombresClientesAsync();
             var ventas = await _ventas.ListarAsync(sociedad);
+            // Para el calendario: los alojamientos de Avaibook en uso dan sus carriles y la conexión de la web, el IVA de la tasa (planilla-de-reservas).
+            var alojamientos = await _ventas.AlojamientosAsync(sociedad);
+            var tipoIvaTasa = _modulo.WebHuespedes is { } webHuespedes ? (await webHuespedes.ConexionAsync(sociedad))?.TipoIva ?? ServicioWebHuespedes.TipoIvaPorDefecto : ServicioWebHuespedes.TipoIvaPorDefecto;
             if (_modulo.ImpuestoTuristico is { } impuesto)
             {
                 _parametrosImpuesto = await impuesto.ParametrosAsync();
@@ -663,6 +726,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (carga != _cargas) return;
 
             _reglas = reglas;
+            _activos = activos;
+            _alojamientos = alojamientos;
+            _tipoIvaTasa = tipoIvaTasa;
             _nombresConcepto = conceptos.ToDictionary(x => x.IdConcepto, x => x.Nombre);
             var nombresOrigen = _origenes.ToDictionary(o => o.IdOrigenVenta, o => o.Nombre);
             var nombresActivo = activos.ToDictionary(a => a.IdActivo, a => a.Nombre);
@@ -706,6 +772,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             Filas.Clear();
             Activa = conservada;
             Filtrar();
+            Cargado?.Invoke();
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
@@ -713,6 +780,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
                 : ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las ventas por facturar.", "Ha fallado algo inesperado al leerlas.", "Pulsa «Reintentar»; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
+            Cargado?.Invoke();
         }
     }
 
