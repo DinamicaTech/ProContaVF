@@ -184,6 +184,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.RespuestaAutomatizaciones,
         MigracionesTerceros.TitularIbanFechaNacimiento,
         MigracionesVentas.PlanningReservas,
+        MigracionesVentas.Nuki,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

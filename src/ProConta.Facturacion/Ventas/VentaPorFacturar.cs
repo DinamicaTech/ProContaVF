@@ -100,6 +100,9 @@ public sealed class VentaPorFacturar
     /// <summary>Cuándo se le envió al huésped el código de acceso; null, nunca. Si el código cambia, vuelve a null.</summary>
     public DateTime? CodigoAccesoEnviado { get; set; }
 
+    /// <summary>Id de la autorización de Nuki con el código de esta estancia (integraciones/nuki); null, el código se apuntó a mano o ya se borró en Nuki.</summary>
+    public string? IdAutorizacionNuki { get; set; }
+
     /// <summary>Hora a la que el huésped dice que llega, «HH:mm»; null si no la ha dicho. Ninguna importación la pisa.</summary>
     public string? HoraLlegada { get; set; }
 
@@ -156,6 +159,7 @@ public sealed class VentaPorFacturar
         if (guardada.IdVentaPorFacturar != IdVentaPorFacturar) throw new ArgumentException("No es la misma venta.", nameof(guardada));
         CodigoAcceso = guardada.CodigoAcceso;
         CodigoAccesoEnviado = guardada.CodigoAccesoEnviado;
+        IdAutorizacionNuki = guardada.IdAutorizacionNuki;
         HoraLlegada = guardada.HoraLlegada;
         Notas = guardada.Notas;
         TasaCobrada = guardada.TasaCobrada;
