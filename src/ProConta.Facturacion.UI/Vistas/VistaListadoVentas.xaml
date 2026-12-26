@@ -29,7 +29,7 @@
     <pc:Atajo Id="VentasPorFacturar.QuitarCliente" Command="{Binding QuitarClienteCommand}" />
   </UserControl.InputBindings>
 
-  <!-- Pestañas interiores (planilla-de-reservas, entrega 1): «Listado», la pantalla de siempre, y «Calendario» -->
+  <!-- Pestañas interiores (planilla-de-reservas): «Listado», la pantalla de siempre, «Calendario» (entrega 1) y «Planning» (entrega 2) -->
   <TabControl x:Name="Pestanas" SelectedIndex="{Binding Pestana}" BorderThickness="0" Padding="0" SelectionChanged="Pestanas_SelectionChanged">
   <TabItem Header="Listado" ToolTip="Las ventas por facturar en una tabla, con sus filtros y la ficha de la venta elegida">
   <DockPanel>
@@ -275,6 +275,9 @@
   </TabItem>
   <TabItem Header="Calendario" ToolTip="Las reservas del mes sobre sus días, un carril por piso, con el huésped, el importe y la marca de la tasa turística">
     <local:VistaCalendarioVentas DataContext="{Binding Calendario}" />
+  </TabItem>
+  <TabItem Header="Planning" ToolTip="Las reservas por atender en una tabla por piso, como la hoja que se rellena a mano: código de acceso, tasa, llegada, notas y lo que queda por hacer">
+    <local:VistaPlanningVentas DataContext="{Binding Planning}" />
   </TabItem>
   </TabControl>
 </UserControl>

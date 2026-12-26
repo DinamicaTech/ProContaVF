@@ -27,7 +27,12 @@
         <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding Calendario.Listado.EnviarEnlaceCobroCommand}"
                   Visibility="{Binding Calendario.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
                   ToolTip="{Binding Calendario.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
-        <Separator Visibility="{Binding Calendario.Listado.HayWebHuespedes, Converter={StaticResource Visible}}" />
+        <MenuItem Header="{Binding Calendario.Listado.TextoTasaMetalico}" Command="{Binding Calendario.Listado.TasaMetalicoCommand}"
+                  ToolTip="{Binding Calendario.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
+        <Separator />
+        <MenuItem Header="Copiar el teléfono" Command="{Binding Calendario.Listado.CopiarTelefonoCommand}" ToolTip="Copia el teléfono del titular, para llamarle o escribirle" />
+        <MenuItem Header="Ver en el planning" Command="{Binding Calendario.VerEnPlanningCommand}" ToolTip="Abre la pestaña «Planning» con esta reserva elegida" />
+        <Separator />
         <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Anular}" Header="{Binding Calendario.Listado.TextoAnular}" Command="{Binding Calendario.Listado.AnularCommand}"
                   ToolTip="Deja la venta fuera de la facturación si está pendiente (por ejemplo, una reserva cancelada)" />
         <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Reactivar}" Header="{Binding Calendario.Listado.TextoReactivar}" Command="{Binding Calendario.Listado.ReactivarCommand}"
@@ -116,7 +121,7 @@
       <StackPanel>
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Actualizar" Command="{Binding Listado.RefrescarCommand}" VerticalAlignment="Center"
-                  ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Vuelve a leer las ventas y a dibujar el mes'}" />
+                  ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Pregunta a la web de huéspedes qué tasas están pagadas, vuelve a leer las ventas y dibuja el mes'}" />
           <WrapPanel Orientation="Horizontal">
             <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
             <Button Content="‹" Command="{Binding MesAnteriorCommand}" Width="30" VerticalAlignment="Center" ToolTip="Mes anterior" AutomationProperties.Name="Mes anterior" />

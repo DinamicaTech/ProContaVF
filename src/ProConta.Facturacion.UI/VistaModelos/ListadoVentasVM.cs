@@ -126,11 +126,15 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         CopiarEnlaceCobroCommand = new ComandoDelegado(() => _ = CopiarEnlaceCobroAsync(), () => _puedeEditar && _modulo.WebHuespedes is not null && Ambito is [{ Datos.Anulada: false }]);
         EnviarEnlaceCobroCommand = new ComandoDelegado(() => _ = EnviarEnlaceCobroAsync(),
             () => _puedeEditar && _modulo.WebHuespedes is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null }]);
+        TasaMetalicoCommand = new ComandoDelegado(() => _ = TasaMetalicoAsync(),
+            () => _puedeEditar && Ambito is [{ Datos.Anulada: false, Datos.EstanciaExenta: false } f] && !f.Datos.TasaPagadaEnWeb);
+        CopiarTelefonoCommand = new ComandoDelegado(CopiarTelefono, () => Ambito is [{ Datos.TelefonoTitular: { Length: > 0 } }]);
         VerFacturaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFactura: int id }]) _modulo.AbrirFactura(id); }, () => Ambito is [{ Datos.IdFactura: not null }]);
-        RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
+        RefrescarCommand = new ComandoDelegado(() => _ = ActualizarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
         Calendario = new CalendarioVentasVM(this, _s.Trabajo.Ejercicio);
+        Planning = new PlanningVentasVM(this, _s.Trabajo.Ejercicio);
     }
 
     // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------
@@ -138,20 +142,131 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     /// <summary>Pestaña «Calendario» de la pantalla, con las mismas ventas que el listado.</summary>
     public CalendarioVentasVM Calendario { get; }
 
-    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario».</summary>
+    /// <summary>Pestaña «Planning» (planilla-de-reservas/planning, entrega 2), con las mismas ventas que el listado.</summary>
+    public PlanningVentasVM Planning { get; }
+
+    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning».</summary>
     public int Pestana
     {
         get => _pestana;
         set
         {
             if (!Fijar(ref _pestana, value)) return;
-            // En el calendario las acciones van solo sobre la reserva elegida en él (sin ella, sobre ninguna); al volver, la vista devuelve la selección de la tabla.
+            // En el calendario y el planning las acciones van solo sobre la reserva elegida en ellos (sin ella, sobre ninguna); al volver, la vista devuelve
+            // la selección de la tabla. Al abrirlos se pregunta a la web de huéspedes qué tasas se han pagado (propietario 2026-12-26 13:40).
             if (EnCalendario) Calendario.AlMostrar();
+            if (EnPlanning) Planning.AlMostrar();
+            if (EnVistaReservas) _ = ConsultarTasasWebAsync(forzar: false);
             CommandManager.InvalidateRequerySuggested();
         }
     }
 
     internal bool EnCalendario => _pestana == 1;
+    internal bool EnPlanning => _pestana == 2;
+
+    /// <summary>En «Calendario» o «Planning»: las acciones del menú contextual van sobre la reserva elegida allí.</summary>
+    internal bool EnVistaReservas => EnCalendario || EnPlanning;
+
+    // ---------- tasas pagadas en la web (planilla-de-reservas/planning) ----------
+
+    private DateTime _ultimaConsultaWeb = DateTime.MinValue;
+    private bool _consultandoWeb;
+
+    /// <summary>Segundos que deben pasar entre dos consultas a la web al cambiar de pestaña («Actualizar» pregunta siempre).</summary>
+    private const int SegundosEntreConsultas = 60;
+
+    /// <summary>
+    /// Pregunta a la web de huéspedes qué tasas se han pagado y, si apunta alguna, vuelve a leer las ventas. No estorba: lo que diga (o por qué no ha podido
+    /// preguntar) va a la barra de estado. Sin conexión con la web configurada no pregunta.
+    /// </summary>
+    internal async Task ConsultarTasasWebAsync(bool forzar)
+    {
+        if (_modulo.WebHuespedes is not { PuedeConsultar: true } web || _consultandoWeb) return;
+        if (!forzar && (DateTime.Now - _ultimaConsultaWeb).TotalSeconds < SegundosEntreConsultas) return;
+        _consultandoWeb = true;
+        _ultimaConsultaWeb = DateTime.Now;
+        try
+        {
+            using var tiempo = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var r = await web.ConsultarPagadasAsync(_s.Trabajo.IdSociedad, tiempo.Token);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Avisar("No he podido preguntar a la web de huéspedes qué tasas están pagadas: " + Errores(r));
+                return;
+            }
+            if (r.Valor.Apuntados > 0 || r.Valor.Avisos.Count > 0)
+            {
+                if (r.Valor.Texto is { } texto) _modulo.Avisar(texto);
+                if (r.Valor.Apuntados > 0) await CargarAsync();
+            }
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Avisar("No he podido preguntar a la web de huéspedes qué tasas están pagadas: " + (ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
+                : ex is OperationCanceledException ? "no ha respondido a tiempo. Pulsa «Actualizar» para volver a intentarlo." : ex.Message));
+        }
+        finally
+        {
+            _consultandoWeb = false;
+        }
+    }
+
+    /// <summary>«Actualizar» (F5): pregunta a la web qué tasas se han pagado y vuelve a leer las ventas.</summary>
+    private async Task ActualizarAsync()
+    {
+        await ConsultarTasasWebAsync(forzar: true);
+        await CargarAsync();
+    }
+
+    /// <summary>
+    /// Lo que pagará el huésped por la tasa (null si el piso no tiene tarifa o faltan las personas) y si el piso tiene tarifa: el cálculo del informe del
+    /// impuesto turístico (cuota más recargo) con el IVA de la conexión de la web de huéspedes, el mismo que cobra la web. Lo usan el calendario y el planning.
+    /// </summary>
+    internal (decimal? Importe, bool ConTarifa) TasaDe(VentaPorFacturar v, string nombreOrigen)
+    {
+        if (_parametrosImpuesto is not { } p || v.IdActivo is not int a || !_pisos.TryGetValue(a, out var piso) || !p.TieneTarifas(piso.Municipio)) return (null, false);
+        var l = ServicioImpuestoTuristico.Linea(v, piso.Nombre, piso.Municipio!, nombreOrigen, p);
+        var conTarifa = l.TarifaTotal > 0m || l.Exenta;
+        return (conTarifa && l.Personas is not null ? l.Exenta ? 0m : CalendarioReservas.ConIva(l.Total, _tipoIvaTasa) : null, conTarifa);
+    }
+
+    /// <summary>Tras un cambio hecho desde el planning: si la ficha enseña esa venta sin cambios a medias, la vuelve a cargar con lo guardado.</summary>
+    internal void RefrescarFicha(int id)
+    {
+        if (_activa?.Id == id && !FichaCambiada) CargarFicha(_activa.Datos);
+    }
+
+    // ---------- lo que usa el planning ----------
+
+    internal ServicioVentas ServicioVentas => _ventas;
+    internal bool PuedeEditarVentas => _puedeEditar;
+    internal bool PuedeEnviarEnlaces => _modulo.WebHuespedes is { PuedeEnviar: true };
+    internal bool HayImpresionPlanilla => _modulo.HtmlAPdfApaisado is not null;
+    internal void AvisarEstado(string texto) => _modulo.Avisar(texto);
+
+    internal void MostrarErroresPlanning(IEnumerable<ProConta.Nucleo.Resultados.Error> errores) =>
+        _modulo.Dialogos.MostrarErrores("No se ha guardado el cambio", [.. errores], "La celda vuelve a lo que había guardado.",
+            new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+
+    /// <summary>Convierte la planilla en PDF apaisado, la deja en la carpeta temporal y la abre con el visor de PDF del equipo para imprimirla.</summary>
+    internal async Task ImprimirPlanillaAsync(string html)
+    {
+        if (_modulo.HtmlAPdfApaisado is not { } convertir) return;
+        try
+        {
+            var pdf = await Task.Run(() => convertir(html));
+            var ruta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"Planilla de reservas {DateTime.Now:yyyy-MM-dd HHmmss}.pdf");
+            await System.IO.File.WriteAllBytesAsync(ruta, pdf);
+            _modulo.Dialogos.AbrirArchivo(ruta);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido imprimir la planilla", [ErrorDeExcepcion.Explicar(ex, "Ventas.PlanillaNoImpresa",
+                "No he podido preparar el PDF de la planilla.", "No se ha podido convertir la planilla en PDF o guardarlo en la carpeta temporal de Windows.",
+                "Vuelve a pulsar «Imprimir planilla…». Si sigue, cierra los PDF de planillas anteriores y copia el aviso para quien te da soporte.")],
+                null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        }
+    }
 
     /// <summary>Se lanza al acabar cada lectura de las ventas, para que el calendario se vuelva a dibujar.</summary>
     internal event Action? Cargado;
@@ -165,7 +280,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     internal IReadOnlyDictionary<int, (string Nombre, string? Municipio)> Pisos => _pisos;
     internal int TipoIvaTasa => _tipoIvaTasa;
 
-    /// <summary>La reserva elegida en el calendario pasa a ser la selección sobre la que actúan las acciones del menú contextual.</summary>
+    /// <summary>La reserva elegida en el calendario o el planning pasa a ser la selección sobre la que actúan las acciones del menú contextual.</summary>
     internal void SeleccionarDesdeCalendario(FilaVentaVM? fila) => CambiarSeleccion(fila is null ? [] : [fila]);
 
     /// <summary>«Abrir» del calendario: vuelve al listado con la venta como activa, quitando los filtros que la escondan, para ver y editar su ficha.</summary>
@@ -338,7 +453,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaVentaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro));
+        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro),
+            nameof(TextoTasaMetalico), nameof(AyudaTasaMetalico));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -357,7 +473,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         _ => "Se envía de una en una: selecciona solo una reserva.",
     };
 
-    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 || EnCalendario ? _seleccion : _activa is null ? [] : [_activa];
+    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 || EnVistaReservas ? _seleccion : _activa is null ? [] : [_activa];
     private List<FilaVentaVM> AAnular => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Pendiente).ToList();
     private List<FilaVentaVM> AReactivar => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Anulada).ToList();
     private List<FilaVentaVM> AEliminar => Ambito.Where(f => f.Datos.Fuente == FuenteVenta.Manual && f.Datos.Estado is EstadoVenta.Pendiente or EstadoVenta.Anulada).ToList();
@@ -365,6 +481,20 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
 
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
     public string TextoAnular => ConCuenta("Anular", AAnular.Count);
+
+    /// <summary>«Marcar la tasa como cobrada en metálico…» o, si ya lo está, «Quitar el cobro en metálico» (planilla-de-reservas/planning).</summary>
+    public string TextoTasaMetalico => Ambito is [{ Datos.TasaEnMetalico: true }] ? "Quitar el cobro en metálico" : "Marcar la tasa como cobrada en metálico…";
+
+    public string AyudaTasaMetalico => Ambito switch
+    {
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada: no hay tasa que cobrar.",
+        [{ Datos.EstanciaExenta: true }] => "Estancia exenta: no hay tasa que cobrar.",
+        [{ Datos.TasaPagadaEnWeb: true }] => "Ya está pagada en la web de huéspedes.",
+        [{ Datos.TasaEnMetalico: true }] => "Quita la marca de tasa cobrada en metálico (por ejemplo, si la pusiste por error).",
+        [_] => "Apunta que el huésped ha pagado la tasa turística en metálico, sin factura ni asiento; cuenta en el informe del impuesto turístico.",
+        _ => "Se marca de una en una: selecciona solo una reserva.",
+    };
     public string TextoReactivar => ConCuenta("Reactivar", AReactivar.Count);
     public string TextoEliminar => ConCuenta("Eliminar", AEliminar.Count);
     public string TextoFacturarSeleccionadas => ConCuenta("Facturar las seleccionadas…", AFacturar.Count);
@@ -806,6 +936,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public ICommand ImportarFicherosCommand { get; }
     public ICommand VerFacturaCommand { get; }
     public ICommand CopiarEnlaceCobroCommand { get; }
+    public ICommand TasaMetalicoCommand { get; }
+    public ICommand CopiarTelefonoCommand { get; }
     public ICommand EnviarEnlaceCobroCommand { get; }
 
     /// <summary>Si se ofrecen las acciones del enlace de cobro de la tasa turística (la aplicación da el servicio de la web de huéspedes).</summary>
@@ -886,6 +1018,56 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 "Mira el chat de la reserva en Avaibook antes de volver a enviarlo, por si ya ha llegado.")], null,
                 new OpcionMensaje("Entendido", "Lo revisaré en Avaibook", Principal: true, Cancelar: true));
         }
+    }
+
+    /// <summary>
+    /// «Marcar la tasa como cobrada en metálico…» (planilla-de-reservas/planning; propietario 2026-12-26 13:40: a mano, sin factura ni asiento): pide lo
+    /// cobrado, con la tasa calculada escrita, y el día. Si ya está marcada, «Quitar el cobro en metálico» pide confirmación y la quita.
+    /// </summary>
+    internal async Task TasaMetalicoAsync()
+    {
+        if (Ambito is not [var f]) return;
+        var v = f.Datos;
+        try
+        {
+            ProConta.Nucleo.Resultados.Resultado<VentaPorFacturar> r;
+            if (v.TasaEnMetalico)
+            {
+                if (_modulo.Dialogos.Preguntar($"Quitar el cobro en metálico de {v.Titular?.Trim() ?? v.Rotulo}",
+                        $"La tasa quedará otra vez sin cobrar (estaba apuntada en metálico: {Formatos.Importe(v.TasaCobrada ?? 0m)}).", null,
+                        new OpcionMensaje("Cancelar", "La deja como cobrada", Cancelar: true), new OpcionMensaje("Quitar", "La deja sin cobrar", Principal: true)) != 1) return;
+                r = await _ventas.QuitarTasaEnMetalicoAsync(f.Id);
+            }
+            else
+            {
+                var (propuesta, _) = TasaDe(v, f.Origen);
+                var cobro = _modulo.Dialogos.PedirCobroMetalico($"Tasa cobrada en metálico · {v.Titular?.Trim() ?? v.Rotulo}",
+                    propuesta is decimal p ? $"El programa calcula {Formatos.Importe(p)} de tasa turística con su IVA para esta estancia. Cambia el importe si cobraste otra cosa."
+                        : "El programa no puede calcular la tasa de esta estancia (faltan las personas o el piso no tiene tarifa): escribe lo que cobraste.",
+                    propuesta is > 0m ? propuesta : null, DateTime.Today);
+                if (cobro is not { } c) return;
+                r = await _ventas.MarcarTasaEnMetalicoAsync(f.Id, c.Importe, c.Fecha);
+            }
+            if (!r.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se ha cambiado el cobro de la tasa", r.Errores, null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+                return;
+            }
+            _modulo.Avisar(r.Valor.TasaEnMetalico ? $"Tasa de {v.Rotulo} apuntada como cobrada en metálico: {Formatos.Importe(r.Valor.TasaCobrada ?? 0m)}." : $"Quitado el cobro en metálico de {v.Rotulo}.");
+            await CargarAsync(f.Id);
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha cambiado el cobro de la tasa", [ErrorDeExcepcion.Explicar(ex, "Ventas.TasaMetalicoFallida", $"No he podido guardar el cobro de la tasa de {v.Rotulo}.",
+                "No he podido guardar en la base de datos (conexión perdida o base de datos ocupada).", "Vuelve a intentarlo. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+        }
+    }
+
+    private void CopiarTelefono()
+    {
+        if (Ambito is not [{ Datos.TelefonoTitular: { Length: > 0 } tel } f]) return;
+        if (_modulo.Dialogos.CopiarTexto(tel.Trim())) _modulo.Avisar($"Copiado el teléfono del huésped de {f.Datos.Rotulo}.");
+        else _modulo.Avisar("No he podido usar el portapapeles: otro programa lo tiene ocupado. Vuelve a intentarlo.");
     }
 
     private async Task AnularAsync(bool anular)

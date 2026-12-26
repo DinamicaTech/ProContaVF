@@ -236,6 +236,7 @@ public sealed class CalendarioVentasVM : ModeloVista
         HoyCommand = new ComandoDelegado(() => { var d = _hoy(); Mes = new DateTime(d.Year, d.Month, 1); }, () => _mes != new DateTime(_hoy().Year, _hoy().Month, 1));
         SeleccionarCommand = new ComandoDelegado(p => Seleccionar(p as ReservaCalendarioVM));
         AbrirCommand = new ComandoDelegado(p => Abrir(p as ReservaCalendarioVM), p => (p as ReservaCalendarioVM ?? _seleccionada) is not null);
+        VerEnPlanningCommand = new ComandoDelegado(() => { if (_seleccionada is { } r) _listado.Planning.MostrarReserva(r.Fila.Id); }, () => _seleccionada is not null);
         listado.Cargado += Dibujar;
     }
 
@@ -268,6 +269,7 @@ public sealed class CalendarioVentasVM : ModeloVista
     public ICommand HoyCommand { get; }
     public ICommand SeleccionarCommand { get; }
     public ICommand AbrirCommand { get; }
+    public ICommand VerEnPlanningCommand { get; }
 
     // ---------- filtros ----------
 
@@ -409,6 +411,21 @@ public sealed class CalendarioVentasVM : ModeloVista
         _listado.SeleccionarDesdeCalendario(_seleccionada?.Fila);
     }
 
+    /// <summary>«Ver en el calendario» desde el planning: abre la pestaña en el mes de la entrada con la reserva elegida, quitando los filtros que la esconden.</summary>
+    internal void MostrarReserva(int id)
+    {
+        if (_listado.Todas.FirstOrDefault(f => f.Id == id) is not { } fila) return;
+        _idSeleccionada = id;
+        var entrada = CalendarioReservas.Entrada(fila.Datos);
+        _mes = new DateTime(entrada.Year, entrada.Month, 1);
+        if (_filtroPiso.Id is int p && p != fila.Datos.IdActivo) _filtroPiso = OpcionesPiso.FirstOrDefault(o => o.Id is null) ?? _filtroPiso;
+        if (_filtroOrigen.Id is int o2 && o2 != fila.Datos.IdOrigenVenta) _filtroOrigen = OpcionesOrigen.FirstOrDefault(o => o.Id is null) ?? _filtroOrigen;
+        if (fila.Datos.Anulada) _anuladas = true;
+        Avisar(nameof(TituloMes), nameof(FiltroPiso), nameof(FiltroOrigen), nameof(VerAnuladas));
+        _listado.Pestana = 1;
+        Dibujar();
+    }
+
     private void Abrir(ReservaCalendarioVM? r)
     {
         r ??= _seleccionada;
@@ -427,17 +444,20 @@ public sealed class CalendarioVentasVM : ModeloVista
         var colorOrigen = ColoresCalendario.Origen(origen, o.Orden);
         var nombreOrigen = origen?.Nombre ?? f.Origen;
         // La tasa con el cálculo del informe del impuesto turístico (cuota más recargo) y el IVA de la web de huéspedes.
-        decimal? importeTasa = null;
-        var conTarifa = false;
-        if (_listado.ParametrosImpuesto is { } p && v.IdActivo is int a && _listado.Pisos.TryGetValue(a, out var piso) && p.TieneTarifas(piso.Municipio))
-        {
-            var l = ServicioImpuestoTuristico.Linea(v, piso.Nombre, piso.Municipio!, nombreOrigen, p);
-            conTarifa = l.TarifaTotal > 0m || l.Exenta;
-            if (conTarifa && l.Personas is not null) importeTasa = l.Exenta ? 0m : CalendarioReservas.ConIva(l.Total, _listado.TipoIvaTasa);
-        }
+        var (importeTasa, conTarifa) = _listado.TasaDe(v, nombreOrigen);
         var clase = CalendarioReservas.Tasa(v, importeTasa, conTarifa, hoy);
-        var ayudaTasa = CalendarioReservas.TextoTasa(clase) + clase switch
+        var ayudaTasa = AyudaTasa(v, clase, importeTasa);
+        var personas = v.Personas is not int pe ? "sin personas" : v.Menores is int m and > 0 ? $"{pe} ({Formatos.Plural(m, "menor", "menores")})" : Formatos.Plural(pe, "persona", "personas");
+        var huesped = string.IsNullOrWhiteSpace(v.Titular) ? v.Rotulo : v.Titular.Trim();
+        return new DatosReservaCalendario(f, huesped, nombreOrigen, string.IsNullOrEmpty(nombreOrigen) ? "?" : nombreOrigen[..1].ToUpper(Formatos.Cultura), colorOrigen,
+            CalendarioReservas.Entrada(v), CalendarioReservas.Salida(v), CalendarioReservas.Noches(v), CalendarioReservas.Estado(v, hoy), clase, importeTasa, ayudaTasa, personas);
+    }
+
+    /// <summary>El texto de ayuda de la tasa de una reserva: su estado, cómo y cuándo se cobró o cuánto falta (lo usa también el planning).</summary>
+    internal static string AyudaTasa(VentaPorFacturar v, ClaseTasa clase, decimal? importeTasa) =>
+        CalendarioReservas.TextoTasa(clase) + clase switch
         {
+            ClaseTasa.Cobrada when v.TasaEnMetalico => $" en metálico{(v.TasaFechaCobro is DateTime fm ? $" el {Formatos.Fecha(fm)}" : "")}: {Formatos.Importe(v.TasaCobrada ?? 0m)}",
             ClaseTasa.Cobrada when v.TasaFechaCobro is DateTime fc => $" en la web el {Formatos.Fecha(fc)}: {Formatos.Importe(v.TasaCobrada ?? 0m)}",
             ClaseTasa.Cobrada => $" en la web: {Formatos.Importe(v.TasaCobrada ?? 0m)}",
             ClaseTasa.EnlaceEnviado or ClaseTasa.SinCobrarTrasSalida when v.EnlaceTasaEnviado is DateTime e =>
@@ -447,12 +467,7 @@ public sealed class CalendarioVentasVM : ModeloVista
             ClaseTasa.Exenta when v.EstanciaExenta && !string.IsNullOrWhiteSpace(v.MotivoExencion) => $": {v.MotivoExencion.Trim()}",
             ClaseTasa.Exenta when !v.EstanciaExenta => " (nadie paga: todos menores)",
             _ => "",
-        } + ". Se sabe que está pagada tras «Descargar PayPal…».";
-        var personas = v.Personas is not int pe ? "sin personas" : v.Menores is int m and > 0 ? $"{pe} ({Formatos.Plural(m, "menor", "menores")})" : Formatos.Plural(pe, "persona", "personas");
-        var huesped = string.IsNullOrWhiteSpace(v.Titular) ? v.Rotulo : v.Titular.Trim();
-        return new DatosReservaCalendario(f, huesped, nombreOrigen, string.IsNullOrEmpty(nombreOrigen) ? "?" : nombreOrigen[..1].ToUpper(Formatos.Cultura), colorOrigen,
-            CalendarioReservas.Entrada(v), CalendarioReservas.Salida(v), CalendarioReservas.Noches(v), CalendarioReservas.Estado(v, hoy), clase, importeTasa, ayudaTasa, personas);
-    }
+        } + (clase == ClaseTasa.Cobrada ? "." : ". Lo pagado en la web se sabe al abrir esta pestaña o al pulsar «Actualizar».");
 
     /// <summary>Vuelve a dibujar el mes con las ventas del listado y los filtros del calendario, conservando la reserva elegida.</summary>
     private void Dibujar()
@@ -546,7 +561,7 @@ public sealed class CalendarioVentasVM : ModeloVista
         var sinCalcular = porCobrar.Count(r => r.ImporteTasa is null);
         Indicadores.Add(new IndicadorCalendarioVM("Tasa turística del mes", $"{Formatos.Importe(tasaCobrada)}",
             $"cobrada · {Formatos.Importe(porCobrar.Sum(r => r.ImporteTasa ?? 0m))} por cobrar" + (sinCalcular > 0 ? $" ({sinCalcular} sin personas)" : ""), false,
-            "Tasa de las reservas con entrada en el mes: la pagada en la web (se sabe tras «Descargar PayPal…») y la que falta, con su IVA"));
+            "Tasa de las reservas con entrada en el mes: la cobrada (en la web o en metálico) y la que falta, con su IVA"));
         var deuda = delMes.Where(r => r.Tasa == ClaseTasa.SinCobrarTrasSalida).ToList();
         Indicadores.Add(new IndicadorCalendarioVM("Sin cobrar tras la salida", deuda.Count.ToString(Formatos.Cultura),
             deuda.Count == 0 ? "todo cobrado" : $"{Formatos.Importe(deuda.Sum(r => r.ImporteTasa ?? 0m))} · {string.Join(", ", deuda.Select(r => r.Huesped.Split(' ')[0]).Distinct())}",

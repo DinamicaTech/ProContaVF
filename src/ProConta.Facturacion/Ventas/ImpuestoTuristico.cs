@@ -101,11 +101,12 @@ public sealed record LineaImpuestoTuristico(
     decimal Recargo,
     bool Anulada,
     IReadOnlyList<string> Observaciones,
-    decimal? Cobrado = null)
+    decimal? Cobrado = null,
+    bool CobradoEnMetalico = false)
 {
     public decimal Total => Cuota + Recargo;
 
-    /// <summary>Reserva con tasa que el huésped aún no ha pagado en la web (enlace-para-el-huesped).</summary>
+    /// <summary>Reserva con tasa que el huésped aún no ha pagado, ni en la web ni en metálico (enlace-para-el-huesped, planilla-de-reservas/planning).</summary>
     public bool PendienteDeCobro => Suma && Total > 0m && Cobrado is null;
 
     public decimal TarifaTotal => TarifaGeneral + RecargoMunicipal;
@@ -160,16 +161,28 @@ public sealed record InformeImpuestoTuristico(SemestreTuristico Semestre, IReadO
     public decimal Total => Cuota + Recargo;
     public bool Presentado => FechaPresentacion is not null;
 
-    /// <summary>Lo cobrado en la web de huéspedes, IVA incluido (enlace-para-el-huesped): no se factura ni se contabiliza.</summary>
+    /// <summary>
+    /// Lo cobrado de la tasa, IVA incluido: en la web de huéspedes (enlace-para-el-huesped) y en metálico, marcado a mano en el planning
+    /// (planilla-de-reservas/planning). No se factura ni se contabiliza.
+    /// </summary>
     public decimal Cobrado => Lineas.Where(l => !l.Anulada).Sum(l => l.Cobrado ?? 0m);
 
-    /// <summary>Reservas que han pagado la tasa en la web.</summary>
+    /// <summary>Lo cobrado en la web de huéspedes.</summary>
+    public decimal CobradoWeb => Lineas.Where(l => !l.Anulada && !l.CobradoEnMetalico).Sum(l => l.Cobrado ?? 0m);
+
+    /// <summary>Lo cobrado en metálico.</summary>
+    public decimal CobradoMetalico => Lineas.Where(l => !l.Anulada && l.CobradoEnMetalico).Sum(l => l.Cobrado ?? 0m);
+
+    /// <summary>Reservas que han pagado la tasa, en la web o en metálico.</summary>
     public int ReservasCobradas => Lineas.Count(l => !l.Anulada && l.Cobrado is not null);
 
-    /// <summary>Reservas con tasa que no han pagado en la web (pueden haberla pagado en metálico, que no se apunta).</summary>
+    /// <summary>Reservas que la han pagado en metálico.</summary>
+    public int ReservasCobradasMetalico => Lineas.Count(l => !l.Anulada && l.Cobrado is not null && l.CobradoEnMetalico);
+
+    /// <summary>Reservas con tasa que no la han pagado ni en la web ni en metálico.</summary>
     public int ReservasPendientesCobro => Lineas.Count(l => l.PendienteDeCobro);
 
-    /// <summary>Tasa (sin IVA) de las reservas que no han pagado en la web.</summary>
+    /// <summary>Tasa (sin IVA) de las reservas que no la han pagado.</summary>
     public decimal PendienteCobro => Lineas.Where(l => l.PendienteDeCobro).Sum(l => l.Total);
 
     /// <summary>
@@ -305,7 +318,7 @@ public sealed class ServicioImpuestoTuristico
         if (!v.Anulada && !SemestreTuristico.De(entrada).Contiene(salida.AddDays(-1))) observaciones.Add("Sale en el semestre siguiente: cuenta entera aquí");
         return new LineaImpuestoTuristico(v.IdVentaPorFacturar, v.Rotulo, origen, v.Titular?.Trim(), v.IdActivo, piso, municipio, entrada, salida, noches, gravadas,
             v.Personas, menores, v.EstanciaExenta, estancias, exentasMenores, tarifa?.TarifaGeneral ?? 0m, tarifa?.RecargoMunicipal ?? 0m, cuota, recargo, v.Anulada, observaciones,
-            v.TasaCobrada);
+            v.TasaCobrada, v.TasaEnMetalico && v.TasaCobrada is not null);
     }
 
     /// <summary>Marca el semestre como presentado (con la fecha de presentación y el total del informe) o, con null, lo desmarca.</summary>
