@@ -121,6 +121,47 @@ public sealed class ProgramadasTests
     }
 
     [Fact]
+    public void CambiarLaProximaEmisionMueveTambienLasSiguientesSinTocarElPeriodo()
+    {
+        // Tres facturas generadas los días 5 (oct, nov, dic); la próxima, el 05/01/2027, pasa al 01/01/2027 (facturacion/programadas 2026-12-26 10:50).
+        var p = new FacturaProgramada { FechaInicio = D(2026, 10, 5), DiaEmision = 5, Periodicidad = Periodicidad.Mensual, FacturasGeneradas = 3 };
+        p.Plantilla.FechaInicioValidez = D(2026, 9, 1);
+        p.Plantilla.FechaFinValidez = D(2026, 9, 30);
+        Assert.Equal(D(2027, 1, 5), p.ProximaCalculada);
+        var periodo = p.PeriodoProximo;
+
+        Assert.Null(ReglasProgramada.ProblemaProximaEmision(p, D(2027, 1, 1), D(2026, 12, 5)));
+        p.FijarProximaEmision(D(2027, 1, 1));
+        Assert.Equal([D(2027, 1, 1), D(2027, 2, 1), D(2027, 3, 1)], p.ProximasEmisiones(3));
+        Assert.Equal((byte)1, p.DiaEmision);
+        Assert.Equal(periodo, p.PeriodoProximo);
+        Assert.Equal(3, p.FacturasGeneradas);
+
+        // Trimestral, hacia un fin de mes: el 31 queda como «último día».
+        var t = new FacturaProgramada { FechaInicio = D(2026, 1, 10), DiaEmision = 10, Periodicidad = Periodicidad.Trimestral, FacturasGeneradas = 4 };
+        t.FijarProximaEmision(D(2027, 4, 30));
+        Assert.Equal([D(2027, 4, 30), D(2027, 7, 31), D(2027, 10, 31)], t.ProximasEmisiones(3));
+
+        // Una puntual sin generar: la fecha es la de su única emisión.
+        var u = new FacturaProgramada { FechaInicio = D(2027, 1, 5), DiaEmision = 5, Periodicidad = Periodicidad.Puntual };
+        u.FijarProximaEmision(D(2027, 1, 1));
+        Assert.Equal([D(2027, 1, 1)], u.ProximasEmisiones(3));
+    }
+
+    [Fact]
+    public void LaProximaEmisionNoPuedeIrAntesDeLaUltimaGeneradaNiDespuesDelFinal()
+    {
+        var p = new FacturaProgramada { FechaInicio = D(2026, 10, 5), DiaEmision = 5, Periodicidad = Periodicidad.Mensual, FacturasGeneradas = 3, FechaFin = D(2027, 6, 30) };
+        Assert.Contains("05/12/2026", ReglasProgramada.ProblemaProximaEmision(p, D(2026, 12, 5), D(2026, 12, 5)));
+        Assert.Contains("05/12/2026", ReglasProgramada.ProblemaProximaEmision(p, D(2026, 12, 1), null));
+        Assert.Contains("30/06/2027", ReglasProgramada.ProblemaProximaEmision(p, D(2027, 7, 1), D(2026, 12, 5)));
+        Assert.Null(ReglasProgramada.ProblemaProximaEmision(p, D(2026, 12, 6), D(2026, 12, 5)));
+
+        var finalizada = new FacturaProgramada { FechaInicio = D(2026, 1, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual, NumeroRepeticiones = 2, FacturasGeneradas = 2 };
+        Assert.Contains("finalizada", ReglasProgramada.ProblemaProximaEmision(finalizada, D(2027, 1, 1), null));
+    }
+
+    [Fact]
     public void FinalPorRepeticionesPorFechaYPuntual()
     {
         var p = new FacturaProgramada { FechaInicio = D(2026, 1, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual, NumeroRepeticiones = 3 };

@@ -199,6 +199,10 @@ internal static class RepositorioProgramadas
     public static async Task<int> FacturasDeAsync(ISesionDatos s, int id) =>
         Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Facturas WHERE IdFacturaProgramada = ?", id));
 
+    /// <summary>Vencimiento (FechaProgramadaOrigen) de la última factura generada por la programada; null si no ha generado ninguna.</summary>
+    public static async Task<DateTime?> UltimoVencimientoGeneradoAsync(ISesionDatos s, int id) =>
+        await s.EscalarAsync("SELECT MAX(FechaProgramadaOrigen) FROM Facturas WHERE IdFacturaProgramada = ?", id) is DateTime d ? d.Date : null;
+
     public static async Task BorrarAsync(ISesionDatos s, FacturaProgramada p)
     {
         // Sus revisiones IPC/IRAV (las líneas se borran en cascada): una programada sin facturas no tiene ninguna aplicada.

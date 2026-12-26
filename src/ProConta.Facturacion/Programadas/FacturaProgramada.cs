@@ -270,6 +270,23 @@ public sealed class FacturaProgramada
     /// <summary>Periodo de la próxima factura (null en los dos si está finalizada, le falta el inicio o no lleva periodo).</summary>
     public (DateTime? Desde, DateTime? Hasta) PeriodoProximo => ProximaCalculada is null ? (null, null) : Periodo(FacturasGeneradas);
 
+    /// <summary>
+    /// Mueve la próxima emisión a <paramref name="nueva"/> y las siguientes al mismo día (facturacion/programadas 2026-12-26 10:50):
+    /// el día de emisión pasa a ser el de <paramref name="nueva"/> (del 29 en adelante, contado desde el final del mes, para que
+    /// la próxima caiga justo en esa fecha) y la fecha de inicio, el día de la primera emisión de ese calendario, de modo que el
+    /// vencimiento número <see cref="FacturasGeneradas"/> sea <paramref name="nueva"/>. El periodo que factura cada emisión, las
+    /// facturas ya generadas y la fecha final no cambian. Antes hay que comprobarlo con <see cref="ReglasProgramada.ProblemaProximaEmision"/>.
+    /// </summary>
+    public void FijarProximaEmision(DateTime nueva)
+    {
+        nueva = nueva.Date;
+        var ultimo = DateTime.DaysInMonth(nueva.Year, nueva.Month);
+        var dia = (byte)(nueva.Day <= 28 ? nueva.Day : 31 - (ultimo - nueva.Day));
+        var meses = Periodicidad.EsPuntual ? 0 : FacturasGeneradas * Periodicidad.Meses;
+        DiaEmision = dia;
+        FechaInicio = CalendarioProgramacion.Anclar(nueva.AddDays(1 - nueva.Day).AddMonths(-meses), dia);
+    }
+
     internal void Anotar(DateTime ahora, string operador, string accion)
     {
         var linea = $"{ahora:dd/MM/yyyy HH:mm} · {operador} · {accion}";
@@ -337,6 +354,25 @@ public static class ReglasProgramada
         if (p.FechaInicio is not null && p.Emision(0) is { } primera && p.FechaFin is { } f && primera > f.Date)
             r.Add(new("Programadas.SinVencimientos", $"Con esta fecha final no se emitiría ninguna factura: la primera sería el {primera:dd/MM/yyyy}.", "FechaFin"));
         return r;
+    }
+
+    /// <summary>
+    /// Por qué no se puede mover la próxima emisión de <paramref name="p"/> a <paramref name="nueva"/> (null si se puede):
+    /// le falta el inicio, ya está finalizada, la fecha no es posterior a la última emisión generada
+    /// (<paramref name="ultimaGenerada"/>, el vencimiento de su última factura) o pasa de su fecha final.
+    /// </summary>
+    public static string? ProblemaProximaEmision(FacturaProgramada p, DateTime nueva, DateTime? ultimaGenerada)
+    {
+        nueva = nueva.Date;
+        if (p.FechaInicio is null) return "Le falta la fecha de inicio. Ábrela y complétala.";
+        if (p.ProximaCalculada is null) return "Está finalizada: ya no le quedan emisiones.";
+        var ultima = ultimaGenerada?.Date;
+        if (p.FacturasGeneradas > 0 && p.Emision(p.FacturasGeneradas - 1) is { } calculada && (ultima is null || calculada > ultima)) ultima = calculada;
+        if (ultima is { } u && nueva <= u)
+            return $"Su última emisión generada fue el {u.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}: la próxima tiene que ser posterior.";
+        if (p.FechaFin is { } fin && nueva > fin.Date)
+            return $"Su última fecha de emisión es el {fin.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} y la próxima no puede ser posterior. Si quieres, abre la programada y cambia antes su fecha final.";
+        return null;
     }
 
     /// <summary>

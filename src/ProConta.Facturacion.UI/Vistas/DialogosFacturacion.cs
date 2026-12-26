@@ -391,6 +391,45 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         return d.ShowDialog() == true ? valor : null;
     }
 
+    public DateTime? PedirProximaEmision(string titulo, string explicacion, DateTime propuesta, Func<DateTime, IReadOnlyList<string>> vistaPrevia)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 640 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = "Próxima emisión", Style = (Style)d.FindResource("Etiqueta.Campo") });
+        var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(propuesta), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Día en que se emitirá la próxima factura de cada seleccionada (día/mes/año); las siguientes, el mismo día de su mes" };
+        panel.Children.Add(fecha);
+        panel.Children.Add(new TextBlock { Text = "Cómo quedarán", Style = (Style)d.FindResource("Etiqueta.Campo"), Margin = new Thickness(0, 12, 0, 0) });
+        var lista = new ItemsControl { Focusable = false };
+        panel.Children.Add(new ScrollViewer { Content = lista, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        DateTime? leida = null;
+        void Previa()
+        {
+            lista.ItemsSource = VistaModelos.Texto.LeerFecha(fecha.Text, out var f) && f is DateTime x
+                ? vistaPrevia(x).Select(t => new TextBlock { Text = t, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) }).ToList()
+                : [new TextBlock { Text = "Escribe la fecha como día/mes/año, por ejemplo 1/1/2027." }];
+        }
+        fecha.TextChanged += (_, _) => { error.Visibility = Visibility.Collapsed; Previa(); };
+        Previa();
+        var aceptar = new Button { Content = "Cambiar", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Guarda la nueva próxima emisión en las que se pueden cambiar; las marcadas con ⚠ se quedan como están" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin cambiar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (VistaModelos.Texto.LeerFecha(fecha.Text, out leida) && leida is not null) { d.DialogResult = true; return; }
+            error.Text = "Escribe la fecha como día/mes/año, por ejemplo 1/1/2027.";
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { fecha.Focus(); fecha.SelectAll(); };
+        return d.ShowDialog() == true ? leida?.Date : null;
+    }
+
     public (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy)
     {
         var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };

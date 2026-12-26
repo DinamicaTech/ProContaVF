@@ -257,6 +257,37 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task CambiarLaProximaEmisionLaGuardaAnotadaYNoDejaIrAntesDeLaUltimaGenerada()
+    {
+        // facturacion/programadas 2026-12-26 10:50: la próxima y las siguientes pasan al nuevo día; el periodo no cambia.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var p = await ProgramadaAsync(servicio);
+        var lote = await servicio.GenerarAsync(_ctx, new DateTime(2026, 3, 31), [p.IdFacturaProgramada], _actor);
+        Assert.Equal(3, lote.Valor.Facturas.Count);
+        p = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(new DateTime(2026, 4, 30), p.ProximaCalculada);
+
+        var rechazada = await servicio.CambiarProximaEmisionAsync(p.IdFacturaProgramada, new DateTime(2026, 3, 31), p.Version, _actor);
+        Assert.False(rechazada.Guardada);
+        Assert.Contains("31/03/2026", rechazada.Incidencias[0].Mensaje);
+
+        var r = await servicio.CambiarProximaEmisionAsync(p.IdFacturaProgramada, new DateTime(2026, 4, 15), p.Version, _actor);
+        Assert.True(r.Guardada, string.Join(" | ", r.Incidencias.Select(i => i.Mensaje)));
+        var leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal([new DateTime(2026, 4, 15), new DateTime(2026, 5, 15)], leida.ProximasEmisiones(2));
+        Assert.Equal((new DateTime(2026, 4, 1), new DateTime(2026, 4, 30)), leida.PeriodoProximo);
+        Assert.Contains("Próxima emisión cambiada del 30/04/2026 al 15/04/2026", leida.Historial);
+
+        var conflicto = await servicio.CambiarProximaEmisionAsync(p.IdFacturaProgramada, new DateTime(2026, 4, 1), p.Version, _actor);
+        Assert.False(conflicto.Guardada);
+
+        var siguiente = await servicio.GenerarAsync(_ctx, new DateTime(2026, 4, 15), [p.IdFacturaProgramada], _actor);
+        Assert.True(siguiente.Valor.SinIncidencias, string.Join(" | ", siguiente.Valor.Incidencias));
+        Assert.Equal(new DateTime(2026, 4, 15), Assert.Single(siguiente.Valor.Facturas).Vencimiento);
+    }
+
+    [Fact]
     public async Task ElActivoDeLasLineasSeGuardaYPasaALasFacturasGeneradas()
     {
         // activos 2026-11-17 20:35: la línea de la programada guarda su activo y las facturas generadas lo copian.

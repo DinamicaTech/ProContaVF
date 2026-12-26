@@ -93,6 +93,7 @@
             <Separator />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Pausar}" Header="{Binding TextoPausar}" Command="{Binding PausarCommand}" ToolTip="Pausa las seleccionadas que están activas: dejan de generar facturas hasta que las reanudes" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Reanudar}" Header="{Binding TextoReanudar}" Command="{Binding ReanudarCommand}" ToolTip="Reanuda las seleccionadas que están pausadas: vuelven a generar facturas (deben estar completas)" />
+            <MenuItem InputGestureText="{pc:Tecla Programadas.CambiarProxima}" Header="{Binding TextoCambiarProxima}" Command="{Binding CambiarProximaCommand}" ToolTip="Pide una fecha y mueve a ella la próxima emisión de las seleccionadas; las siguientes pasan al mismo día. El periodo que factura cada emisión no cambia" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Duplicar}" Header="{Binding TextoDuplicar}" Command="{Binding DuplicarCommand}" ToolTip="Crea otra programada igual de cada seleccionada, pausada y sin facturas generadas" />
             <MenuItem InputGestureText="{pc:Tecla Programadas.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra las seleccionadas que aún no han generado ninguna factura" />
             <Separator Visibility="{Binding MostrarRevision, Converter={StaticResource Visible}}" />
