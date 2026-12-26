@@ -19,7 +19,7 @@ public sealed class IntermediarioWhatsAppPythonTests
         Process? proceso;
         try
         {
-            proceso = Process.Start(new ProcessStartInfo("python", ["-I", "-m", "unittest", "discover", "-s", carpeta, "-p", "test_*.py"])
+            proceso = Process.Start(new ProcessStartInfo("python", ["-I", "-B", "-m", "unittest", "discover", "-s", carpeta, "-p", "test_*.py"])
             {
                 RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
             });

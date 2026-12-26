@@ -1,6 +1,6 @@
 """Pruebas del intermediario de WhatsApp (integraciones/whatsapp, entrega 1), sin AWS ni Meta.
 
-Se ejecutan con:  python -I -m unittest discover -s tests/ProConta.Compras.Tests/WhatsApp -p "test_*.py"
+Se ejecutan con:  python -I -B -m unittest discover -s tests/ProConta.Compras.Tests/WhatsApp -p "test_*.py"
 (la prueba IntermediarioWhatsAppPythonTests de Compras.Tests las lanza si hay Python en el equipo).
 """
 
