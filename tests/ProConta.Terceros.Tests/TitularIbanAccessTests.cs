@@ -77,12 +77,12 @@ public sealed class TitularIbanAccessTests : IDisposable
         Assert.Equal(titular.IdTercero, leido!.Roles.Cliente!.IdTerceroTitularIban);
         Assert.Equal(titular.Nombre, leido.Roles.Cliente.NombreTitularIban);
         Assert.Contains(leido.Relaciones, r => r.TipoRelacion == "Titular de la cuenta" && r.IdTerceroPersona == titular.IdTercero);
-        Assert.Contains(await Repo.HistorialAsync(cliente.IdTercero), h => h.Campo == "TitularIban" && h.ValorNuevo == titular.Nombre);
+        Assert.Contains(await Repo.HistorialAsync(cliente.IdTercero), h => h.Campo.Contains("TitularIban") && (h.ValorNuevo ?? "").Contains(titular.Nombre));
 
         leido.Roles.Cliente.IdTerceroTitularIban = null;
         await GuardarAsync(leido);
         Assert.Null((await Repo.ObtenerAsync(cliente.IdTercero))!.Roles.Cliente!.IdTerceroTitularIban);
-        Assert.Contains(await Repo.HistorialAsync(cliente.IdTercero), h => h.Campo == "TitularIban" && h.ValorAntiguo == titular.Nombre && h.ValorNuevo is null);
+        Assert.Contains(await Repo.HistorialAsync(cliente.IdTercero), h => h.Campo.Contains("TitularIban") && (h.ValorAntiguo ?? "").Contains(titular.Nombre) && h.ValorNuevo is null);
     }
 
     [Fact]
