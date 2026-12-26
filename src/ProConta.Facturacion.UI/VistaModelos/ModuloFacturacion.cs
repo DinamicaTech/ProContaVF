@@ -182,6 +182,9 @@ public sealed class ModuloFacturacion
     /// </summary>
     public ServicioWebHuespedes? WebHuespedes { get; set; }
 
+    /// <summary>Nuki (integraciones/nuki): «Crear el código de acceso» y «Enviar el código de acceso al huésped…»; null, sin esas acciones.</summary>
+    public ServicioNuki? Nuki { get; set; }
+
     /// <summary>Convierte un HTML en un PDF A4 apaisado («Imprimir planilla…» del planning de reservas). Null, no se ofrece.</summary>
     public Func<string, byte[]>? HtmlAPdfApaisado { get; set; }
 

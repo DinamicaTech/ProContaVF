@@ -96,6 +96,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<ActivoVenta> _activos = [];
     private IReadOnlyList<AlojamientoAvaibook> _alojamientos = [];
     private int _tipoIvaTasa = ServicioWebHuespedes.TipoIvaPorDefecto;
+    private EstadoNuki _estadoNuki = new(null, []);
+    private bool _creandoCodigo;
     private int _pestana;
 
     internal ListadoVentasVM(ModuloFacturacion modulo, ServicioVentas ventas)
@@ -126,6 +128,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         CopiarEnlaceCobroCommand = new ComandoDelegado(() => _ = CopiarEnlaceCobroAsync(), () => _puedeEditar && _modulo.WebHuespedes is not null && Ambito is [{ Datos.Anulada: false }]);
         EnviarEnlaceCobroCommand = new ComandoDelegado(() => _ = EnviarEnlaceCobroAsync(),
             () => _puedeEditar && _modulo.WebHuespedes is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null }]);
+        CrearCodigoAccesoCommand = new ComandoDelegado(() => _ = CrearCodigoAccesoAsync(), () => !_creandoCodigo && MotivoNoCrearCodigo is null);
+        EnviarCodigoAccesoCommand = new ComandoDelegado(() => _ = EnviarCodigoAccesoAsync(),
+            () => _puedeEditar && _modulo.Nuki is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null, Datos.CodigoAcceso: { Length: > 0 } }]);
         TasaMetalicoCommand = new ComandoDelegado(() => _ = TasaMetalicoAsync(),
             () => _puedeEditar && Ambito is [{ Datos.Anulada: false, Datos.EstanciaExenta: false } f] && !f.Datos.TasaPagadaEnWeb);
         CopiarTelefonoCommand = new ComandoDelegado(CopiarTelefono, () => Ambito is [{ Datos.TelefonoTitular: { Length: > 0 } }]);
@@ -427,7 +432,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         MensajeEstado = _todas.Count == 0
             ? "Importa las reservas de Avaibook o da de alta una venta con «Nueva venta»."
             : HayFiltros ? "Cambia o quita los filtros para ver más ventas." : "Las demás ya están facturadas, en borrador o anuladas.";
-        Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoFacturarTodo));
+        Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoFacturarTodo), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -444,7 +449,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (FichaCambiada && !ConfirmarDescartar()) { Avisar(); return; }
             _activa = value;
             Avisar();
-            Avisar(nameof(AyudaEnviarEnlaceCobro));
+            Avisar(nameof(AyudaEnviarEnlaceCobro), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
             CargarFicha(value?.Datos);
             CommandManager.InvalidateRequerySuggested();
         }
@@ -454,8 +459,128 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     {
         _seleccion = seleccion;
         Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro),
-            nameof(TextoTasaMetalico), nameof(AyudaTasaMetalico));
+            nameof(TextoTasaMetalico), nameof(AyudaTasaMetalico), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    // ---------- código de acceso con Nuki (integraciones/nuki) ----------
+
+    /// <summary>Si se ofrecen las acciones del código de acceso (la aplicación da el servicio de Nuki).</summary>
+    public bool HayNuki => _modulo.Nuki is not null;
+
+    /// <summary>Por qué «Crear el código de acceso» sale en gris (qué pasa y qué hacer); null si se puede.</summary>
+    private string? MotivoNoCrearCodigo => Ambito switch
+    {
+        _ when _modulo.Nuki is null => "Este equipo no puede hablar con Nuki.",
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide crear el código.",
+        [] => "Selecciona una reserva.",
+        [var f] => ServicioNuki.MotivoNoCrear(f.Datos, DateTime.Today, _estadoNuki.Conexion, _estadoNuki.Cerraduras) is { } e
+            ? string.Join(" ", new[] { e.Mensaje, e.AccionCorrectora }.Where(t => !string.IsNullOrWhiteSpace(t))) : null,
+        _ => "El código se crea de una en una: selecciona solo una reserva.",
+    };
+
+    /// <summary>Tooltip de «Crear el código de acceso»: qué hace o, si sale en gris, por qué y qué hacer.</summary>
+    public string AyudaCrearCodigoAcceso => _creandoCodigo ? "Creando el código en Nuki…"
+        : MotivoNoCrearCodigo ?? $"Crea en la cerradura del piso un código de 6 cifras que vale de las {ServicioNuki.Hora(_estadoNuki.Conexion?.HoraDesde ?? ServicioNuki.HoraDesdePorDefecto)} " +
+          $"del día de llegada a las {ServicioNuki.Hora(_estadoNuki.Conexion?.HoraHasta ?? ServicioNuki.HoraHastaPorDefecto)} del de salida, y lo apunta en la reserva. Tarda unos segundos.";
+
+    /// <summary>Tooltip de «Enviar el código de acceso al huésped…».</summary>
+    public string AyudaEnviarCodigoAcceso => Ambito switch
+    {
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide el envío.",
+        _ when _modulo.Nuki is not { PuedeEnviar: true } => "Este equipo no puede enviar mensajes por Avaibook. Copia el código y pégalo en el chat de la reserva.",
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada: no hay código que enviar.",
+        [{ Datos.CodigoAcceso: null or "" }] => "Esta reserva aún no tiene código: créalo con «Crear el código de acceso» o escríbelo en la columna «Código» del planning.",
+        [{ Datos.IdApiAvaibook: null }] => "Esta reserva no viene del API de Avaibook, que pide el envío: pulsa «Importar de Avaibook…» y vuelve a intentarlo, " +
+            "o copia el código y pégalo en el chat de la reserva.",
+        [_] => "Enseña el mensaje con el código de acceso y, si lo confirmas, lo deja en el chat de la reserva por Avaibook y lo marca como enviado.",
+        _ => "Se envía de una en una: selecciona solo una reserva.",
+    };
+
+    public ICommand CrearCodigoAccesoCommand { get; }
+    public ICommand EnviarCodigoAccesoCommand { get; }
+
+    /// <summary>
+    /// «Crear el código de acceso»: lo crea en Nuki válido solo durante la estancia y lo apunta en la reserva. Si Nuki falla, dice por qué y que el código se
+    /// puede seguir escribiendo a mano en la columna «Código» del planning.
+    /// </summary>
+    private async Task CrearCodigoAccesoAsync()
+    {
+        if (_modulo.Nuki is not { } nuki || Ambito is not [var f]) return;
+        _creandoCodigo = true;
+        Avisar(nameof(AyudaCrearCodigoAcceso));
+        CommandManager.InvalidateRequerySuggested();
+        _modulo.Avisar($"Creando en Nuki el código de acceso de {f.Datos.Rotulo}… (tarda unos segundos)");
+        try
+        {
+            var r = await nuki.CrearCodigoAsync(f.Id);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Avisar($"No se ha creado el código de acceso de {f.Datos.Rotulo}.");
+                _modulo.Dialogos.MostrarErrores("No se ha creado el código de acceso", r.Errores,
+                    "Mientras, puedes crear el código en la aplicación de Nuki y escribirlo a mano en la columna «Código» del planning.",
+                    new OpcionMensaje("Entendido", "No se ha creado ningún código", Principal: true, Cancelar: true));
+                return;
+            }
+            var c = r.Valor;
+            await CargarAsync(f.Id);
+            _modulo.Avisar($"Código {c.Codigo} creado en la cerradura «{c.Cerradura}» para {c.Rotulo}: vale del {c.Desde:dd/MM HH:mm} al {c.Hasta:dd/MM HH:mm}." +
+                           (c.Aviso is { } a ? " " + a : ""));
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha creado el código de acceso", [ErrorDeExcepcion.Explicar(ex, "Nuki.CreacionFallida",
+                $"No he podido terminar de crear el código de acceso de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos, o Nuki no ha contestado a tiempo.",
+                "Mira en la aplicación de Nuki si el código se ha creado antes de volver a intentarlo; si está, escríbelo a mano en la columna «Código» del planning.")], null,
+                new OpcionMensaje("Entendido", "Lo revisaré en Nuki", Principal: true, Cancelar: true));
+        }
+        finally
+        {
+            _creandoCodigo = false;
+            Avisar(nameof(AyudaCrearCodigoAcceso));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// «Enviar el código de acceso al huésped…»: enseña el mensaje y, si se confirma, lo deja en la conversación de la reserva por el API de Avaibook y marca
+    /// el código como enviado. Sale fuera del programa y no se puede deshacer, así que siempre pregunta; si ya se envió, lo dice antes.
+    /// </summary>
+    private async Task EnviarCodigoAccesoAsync()
+    {
+        if (_modulo.Nuki is not { } nuki || Ambito is not [var f]) return;
+        try
+        {
+            var previo = await nuki.MensajeAsync(f.Id);
+            if (!previo.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se puede preparar el mensaje con el código", previo.Errores, null,
+                    new OpcionMensaje("Entendido", "No se ha enviado nada", Principal: true, Cancelar: true));
+                return;
+            }
+            var m = previo.Valor;
+            var antes = m.EnviadoAntes is DateTime d ? $"Ya se le envió el {Formatos.Fecha(d)} a las {d:HH:mm}. " : "";
+            if (_modulo.Dialogos.Preguntar($"Enviar el código de acceso a {m.Titular?.Trim() ?? m.Rotulo}",
+                    antes + "Este mensaje irá al chat de la reserva en Avaibook y no se puede deshacer:", [m.Mensaje],
+                    new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Lo deja en el chat de la reserva", Principal: true)) != 1) return;
+            var r = await nuki.EnviarAsync(f.Id);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se ha enviado el código de acceso", r.Errores, null,
+                    new OpcionMensaje("Entendido", "El huésped no ha recibido nada", Principal: true, Cancelar: true));
+                return;
+            }
+            await CargarAsync(f.Id);
+            _modulo.Avisar($"Enviado por Avaibook el código de acceso de {f.Datos.Rotulo}, y marcado como enviado.");
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar el código de acceso", [ErrorDeExcepcion.Explicar(ex, "Nuki.EnvioFallido",
+                $"No he podido terminar el envío del código de acceso de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos (conexión perdida o base de datos ocupada).",
+                "Mira el chat de la reserva en Avaibook antes de volver a enviarlo, por si ya ha llegado.")], null,
+                new OpcionMensaje("Entendido", "Lo revisaré en Avaibook", Principal: true, Cancelar: true));
+        }
     }
 
     /// <summary>
@@ -853,7 +978,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 _parametrosImpuesto = await impuesto.ParametrosAsync();
                 _pisos = await impuesto.PisosAsync(sociedad);
             }
+            // La conexión y las cerraduras de Nuki, para saber sin preguntarle si se puede crear el código de una reserva (integraciones/nuki).
+            var estadoNuki = _modulo.Nuki is { } nukiEstado ? await nukiEstado.EstadoAsync(sociedad) : new EstadoNuki(null, []);
             if (carga != _cargas) return;
+            _estadoNuki = estadoNuki;
 
             _reglas = reglas;
             _activos = activos;
@@ -1196,8 +1324,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         {
             var r = await importador.ImportarAsync(_s.Trabajo.IdSociedad, _s.Actor, f.Desde, f.Hasta);
             if (!r.EsCorrecto) { Aviso("No se ha importado", Errores(r), null); return; }
-            await CargarAsync();
             var res = r.Valor;
+            // Los códigos de Nuki se ponen al día con lo importado (anuladas, fechas cambiadas, caducados); lo que pase va en la información (integraciones/nuki).
+            if (_modulo.Nuki is { } nuki) res = await nuki.TrasImportarAsync(_s.Trabajo.IdSociedad, res);
+            await CargarAsync();
             var (queHacer, destino) = PasoSiguiente(res);
             if (queHacer is null && res.Incidencias.Count == 0) { _modulo.Avisar(res.Resumen + (res.Informacion.Count > 0 ? " " + string.Join(" ", res.Informacion) : "")); return; }
             var detalles = new List<string>();

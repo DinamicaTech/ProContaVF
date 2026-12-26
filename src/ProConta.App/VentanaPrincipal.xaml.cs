@@ -371,6 +371,9 @@ public partial class VentanaPrincipal : Window
         // Web de huéspedes (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped): enlace de cobro de la tasa, envío por Avaibook y cobros de PayPal.
         _facturacion.WebHuespedes = _webHuespedes = new ProConta.Facturacion.Ventas.ServicioWebHuespedes(bd, clienteAvaibook, autorizador,
             acortador: new ProConta.Facturacion.Ventas.AcortadorEnlacesHttp(Http), consulta: new ProConta.Facturacion.Ventas.ConsultaPagosWebHttp(Http));
+        // Nuki (integraciones/nuki): código de acceso de cada reserva en la cerradura de su piso, su envío por Avaibook y su puesta al día al importar.
+        var nuki = new ProConta.Facturacion.Ventas.ServicioNuki(bd, new ProConta.Facturacion.Ventas.ClienteNukiHttp(Http), clienteAvaibook, autorizador);
+        _facturacion.Nuki = nuki;
         _facturacion.HtmlAPdfApaisado = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(297, 210, 10, 10, 10, 10));
         _facturacion.ImpuestoTuristicoActualizado += () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); };
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
@@ -661,7 +664,7 @@ public partial class VentanaPrincipal : Window
             AbrirParametros(ProConta.Contabilidad.UI.Plantillas.ProveedorPlantillasAsiento.ClaveProveedor);
         };
         var mantenimiento = new ServicioMantenimiento(
-            new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook, selectorTerceros))
+            new IProveedorMantenimiento[] { general, new ProConta.Mantenimiento.UI.Atajos.ProveedorAtajosTeclado(new ProConta.Mantenimiento.Atajos.RepositorioAtajosTeclado(bd)) }.Concat(proveedoresOrganizacion).Concat(ProveedoresFacturacion.Todos(bd, cuentas)).Concat(ProveedoresVentasConVistas(bd, ventas, clienteAvaibook, selectorTerceros, nuki))
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd, Catastro)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
@@ -1361,8 +1364,8 @@ public partial class VentanaPrincipal : Window
     /// agrupada por origen, frase que resume la regla y cuatro apartados, sobre los mismos datos del proveedor de la tabla.
     /// </summary>
     private static IEnumerable<IProveedorMantenimiento> ProveedoresVentasConVistas(IBaseDatos bd, ProConta.Facturacion.Ventas.ServicioVentas ventas,
-        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook, ISelectorTerceros terceros) =>
-        ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
+        ProConta.Facturacion.Ventas.IClienteAvaibook avaibook, ISelectorTerceros terceros, ProConta.Facturacion.Ventas.ServicioNuki? nuki) =>
+        ProConta.Facturacion.Ventas.ProveedoresVentas.Todos(bd, ventas, avaibook, nuki).Select(p => p is ProConta.Facturacion.Ventas.ProveedorReglasVenta reglas
             ? new ProConta.Facturacion.UI.ReglasVenta.ProveedorReglasVentaConVista(reglas, terceros) : p);
 
     private void AbrirParametros(string? clave = null, object? registro = null)

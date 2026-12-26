@@ -498,6 +498,26 @@ public sealed class ServicioNuki
             _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarCodigoNukiAsync(s, v.IdVentaPorFacturar, codigo, idAutorizacion); return true; });
     }
 
+    /// <summary>
+    /// Tras importar de Avaibook: pone al día los códigos de Nuki y añade a la información de la importación lo que ha cambiado o por qué no ha podido.
+    /// Nunca falla: si Nuki no responde, se vuelve a intentar en la siguiente importación.
+    /// </summary>
+    public async Task<ResultadoImportacionAvaibook> TrasImportarAsync(string idSociedad, ResultadoImportacionAvaibook importacion, CancellationToken cancelacion = default)
+    {
+        string? texto;
+        try
+        {
+            var r = await MantenerAsync(idSociedad, cancelacion);
+            texto = r.EsCorrecto ? r.Valor.Texto
+                : $"No he podido poner al día los códigos de Nuki: {r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora} Se volverá a intentar en la próxima importación.".Trim();
+        }
+        catch (Exception ex) when (ex is ExcepcionDatos or InvalidOperationException or HttpRequestException)
+        {
+            texto = "No he podido poner al día los códigos de Nuki: " + (ex is ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message) + " Se volverá a intentar en la próxima importación.";
+        }
+        return texto is null ? importacion : importacion with { Informacion = [.. importacion.Informacion, texto] };
+    }
+
     private static bool Igual(DateTime? a, DateTime b) => a is DateTime x && Math.Abs((x - b).TotalMinutes) < 1;
 
     // ---------- comunes ----------
