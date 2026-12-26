@@ -482,7 +482,7 @@ public static class MigracionesVentas
             new("CerradurasNuki", "IdActivo", "Piso (activo) donde está la cerradura: sus reservas reciben el código en ella. Vacío, no se usa."),
             new("CerradurasNuki", "Teclado", "La cerradura tiene el Keypad emparejado (sin él no admite códigos), según la última lectura."),
             new("CerradurasNuki", "FechaLectura", "Cuándo se leyó de Nuki por última vez."),
-            new("VentasPorFacturar", "IdAutorizacionNuki", "Id de la autorización de Nuki con el código de acceso de esta estancia; vacío, el código se apuntó a mano o ya se borró en Nuki."),
+            new("VentasPorFacturar", "IdAutorizacionNuki", "Id de la autorización de Nuki con el código de acceso de esta estancia; vacío, el código se apuntó a mano o ya se borró en Nuki; «?», Nuki aceptó el código pero aún no había dado su id (se busca al poner al día los códigos)."),
         ],
     };
 }
