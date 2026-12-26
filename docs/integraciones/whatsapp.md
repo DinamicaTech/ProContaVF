@@ -1,18 +1,24 @@
 ---
-title: Integración con Whatsapp
-depends_on: [correo/recepcion, correo/envio, documentos, terceros/contactos, facturacion/contratos, norma43/remesas, terceros/roles/mandato-sepa]
-status: idea
+title: WhatsApp
+depends_on: [integraciones, plataforma/mantenimiento/conexion-aws, plataforma/mantenimiento/estado-conexion-integraciones, correo/recepcion, correo/envio, documentos, terceros/contactos, facturacion/contratos, norma43/remesas, terceros/roles/mandato-sepa]
+status: draft
 threads:
   - 2026-11-24 10:01 · Valorar la integración con WhatsApp | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJXpa4WaUhKrEnujzqPQJ6G
+  - 2026-12-26 21:05 · Desarrollar la integración con WhatsApp | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GJXpa4WaUhKrEnujzqPQJ6G
 ---
 ## Summary
 Usar WhatsApp como segundo canal, además del correo, con un número por sociedad: recibir documentos (facturas, contratos…) que entran al programa igual que los que llegan por correo, y enviar a los clientes avisos con plantillas aprobadas por WhatsApp (subida del alquiler por IPC/IRAV, recibo devuelto, certificado de alquiler para el empadronamiento, mandato SEPA, copia del contrato).
-**Valoración (2026-11-24):** viable con la plataforma oficial de WhatsApp Business (API de Meta). El envío es la parte sencilla: el programa llama a la API y no necesita nada más. La recepción necesita un intermediario en la nube, porque WhatsApp entrega los mensajes a una dirección pública (webhook) y ProContaVF es un programa de escritorio. Al documento recibido le falta el ejercicio, que en el correo da el buzón; se deduciría de la fecha del documento. Decidido (2026-11-24): envío y recepción a la vez, intermediario propio en AWS, un número nuevo por sociedad, avisos por el canal preferido del cliente y ejercicio por la fecha del documento. Sigue siendo una idea hasta que el propietario la pase a borrador o la ejecute.
+**Valoración (2026-11-24):** viable con la plataforma oficial de WhatsApp Business (API de Meta). El envío es la parte sencilla: el programa llama a la API y no necesita nada más. La recepción necesita un intermediario en la nube, porque WhatsApp entrega los mensajes a una dirección pública (webhook) y ProContaVF es un programa de escritorio. Al documento recibido le falta el ejercicio, que en el correo da el buzón; se deduciría de la fecha del documento. Decidido (2026-11-24): envío y recepción a la vez, intermediario propio en AWS, un número nuevo por sociedad, avisos por el canal preferido del cliente y ejercicio por la fecha del documento. 
+
+**En desarrollo (2026-12-26), en cuatro entregas con su PR y su validación:** (1) conexión por sociedad en Parámetros y tablas › Integraciones › «WhatsApp», intermediario en la cuenta de AWS de la sociedad, instalado desde el programa, y envío de prueba; (2) recepción de documentos por el camino del correo (números autorizados, facturas a Compras, el resto a «Por clasificar», respuesta por WhatsApp); (3) avisos a clientes con plantillas aprobadas por Meta y por el canal preferido del cliente: recibo devuelto, revisión IPC/IRAV, mandato SEPA y copia del contrato; (4) certificado de alquiler para el empadronamiento (facturacion/contratos/certificado-empadronamiento). Para empezar, solo la sociedad de los alquileres.
 
 ## Decisions
 - 2026-11-24 10:01 · Creado como idea en el laboratorio, a petición del propietario.
 - 2026-11-24 10:16 · Respuestas del propietario: envío y recepción se hacen a la vez (no por fases); la recepción usa un intermediario propio en AWS (una función que recibe el webhook de WhatsApp, descarga el fichero y lo guarda en un almacén del que el programa lo recoge al sondear), sin proveedor de WhatsApp de por medio; el ejercicio del documento recibido es el de la fecha de factura reconocida, si no el de la fecha de creación del PDF y si no el de la fecha del mensaje, y el operador lo puede corregir en «Por clasificar»; cada aviso se define una vez y va por el canal preferido del cliente (correo o WhatsApp); cada sociedad tiene un número nuevo dedicado solo a la API.
 - 2026-11-24 10:17 · La conexión de AWS que usaría el intermediario se llevará a Parámetros y tablas › Integraciones: borrador plataforma/mantenimiento/conexion-aws.
+
+- 2026-12-26 21:05 · Sale del laboratorio para ejecutarse (propietario 2026-12-26 20:40): ahora es integraciones/whatsapp, en borrador hasta validar sus entregas.
+- 2026-12-26 21:05 · Desglose acordado con el propietario (respuestas de las 21:01): para empezar, solo la sociedad de los alquileres; el cliente acepta recibir WhatsApp con una casilla en su teléfono que marca el operador (sin mensaje de alta); al principio solo el número del propietario puede enviar documentos; el certificado de empadronamiento se hace en este mismo hilo como entrega 4. Para verificarse como desarrollador en Meta vale el móvil personal del propietario, que no es el número de la sociedad; para la sociedad se valora la coexistencia con el número que ya usa en WhatsApp Business (si no, uno nuevo, como se decidió el 2026-11-24 10:16).
 
 ## Debate
 - **Qué WhatsApp.** La aplicación WhatsApp Business del móvil no tiene API. Para integrarlo hace falta la plataforma WhatsApp Business (API en la nube de Meta): una cuenta de empresa verificada en Meta y un número de teléfono por sociedad dado de alta en ella. Meta deja ya, con condiciones, usar el mismo número en la aplicación del móvil y en la API («coexistencia»); hay que confirmarlo al darlo de alta. La conexión de cada sociedad (identificador del número y token de acceso, cifrado en la BD como las credenciales de AWS) va en Parámetros y tablas › Integraciones › WhatsApp, según la regla «Integraciones».
@@ -45,3 +51,9 @@ Usar WhatsApp como segundo canal, además del correo, con un número por socieda
 - 2026-11-24 10:16 · answer: ¿Qué fecha decide el ejercicio? → A, fecha reconocida de la factura, si no la de creación del PDF y si no la del mensaje, corregible en «Por clasificar».
 - 2026-11-24 10:16 · answer: ¿Los avisos solo por WhatsApp o también por correo? → A, cada aviso se define una vez y va por el canal preferido del cliente.
 - 2026-11-24 10:16 · answer: ¿Qué número usa cada sociedad? → A, un número nuevo dedicado solo a la API.
+- 2026-12-26 20:40 · Ya puedes pasar este nodo a integraciones y comenzar el desarrollo.
+- 2026-12-26 21:01 · 1. A
+- 2026-12-26 21:01 · answer: ¿Para qué sociedades? → A, solo la de los alquileres para empezar.
+- 2026-12-26 21:01 · answer: ¿Cómo acepta el cliente? → A, casilla en su teléfono que marca el operador.
+- 2026-12-26 21:01 · answer: ¿Qué números envían documentos? → A, solo el del propietario al principio.
+- 2026-12-26 21:01 · answer: ¿Certificado de empadronamiento en este hilo? → A, sí, como entrega 4.
