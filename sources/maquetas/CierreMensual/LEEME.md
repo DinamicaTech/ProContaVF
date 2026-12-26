@@ -1,0 +1,3 @@
+# ProConta · Cierre mensual (maqueta)
+
+`proconta-cierre-mensual.html`: maqueta de la idea `creative-lab/cierre-mensual-guiado` (hilo «Proponer el cierre mensual guiado»). Pantalla Contabilidad › Cierre mensual: rejilla de 12 meses por 14 puntos de comprobación, lista del mes elegido con lo que falta y el acceso a la pantalla que lo resuelve, «Dar por bueno con una nota…» en el menú contextual del punto, «Marcar el mes como revisado» y el estado «Cambiado tras revisar». La franja de arriba simula el aviso al grabar un asiento en un mes ya revisado. Versión 1 del 2026-12-26, con sus propuestas confirmadas por el propietario el 2026-12-26 11:46; datos ficticios. Publicada en https://claude.ai/artifact/F5s1FQR89bYAZi7Hse4xUT.
