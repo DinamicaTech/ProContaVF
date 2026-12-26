@@ -80,3 +80,4 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-12 13:19 · El fichero N43 se carga a principios del mes siguiente, por lo que debería aceptar una devolución pese a no tener el cargo en N43.
 - 2026-12-12 14:30 · en terceros no tengo una visual de los recibos emitidos, devueltos, etc.
 - 2026-12-13 11:00 · Derivado de facturacion/cobros-cliente: marcar como devuelto desde la ficha del cliente.
+- 2026-12-26 12:18 · Derived from terceros/roles: el deudor de cada recibo es el titular de la cuenta del cliente; su nombre se guarda en el recibo.

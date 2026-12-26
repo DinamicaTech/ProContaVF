@@ -1,6 +1,6 @@
 ---
 title: Pantallas de terceros
-depends_on: [terceros/tercero, terceros/roles, terceros/roles/mandato-sepa, terceros/contactos, terceros/perfiles-notas, plataforma/contenedor, contabilidad/mayor, contabilidad/cuenta-contable, plataforma/ui-base, facturacion/pantallas, compras/pantallas]
+depends_on: [terceros/tercero, terceros/roles, terceros/roles/mandato-sepa, terceros/contactos, terceros/perfiles-notas, plataforma/contenedor, contabilidad/mayor, contabilidad/cuenta-contable, plataforma/ui-base, facturacion/pantallas, compras/pantallas, facturacion/remesas-sepa]
 threads:
   - 2026-10-28 12:30 · Carga de requisitos | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GRNMH95h9tnQp4dmEPHmw1w
   - 2026-10-29 10:15 · Validar prototipos de pantallas principales | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GGPu88XoVeXWyHsuxbrF2kK
@@ -12,6 +12,7 @@ threads:
   - 2026-11-30 18:40 · Eliminar y fusionar fichas de terceros | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G6CJhUugKtn6qiQEjYWzDDj
   - 2026-12-01 19:47 · Maquetar compras y ventas en terceros | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GFrZV7Smsgp5W6DgpTPQYXQ
   - 2026-12-15 20:12 · NIF con letra y 347 completo | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G2aVkkWfEZ3JPuKk8qcFnD4
+  - 2026-12-26 12:25 · Indicar el titular del IBAN en terceros | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GMcsnfpWGLZqu3GNXhBQft3
 mockups:
   - 2026-12-01 19:52 · Ventas y Compras de la ficha de terceros (v1) | https://claude.ai/artifact/AGM6mAwQfTbRefUfrevzcB | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GFrZV7Smsgp5W6DgpTPQYXQ | mockups/terceros-ventas-compras.png
 ---
@@ -118,6 +119,11 @@ El pie de la ficha lleva «Cancelar» y «Guardar» a la derecha, como el resto 
 - 2026-12-13 20:06 · Derived from contabilidad/modelos-tributarios/certificados: botón «Certificados de <año>» en la pestaña Documentos de la ficha, con los tipos que corresponden al tercero.
 - 2026-12-15 23:35 · Derived from tareas: una ventana común «Buscar tercero» que usen todos los selectores de terceros, y la pestaña «Tareas» en la ficha.
 - 2026-12-15 20:40 · Derived from terceros/tercero: al salir del campo NIF de la ficha, la letra de control de un DNI o NIE español que no la lleva.
+- 2026-12-26 12:18 · Vamos a fusionar la pestaña 'Identidad' con la de 'Contacto' ya que tenemos espacio de sobra en la primera y resulta más cómodo ver de un vistazo el nombre, domicilio, teléfono, email.
+- 2026-12-26 12:23 · answer: nombre de la pestaña que junta Identidad y Contacto → «'Tercero'»; ¿maqueta antes? → «Directamente»
+- 2026-12-26 12:24 · Cuando acabes, fusiona y actualiza producción
+- 2026-12-26 12:18 · Derived from terceros/roles: campo «Titular de la cuenta» y «Nuevo titular…» junto al IBAN del cliente en la pestaña Roles.
+- 2026-12-26 12:18 · Derived from terceros/tercero: «Duplicar» en el menú contextual del buscador y fecha de nacimiento de los particulares en la ficha.
 
 ## Hand-over
 - 2026-11-01 10:46 · Hecho: buscador, ficha completa con sus diez pestañas, motores y pruebas (147 sin BD y 204 con Access, todas superadas), compilado en `C:\Docs\Codigo\ProContaVF-build` con la BD de prueba `capturas-terceros\prueba-terceros.accdb` (operador «capturas» sin contraseña) y capturas a 2560×1440 en la misma carpeta. Pendiente: validación del propietario (cuadros de mensaje, arrastre de perfiles y foco tras el CP, que solo se comprueban a mano); la BD real está en la versión 1 del esquema y necesita el ActualizadorEsquema (con `--origen-formas-pago`) antes de abrirla con esta versión; Ventas, Compras, Contabilidad y Documentos llegan con sus áreas.

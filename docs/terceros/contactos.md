@@ -27,6 +27,7 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 - 2026-11-01 10:46 · Derived from terceros/pantallas: guardar las relaciones con vigencia dentro de la ficha y elegir la otra parte con el buscador modal.
 - 2026-11-01 12:49 · De todas formas, la idea sería migrar los datos de forma que no haya que hacer revisión manual de cada ficha.
 - 2026-11-01 15:48 · Bueno, estos 59 'teléfonos' era una forma de indicar el inmueble que tienen alquilado. Ahora ya lo haremos mediante los contratos de activos, por lo que ya está bien lo que propones.
+- 2026-12-26 12:18 · Derived from terceros/roles: tipo de relación «Titular de la cuenta» entre el titular del IBAN y el cliente.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: datos de contacto, contactos libres y resolución de destinatarios, con pruebas. Pendiente: relaciones persona-organización con vigencia (RelacionesContactos, RF-TER-11), que llegarán con terceros/pantallas; la pastilla de destinatarios y el botón Enviar email son de pantalla.

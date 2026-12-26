@@ -64,6 +64,10 @@ Ente Tercero: identidad estable (IdTercero) de persona física, jurídica o enti
 - 2026-12-16 17:41 · Ok a todo.
 - 2026-12-16 17:41 · Q1 a)
 - 2026-12-16 18:08 · Validado
+- 2026-12-26 12:18 · En la búsqueda de terceros, un contextual 'Duplicar', que clonará el tercero con un '(copia)' delante de nombre y apellidos y abrirá la ficha para su edición
+- 2026-12-26 12:18 · En el caso de un particular, falta poder introducir la fecha de nacimiento
+- 2026-12-26 12:23 · answer: ¿se copia el NIF al duplicar? → «No se copia»
+- 2026-12-26 12:18 · Derived from terceros/roles: el titular del IBAN de un cliente cuenta como uso al eliminar y pasa a la ficha buena al fusionar.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: ente, repositorio y pruebas (reglas por tipo, nombre calculado, NIF solo al cambiar, NIF repetido sin fusión, ficha completa en una transacción, conflicto de versión, nada a medias ante un error, filas antiguas con versión 0 tras migrar). Pendiente: importación con mapas de origen (MapasOrigenTerceros, implantacion), instantánea fiscal en documentos emitidos (facturación) y baja de terceros.
