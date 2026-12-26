@@ -33,3 +33,4 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: datos de contacto, contactos libres y resolución de destinatarios, con pruebas. Pendiente: relaciones persona-organización con vigencia (RelacionesContactos, RF-TER-11), que llegarán con terceros/pantallas; la pastilla de destinatarios y el botón Enviar email son de pantalla.
 - 2026-11-01 10:46 · Hecho: relaciones persona-organización con vigencia, con pruebas. Pendiente: el botón Enviar email, que llega con el correo.
+2026-12-26 21:05 · Derived from integraciones/whatsapp: el teléfono de un dato de contacto indica si es un móvil con WhatsApp y si el cliente ha aceptado recibir mensajes por WhatsApp (casilla que marca el operador), y el tercero tiene un canal preferido para los avisos (correo o WhatsApp).
