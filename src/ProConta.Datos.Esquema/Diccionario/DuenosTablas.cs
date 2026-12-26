@@ -67,6 +67,7 @@ public static class DuenosTablas
         Asignar("facturacion", "facturacion/reservas/compensacion-comision/pantalla", "RepartosComision");
         Asignar("facturacion", "facturacion/reservas/impuesto-turistico", "ImpuestoTuristicoTarifas", "ImpuestoTuristicoSemestres");
         Asignar("facturacion", "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped", "ConexionesWebHuespedes");
+        Asignar("facturacion", "integraciones/nuki", "ConexionesNuki", "CerradurasNuki");
         Asignar("facturacion", "facturacion/verifactu", "VeriFactuConfiguracion", "VeriFactuEnvios", "VeriFactuLotesEnvio", "VeriFactuRespuestas");
         Asignar("compras", "compras/factura-compra", "FacturasCompra", "DesglosesFacturaCompra", "TextosClaveCompra");
         Asignar("compras", "compras/reconocimiento", "ConfiguracionReconocimientoFacturasCompra", "PlantillasReconocimientoCompra");

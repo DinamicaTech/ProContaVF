@@ -26,6 +26,13 @@
                   ToolTip="{Binding Planning.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="{Binding Planning.Listado.TextoTasaMetalico}" Command="{Binding Planning.Listado.TasaMetalicoCommand}"
                   ToolTip="{Binding Planning.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
+        <Separator Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CrearCodigoAcceso}" Header="Crear el código de acceso" Command="{Binding Planning.Listado.CrearCodigoAccesoCommand}"
+                  Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaCrearCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarCodigoAcceso}" Header="Enviar el código de acceso al huésped…" Command="{Binding Planning.Listado.EnviarCodigoAccesoCommand}"
+                  Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaEnviarCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
         <Separator />
         <MenuItem Header="Copiar el teléfono" Command="{Binding Planning.Listado.CopiarTelefonoCommand}" ToolTip="Copia el teléfono del titular, para llamarle o escribirle" />
         <MenuItem Header="Ver en el calendario" Command="{Binding Planning.VerEnCalendarioCommand}" ToolTip="Abre la pestaña «Calendario» en el mes de la entrada, con esta reserva elegida" />

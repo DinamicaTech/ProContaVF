@@ -9,7 +9,7 @@ internal static class RepositorioVentas
     private const string Columnas =
         "v.IdVentaPorFacturar, v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia, v.FechaFin, v.Cantidad, v.Importe, " +
         "v.Comision, v.TipoIva, v.CausaExencion, v.Descripcion, v.Referencia, v.Titular, v.EmailTitular, v.TelefonoTitular, " +
-        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.CodigoAcceso, v.CodigoAccesoEnviado, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
+        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.CodigoAcceso, v.CodigoAccesoEnviado, v.IdAutorizacionNuki, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
         "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, " +
         "f.EstadoFactura AS EstadoFacturaEnlazada, f.NumeroFactura AS NumeroFacturaEnlazada";
 
@@ -53,6 +53,7 @@ internal static class RepositorioVentas
             TasaEnMetalico = r.Logico("TasaEnMetalico"),
             CodigoAcceso = r.Texto("CodigoAcceso")?.Trim(),
             CodigoAccesoEnviado = r.FechaNula("CodigoAccesoEnviado"),
+            IdAutorizacionNuki = r.Texto("IdAutorizacionNuki")?.Trim() is { Length: > 0 } nuki ? nuki : null,
             HoraLlegada = r.Texto("HoraLlegada")?.Trim(),
             Anulada = r.Logico("Anulada"),
             MotivoAnulacion = r.Texto("MotivoAnulacion"),
@@ -171,6 +172,22 @@ internal static class RepositorioVentas
     /// </summary>
     public static Task GuardarEnvioCodigoAccesoAsync(ISesionDatos s, int id, DateTime? cuando) =>
         s.EjecutarAsync("UPDATE VentasPorFacturar SET CodigoAccesoEnviado = ? WHERE IdVentaPorFacturar = ?", cuando, id);
+
+    /// <summary>
+    /// Guarda el código de acceso creado en Nuki y el id de su autorización (integraciones/nuki), sin tocar nada más ni la versión. Si el código cambia, la
+    /// marca de enviado se borra, como al escribirlo a mano.
+    /// </summary>
+    public static Task GuardarCodigoNukiAsync(ISesionDatos s, int id, string? codigo, string? idAutorizacion) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET CodigoAccesoEnviado = IIf(CodigoAcceso = ?, CodigoAccesoEnviado, Null), CodigoAcceso = ?, IdAutorizacionNuki = ? WHERE IdVentaPorFacturar = ?",
+            Recortar(codigo, 10) ?? "", Recortar(codigo, 10), Recortar(idAutorizacion, 40), id);
+
+    /// <summary>Quita el id de la autorización de Nuki (ya borrada allí) sin tocar el código ni nada más (integraciones/nuki).</summary>
+    public static Task QuitarAutorizacionNukiAsync(ISesionDatos s, int id) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET IdAutorizacionNuki = Null WHERE IdVentaPorFacturar = ?", id);
+
+    /// <summary>Las ventas de la sociedad con autorización de Nuki, en cualquier estado (integraciones/nuki).</summary>
+    public static Task<IReadOnlyList<VentaPorFacturar>> ListarConNukiAsync(ISesionDatos s, string idSociedad) =>
+        s.ConsultarAsync($"SELECT {Columnas} FROM {Desde} WHERE v.IdSociedad = ? AND v.IdAutorizacionNuki IS NOT NULL AND v.IdAutorizacionNuki <> ''", Mapear, idSociedad);
 
     /// <summary>Guarda la hora de llegada («HH:mm» o null) sin tocar nada más ni la versión.</summary>
     public static Task GuardarHoraLlegadaAsync(ISesionDatos s, int id, string? hora) =>
