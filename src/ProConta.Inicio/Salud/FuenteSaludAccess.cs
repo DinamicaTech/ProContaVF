@@ -43,6 +43,9 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
 
     public Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => ModelosInicio.LeerAsync(bd, idSociedad, c);
 
+    public Task<ProConta.Facturacion.Ventas.SaludCerradurasNuki?> CerradurasNukiAsync(string idSociedad, CancellationToken c = default) =>
+        ProConta.Facturacion.Ventas.ServicioCerradurasNuki.SaludAsync(bd, idSociedad, DateTime.Now, c);
+
     public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, reloj: new RelojFijoSalud(hoy)).SinPersonasAsync(idSociedad);
 

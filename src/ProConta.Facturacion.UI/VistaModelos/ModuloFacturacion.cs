@@ -127,6 +127,16 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Pide un texto de una línea (título de sección, nombre de tipo); null si se cancela.</summary>
     string? PedirTexto(string titulo, string explicacion, string etiqueta, string actual, string textoAceptar, int maximo) => null;
 
+    /// <summary>
+    /// «Nuevo código…» de la pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras): cerradura (o todas), nombre hasta 20, desde, hasta (vacío, sin fin),
+    /// días, horas y el código al azar, que se puede cambiar. <paramref name="validar"/> dice lo que no vale; null si se cancela.
+    /// </summary>
+    CodigoLibreNuki? PedirCodigoNuki(IReadOnlyList<(string Id, string Nombre)> cerraduras, string codigo, Func<IReadOnlyList<string>, string> otroAlAzar,
+        Func<CodigoLibreNuki, IReadOnlyList<ProConta.Nucleo.Resultados.Error>> validar, DateTime hoy) => null;
+
+    /// <summary>«Cambiar fechas…» de un código de Nuki: desde y hasta con su hora (Madrid); sin fin solo si <paramref name="permiteSinFin"/>; null si se cancela.</summary>
+    (DateTime Desde, DateTime? Hasta)? PedirFechasCodigoNuki(string titulo, string explicacion, DateTime desde, DateTime? hasta, bool permiteSinFin) => null;
+
     /// <summary>Tipo de contrato nuevo: nombre y tipo en que se basa (null: solo con Título, Reunidos y Manifiestan); null si se cancela.</summary>
     (string Nombre, int? IdBase)? PedirTipoNuevo(IReadOnlyList<ProConta.Facturacion.Contratos.TipoContrato> tipos, ProConta.Facturacion.Contratos.TipoContrato? actual) => null;
 }
@@ -392,6 +402,13 @@ public sealed class ModuloFacturacion
     {
         AbrirVentas();
         _ventas?.MostrarPendientesDeTodosLosEjercicios();
+    }
+
+    /// <summary>Abre Ventas por facturar en la pestaña «Cerraduras» (avisos de las cerraduras Nuki en Inicio, integraciones/nuki/gestion-cerraduras).</summary>
+    public void AbrirCerradurasNuki()
+    {
+        AbrirVentas();
+        if (_ventas is not null) _ventas.Pestana = ListadoVentasVM.PestanaCerraduras;
     }
 
     internal void VentasCerrado() => _ventas = null;

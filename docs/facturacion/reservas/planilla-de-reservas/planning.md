@@ -24,6 +24,8 @@ Trae consigo: campos nuevos en la venta (esquema 138), la tasa cobrada en metál
 2026-12-26 15:05 · Menú contextual del planning: Abrir, Ver su factura, Facturar, Copiar y Enviar enlace de cobro, metálico, Copiar el teléfono, Ver en el calendario, Anular/Reactivar, Actualizar. El calendario gana metálico, Copiar el teléfono y «Ver en el planning». Marcar la estancia como exenta sigue en la ficha.
 - 2026-12-26 15:30 · De integraciones/nuki: el menú contextual del planning añade «Crear el código de acceso» y «Enviar el código de acceso al huésped…» (los mismos comandos que el listado); el código creado en Nuki se ve en la columna «Código» y el envío marca «Enviado». Escribir o borrar el código a mano en la celda sigue valiendo: al importar de Avaibook el programa lleva el cambio a Nuki si el código era suyo.
 
+- 2026-12-26 18:05 · Hora de llegada desde Nuki (integraciones/nuki/gestion-cerraduras): al poner al día las cerraduras (al abrir la pestaña «Cerraduras», con «Actualizar de Nuki» y tras cada importación de Avaibook) la hora de Madrid del primer uso del código de Nuki de la reserva desde su día de entrada se escribe en HoraLlegada «HH:mm», solo si está vacía (nunca pisa la escrita a mano) y sin cambiar la versión de la venta.
+
 ## Requirements
 - 2026-12-26 13:08 · 2) Modo planing. Te adjunto lo que estamos haciendo ahora actualmente a mano para que lo puedas replicar.
 - 2026-12-26 13:40 · Ok a preguntar a PayPal al abrir las pestañas y actualizar

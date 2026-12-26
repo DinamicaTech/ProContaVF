@@ -215,6 +215,8 @@ public partial class VentanaPrincipal : Window
                 // Pantallas donde se resuelve cada elemento de la salud de la contabilidad (fase 3).
                 // Ventas por facturar desde la salud y la agenda: las pendientes de todos los ejercicios, como cuenta el aviso.
                 AbrirVentas = () => _facturacion!.AbrirVentasPendientes(),
+                // Avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras): abren la pestaña «Cerraduras».
+                AbrirCerradurasNuki = () => _facturacion!.AbrirCerradurasNuki(),
                 AbrirLineasN43 = () => _lineasN43!.Abrir(),
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),

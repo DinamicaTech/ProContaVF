@@ -29,7 +29,7 @@
     <pc:Atajo Id="VentasPorFacturar.QuitarCliente" Command="{Binding QuitarClienteCommand}" />
   </UserControl.InputBindings>
 
-  <!-- Pestañas interiores (planilla-de-reservas): «Listado», la pantalla de siempre, «Calendario» (entrega 1) y «Planning» (entrega 2) -->
+  <!-- Pestañas interiores (planilla-de-reservas): «Listado», la pantalla de siempre, «Calendario» (entrega 1) «Planning» (entrega 2) y «Cerraduras» (integraciones/nuki/gestion-cerraduras, solo con Nuki) -->
   <TabControl x:Name="Pestanas" SelectedIndex="{Binding Pestana}" BorderThickness="0" Padding="0" SelectionChanged="Pestanas_SelectionChanged">
   <TabItem Header="Listado" ToolTip="Las ventas por facturar en una tabla, con sus filtros y la ficha de la venta elegida">
   <DockPanel>
@@ -283,6 +283,10 @@
   </TabItem>
   <TabItem Header="Planning" ToolTip="Las reservas por atender en una tabla por piso, como la hoja que se rellena a mano: código de acceso, tasa, llegada, notas y lo que queda por hacer">
     <local:VistaPlanningVentas DataContext="{Binding Planning}" />
+  </TabItem>
+  <TabItem Header="Cerraduras" Visibility="{Binding HayNuki, Converter={StaticResource Visible}}"
+           ToolTip="Las cerraduras Nuki de los pisos: estado y batería, códigos de acceso y registro de accesos (sin abrir ni cerrar a distancia)">
+    <local:VistaCerradurasVentas DataContext="{Binding Cerraduras}" />
   </TabItem>
   </TabControl>
 </UserControl>

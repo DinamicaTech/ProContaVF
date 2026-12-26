@@ -31,6 +31,8 @@ Esquema 139 (tablas ConexionesNuki y CerradurasNuki, VentasPorFacturar.IdAutoriz
 
 - 2026-12-26 16:59 · Fusionado sin probar en pantalla por orden del propietario («Ok, de momento fusiona»), PR #533, esquema 139. El nodo sigue en borrador: falta que el propietario pruebe la conexión, crear el código de una reserva, el envío al huésped y la actualización al anular o cambiar fechas.
 
+- 2026-12-26 18:05 · Llamadas nuevas para integraciones/nuki/gestion-cerraduras (esquema 140): `IClienteNuki` lee también el estado de cada cerradura en GET /smartlock (state, doorState, serverState, batteryCharge, batteryCritical, keypadBatteryCritical, firmwareVersion, `advancedConfig.autoLock`/`autoLockTimeout`, `config.autoUnlatch`), los días, horas y último uso de cada autorización, y el registro con GET /smartlock/{id}/log (limit hasta 50, fromDate, toDate, authId); y cambia una autorización con POST /smartlock/{id}/auth/{idAuth} mandándola entera (nombre, código, días, horas, fechas y enabled) con lo que cambia encima, porque Nuki borra las fechas que no llegan en el cuerpo (prueba real del 26/12). Un código sin fin se crea sin allowedUntilDate y se cambia con allowedUntilDate null. Nunca /action ni /sync.
+
 ## Requirements
 - 2026-12-26 13:40 · Si podemos integrarnos con Nuki ya sería perfecto.
 - 2026-12-26 13:45 · draft: integrar ProContaVF con Nuki para crear el código de acceso de cada reserva, guardarlo en la reserva y enviarlo al huésped por el chat de Avaibook.
