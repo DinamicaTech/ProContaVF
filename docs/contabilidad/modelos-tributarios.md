@@ -83,3 +83,4 @@ Pantalla Contabilidad › Modelos tributarios (hecha, pendiente de validar por e
 - 2026-12-16 17:21 · La tasa turística forma parte de la base imponible, solo que hasta diciembre están exentas.
 - 2026-12-16 17:22 · Pero la línea de la factura sí tiene asignado el centro de coste
 - 2026-12-16 17:24 · answer: ¿tomar el centro de cualquier otro apunte del asiento cuando la factura no tiene apunte de IVA ni de ingreso? → Ok
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un trimestre dado que sus modelos están presentados. Entrega 1.

@@ -45,3 +45,4 @@ Cuentas virtuales: la casilla «Virtual» de la ficha (`CuentasBancarias.EsVirtu
 - 2026-12-23 18:51 · Necesitaré una marca en Cuentas bancarias para indicar que es una cuenta 'Virtual', de forma que no se tenga en cuenta para los avisos.
 - 2026-12-23 19:12 · Ok, perfecto. Adelante.
 - 2026-12-23 19:54 · Validado. Ya puedes fusionar.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que cada banco tiene extractos importados hasta su último día y sin huecos, que todos sus movimientos tienen asiento y que su saldo contable cuadra con el del extracto a fin de mes, con el detalle de lo que falta. Entrega 1.

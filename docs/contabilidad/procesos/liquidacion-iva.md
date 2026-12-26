@@ -51,6 +51,7 @@ Hecho y validado por el propietario (PR #84; lo presentado, pendiente de validar
 - 2026-11-18 15:10 · Derived from contabilidad/modelos-tributarios: al confirmar un trimestre, ofrecer «Presentar el 303…» (y en el 4T también el 390), que abre Modelos tributarios con ese periodo marcado.
 - 2026-11-30 09:56 · Derived from contabilidad/procesos/regularizacion-bienes-inversion: la liquidación del 4T salda en la 4729 también la regularización de los bienes de inversión.
 - 2026-12-03 18:15 · Derived from contabilidad/procesos/regularizacion-bienes-inversion/venta-bien-inversion: la comprobación de la 4729 del 4T no cuenta las ventas de bienes de inversión, que van contra la 472.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un trimestre dado que su IVA está liquidado. Entrega 1.
 
 ## Hand-over
 - 2026-11-16 10:20 · Hecho en la rama claude/liquidacion-iva: cálculo, servicio, esquema 56, excepción del motor, permiso, pantalla y destino de la salud de Inicio, con pruebas sin BD (`LiquidacionIvaTests`) y contra Access (`LiquidacionIvaAccessTests`). Validado el 2026-11-16 10:28. Pendiente en producción: comprobar que la actividad «General» está en prorrata antes de liquidar.

@@ -69,6 +69,7 @@ Programaciones con cadencia y ancla de día, generación por lotes idempotente p
 - 2026-12-26 10:44 · Necesitaré un contextual en la factura(s) programadas seleccionada(s) que me permita modificar la fecha programada en bloque.
 - 2026-12-26 10:47 · También las siguientes (respuesta a «¿El cambio mueve solo la próxima emisión o también las siguientes?»)
 - 2026-12-23 20:25 · Derived from facturacion/contratos/baja-de-contrato: confirmar la baja de un contrato pone la fecha final a su programada y puede generar en borrador una última cuota prorrateada por días (un solo vencimiento, líneas prorrateadas y periodo hasta la víspera de la baja); la plantilla de la programada no cambia.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que sus facturas programadas están emitidas y enviadas, con las que faltan. Entrega 1.
 
 ## Hand-over
 - 2026-11-04 18:50 · Hecho: dominio, calendario, servicio, lotes y migración `20261104_1820_FACTURAS_PROGRAMADAS`; editor con «Periódica» y «Programación», sección de programadas, «Generar programadas…» y «Programar…» en Facturas; pruebas sin BD y contra Access en verde; la copia de pruebas actualizada a la versión 15. Pendiente: revisión en pantalla y validación del propietario; envío automático con correo/envio y PDF; conversión de las programadas del ERP (implantacion/migracion-erp).

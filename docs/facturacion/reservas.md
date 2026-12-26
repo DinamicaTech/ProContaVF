@@ -149,6 +149,7 @@ threads:
 - 2026-12-15 18:22 · Hazlo ahora y fusiona y así ya pruebo lo definitivo
 - 2026-12-15 20:25 · Validado
 - 2026-12-15 23:35 · Derived from tareas: el cliente y el acreedor de la regla de venta se eligen en la ventana común «Buscar tercero».
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que las reservas con salida en él están facturadas, con las que faltan. Entrega 1.
 
 ## Hand-over
 - 2026-12-14 10:04 · Hecho y fusionado sin probar en pantalla (PR #386, OK del propietario a fusionar para que impuesto-turistico ponga el botón «Importar ficheros de Avaibook…»): parte de viajeros, documento en la ficha del huésped, facturas emitidas sin VeriFactu completadas y F1 por encima de 400 €; 84/84 pruebas. Pendiente de validar en pantalla cuando exista el botón: cargar el parte en una copia de producción y revisar el resumen, unas fichas y unas facturas (historial, documento, tipo). Pendiente también: cruzar por el Id de Avaibook y guardar los menores cuando impuesto-turistico tenga sus campos.

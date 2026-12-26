@@ -48,3 +48,4 @@ Detección de Compras (desde el 2026-12-11 sin pantalla propia: se ve en Compras
 - 2026-11-29 10:20 · Derived from usabilidad: Facturas recurrentes pendientes seleccionan como Windows, sin casilla de marca, con la selección común de la tabla (plataforma/ui-base).
 - 2026-12-04 20:30 · Derived from compras/facturas-pendientes-desde-banco: ofrecer la lista de proveedores con facturas recurrentes pendientes para marcar como «recurrente» sus cargos del banco.
 - 2026-12-11 11:40 · Derived from compras/facturas-pendientes-desde-banco: sus periodos se enseñan en Compras › «Facturas pendientes» (vista «Recurrentes») en lugar de en una pantalla propia.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que han llegado las facturas periódicas esperadas en él, con las que faltan. Entrega 1.

@@ -265,6 +265,7 @@ Integridad referencial: el esquema 83 crea las relaciones que faltaban (`Migraci
 - 2026-12-23 19:30 · Derived from norma43/bancos: esquema 134 con la columna CuentasBancarias.EsVirtual (cuenta bancaria virtual) y las ficticias ya marcadas.
 - 2026-12-23 20:25 · Derived from facturacion/contratos/baja-de-contrato: esquema 135 con los tipos de contrato de baja, el contrato de origen y la tabla ContratosAlquilerBajas.
 - 2026-12-23 20:30 · Derived from plataforma/automatizaciones: esquema 136 con los avisos por acción, la clave de respuesta de lo preparado y el permiso de los remitentes para ejecutar automatizaciones por correo.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: tabla nueva para los meses revisados (sociedad, ejercicio, mes, operador y fecha) y los puntos dados por buenos a mano con su nota. Entrega 1.
 
 ## Hand-over
 - 2026-11-01 09:30 · Hecho: diagnóstico, actualizador con copia verificada, comprobación previa y parámetros, registro de intentos, migraciones idempotentes (catálogo en la versión 7), diccionario en `diccionario/`, copia sin datos y la maestra 0.24 del desarrollo anterior registrada como referencia estructural. Pendiente: «crear la maestra desde cero» se cubre con `copia-estructura` (estructura de la versión 1 sin datos), no con DDL desde cero; script de instalación en el servidor (plataforma/entrega); descripciones de campo que faltan en la maestra actual (se pueden tomar de la referencia 0.24).

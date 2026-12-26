@@ -37,3 +37,4 @@ La factura de comisión de una plataforma (Airbnb, Booking) se compensa en Venta
 - 2026-12-20 20:45 · No me acuerdo cómo acabó este desarrollo. La idea era que al facturar, se fuesen compensando las facturas de las comisiones del proveedor (AirBnB, Booking, ...), pero si miro la 4100236 (AirBnb), solo veo las facturas que nos ha hecho ese proveedor, no las compensaciones
 - 2026-12-20 20:56 · Ok, adelante
 - 2026-12-21 10:00 · Derived from facturacion/reservas/compensacion-comision/pantalla: la exportación de la factura de comisión ya no la compensa; el asiento lleva un apunte de la 430 por factura de venta con su número; deshacer la compensación y sustituir las antiguas en un solo paso.
+- 2026-12-26 11:52 · Derived from contabilidad/procesos/cierre-mensual: comprobar para un mes dado que las comisiones de las plataformas de ese mes están compensadas. Entrega 1.
