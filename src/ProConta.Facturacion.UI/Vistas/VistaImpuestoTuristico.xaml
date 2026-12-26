@@ -209,8 +209,8 @@
                 <DataGridTextColumn Header="Cuota" Binding="{Binding Cuota}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cuota" />
                 <DataGridTextColumn Header="Recargo" Binding="{Binding Recargo}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="recargo" />
                 <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="86" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
-                <DataGridTextColumn Binding="{Binding Cobrado}" Width="96" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cobrado">
-                  <DataGridTextColumn.Header><TextBlock Text="Cobrado web" ToolTip="Lo que pagó el huésped en la web de huéspedes, IVA incluido (no se factura ni se contabiliza)" /></DataGridTextColumn.Header>
+                <DataGridTextColumn Binding="{Binding Cobrado}" Width="140" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="cobrado" MinWidth="96">
+                  <DataGridTextColumn.Header><TextBlock Text="Tasa cobrada" ToolTip="Lo que pagó el huésped por la tasa, IVA incluido: en la web de huéspedes o, si dice «metálico», en metálico apuntado en el planning (no se factura ni se contabiliza)" /></DataGridTextColumn.Header>
                 </DataGridTextColumn>
                 <DataGridTextColumn Header="Observaciones" Binding="{Binding Observaciones}" Width="*" MinWidth="180" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="observaciones" />
               </pc:TablaProConta.Columns>

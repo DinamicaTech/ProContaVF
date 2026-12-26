@@ -75,7 +75,7 @@ public sealed class FilaImpuestoVM : ModeloVista
             Recargo = l.Suma ? Formatos.Importe(l.Recargo) : "",
             Total = l.Suma ? Formatos.Importe(l.Total) : "",
             Observaciones = string.Join(" · ", l.Observaciones),
-            Cobrado = l.Cobrado is decimal c ? Formatos.Importe(c) : "",
+            Cobrado = l.Cobrado is decimal c ? Formatos.Importe(c) + (l.CobradoEnMetalico ? " (metálico)" : "") : "",
         };
     }
 
@@ -241,11 +241,11 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
     /// <summary>Hay algo que decir de la web de huéspedes: algún cobro o alguna reserva con tasa pendiente.</summary>
     public bool HayCobrosWeb => _informe is { } i && (i.ReservasCobradas > 0 || i.ReservasPendientesCobro > 0);
 
-    /// <summary>Lo cobrado en la web y lo que queda (enlace-para-el-huesped): lo cobrado en metálico no se apunta.</summary>
+    /// <summary>Lo cobrado en la web y en metálico (marcado en el planning) y lo que queda (enlace-para-el-huesped, planilla-de-reservas/planning).</summary>
     public string TextoCobrosWeb => _informe is not { } i ? ""
-        : $"Cobrado en la web: {Formatos.Importe(i.Cobrado)} € (IVA incluido) de {Formatos.Plural(i.ReservasCobradas, "reserva", "reservas")}. " +
-          $"Sin pagar en la web: {Formatos.Plural(i.ReservasPendientesCobro, "reserva", "reservas")}, {Formatos.Importe(i.PendienteCobro)} € de tasa sin IVA. " +
-          "Lo cobrado en metálico no se apunta.";
+        : $"Tasa cobrada: {Formatos.Importe(i.Cobrado)} € (IVA incluido) de {Formatos.Plural(i.ReservasCobradas, "reserva", "reservas")}: " +
+          $"{Formatos.Importe(i.CobradoWeb)} € en la web y {Formatos.Importe(i.CobradoMetalico)} € en metálico ({Formatos.Plural(i.ReservasCobradasMetalico, "reserva", "reservas")}). " +
+          $"Sin cobrar: {Formatos.Plural(i.ReservasPendientesCobro, "reserva", "reservas")}, {Formatos.Importe(i.PendienteCobro)} € de tasa sin IVA.";
 
     public ObservableCollection<FilaImpuestoVM> Filas { get; } = [];
     public ObservableCollection<CifraVM> Cifras { get; } = [];

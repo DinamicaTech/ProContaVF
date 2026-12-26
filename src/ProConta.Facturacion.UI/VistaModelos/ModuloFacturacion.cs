@@ -100,6 +100,9 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Fecha del aviso y, opcional, cómo se avisó (WhatsApp, carta…); null si se cancela.</summary>
     (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy) => null;
 
+    /// <summary>Lo cobrado en metálico (IVA incluido) y el día del cobro, con <paramref name="propuesta"/> escrita; null si se cancela (planilla-de-reservas/planning).</summary>
+    (decimal Importe, DateTime Fecha)? PedirCobroMetalico(string titulo, string explicacion, decimal? propuesta, DateTime hoy) => null;
+
     /// <summary>Pide dónde guardar un fichero (diálogo «Guardar como» de Windows), empezando en <paramref name="carpeta"/>; null si se cancela.</summary>
     string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro) => null;
 
@@ -178,6 +181,9 @@ public sealed class ModuloFacturacion
     /// en Ventas por facturar. Null, no se ofrecen.
     /// </summary>
     public ServicioWebHuespedes? WebHuespedes { get; set; }
+
+    /// <summary>Convierte un HTML en un PDF A4 apaisado («Imprimir planilla…» del planning de reservas). Null, no se ofrece.</summary>
+    public Func<string, byte[]>? HtmlAPdfApaisado { get; set; }
 
     /// <summary>Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico). Null, la pantalla no está disponible.</summary>
     public ServicioImpuestoTuristico? ImpuestoTuristico { get; set; }

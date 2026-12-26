@@ -413,4 +413,27 @@ public static class MigracionesVentas
             new("VentasPorFacturar", "TasaTransaccion", "Id de la transacción de PayPal del cobro de la tasa en la web."),
         ],
     };
+
+    /// <summary>
+    /// Planning de reservas (facturacion/reservas/planilla-de-reservas/planning, entrega 2 de la planilla de reservas): en cada venta por facturar, el
+    /// código de acceso del piso para la estancia y cuándo se le envió al huésped, la hora a la que dice que llega y si la tasa turística se cobró en
+    /// metálico. Los nombres de las tres primeras se acordaron con integraciones/nuki (2026-12-26 13:55), que añadirá después lo suyo. Solo añade.
+    /// </summary>
+    public static Migracion PlanningReservas { get; } = new(
+        "20261226_1450_PLANNING_RESERVAS", 261226145,
+        "Ventas: código de acceso de la estancia y su envío al huésped, hora de llegada y tasa turística cobrada en metálico (planning de reservas).",
+        "facturacion/reservas/planilla-de-reservas/planning",
+        new AnadirColumna("VentasPorFacturar", "CodigoAcceso", "TEXT(10)"),
+        new AnadirColumna("VentasPorFacturar", "CodigoAccesoEnviado", "DATETIME"),
+        new AnadirColumna("VentasPorFacturar", "HoraLlegada", "TEXT(5)"),
+        new AnadirColumnaObligatoria("VentasPorFacturar", "TasaEnMetalico", "YESNO", "No"))
+    {
+        Descripciones =
+        [
+            new("VentasPorFacturar", "CodigoAcceso", "Código de la cerradura del piso para esta estancia (solo cifras), que se da al huésped; lo escribe el operador en el planning de reservas. Ninguna importación lo pisa."),
+            new("VentasPorFacturar", "CodigoAccesoEnviado", "Cuándo se le envió al huésped el código de acceso; vacío, nunca. Si el código cambia, vuelve a vacío."),
+            new("VentasPorFacturar", "HoraLlegada", "Hora a la que el huésped ha dicho que llega, como HH:mm; vacía si no la ha dicho. Ninguna importación la pisa."),
+            new("VentasPorFacturar", "TasaEnMetalico", "La tasa turística se cobró en metálico (marcada a mano): TasaCobrada y TasaFechaCobro son las de ese cobro y no hay transacción de PayPal. No se factura ni se contabiliza."),
+        ],
+    };
 }

@@ -50,7 +50,7 @@ public sealed record ResultadoFacturarVentas(IReadOnlyList<FacturaDeVentas> Fact
 /// «Facturar todo». Los permisos son los de las facturas: FACTURAS.EDITAR (validar las creadas lo comprueba el servicio
 /// de facturas con FACTURAS.VALIDAR).
 /// </summary>
-public sealed class ServicioVentas
+public sealed partial class ServicioVentas
 {
     private readonly IBaseDatos _bd;
     private readonly IServicioSociedades _sociedades;

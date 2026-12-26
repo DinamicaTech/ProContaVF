@@ -183,6 +183,7 @@ public static class CatalogoMigraciones
         MigracionesContratos.BajaContratos,
         MigracionesPlataforma.RespuestaAutomatizaciones,
         MigracionesTerceros.TitularIbanFechaNacimiento,
+        MigracionesVentas.PlanningReservas,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -87,6 +87,27 @@ public sealed class VentaPorFacturar
 
     /// <summary>Id de la transacción de PayPal del cobro de la tasa en la web.</summary>
     public string? TasaTransaccion { get; set; }
+
+    /// <summary>
+    /// La tasa se cobró en metálico, marcada a mano en el planning (planilla-de-reservas/planning): <see cref="TasaCobrada"/> y <see cref="TasaFechaCobro"/>
+    /// son las de ese cobro y no hay transacción de PayPal. No se factura ni se contabiliza.
+    /// </summary>
+    public bool TasaEnMetalico { get; set; }
+
+    /// <summary>Código de la cerradura del piso para esta estancia (solo cifras); lo escribe el operador en el planning. Ninguna importación lo pisa.</summary>
+    public string? CodigoAcceso { get; set; }
+
+    /// <summary>Cuándo se le envió al huésped el código de acceso; null, nunca. Si el código cambia, vuelve a null.</summary>
+    public DateTime? CodigoAccesoEnviado { get; set; }
+
+    /// <summary>Hora a la que el huésped dice que llega, «HH:mm»; null si no la ha dicho. Ninguna importación la pisa.</summary>
+    public string? HoraLlegada { get; set; }
+
+    /// <summary>La tasa está cobrada: en la web o en metálico.</summary>
+    public bool TasaPagada => TasaCobrada is decimal c && c > 0m;
+
+    /// <summary>La tasa se pagó en la web de huéspedes (no en metálico).</summary>
+    public bool TasaPagadaEnWeb => TasaPagada && !TasaEnMetalico;
     public bool Anulada { get; set; }
     public string? MotivoAnulacion { get; set; }
     public bool FacturadaFuera { get; set; }
@@ -124,6 +145,25 @@ public sealed class VentaPorFacturar
     public static string RotuloDe(int id) => $"Venta {id}";
 
     public VentaPorFacturar Clonar() => (VentaPorFacturar)MemberwiseClone();
+
+    /// <summary>
+    /// Copia lo que cambia el planning (código y su envío, hora de llegada, notas, cobro de la tasa y personas) y la versión desde la venta recién guardada,
+    /// para que la pantalla siga con la misma fila sin volver a leer todas las ventas (planilla-de-reservas/planning).
+    /// </summary>
+    public void CopiarPlanningDe(VentaPorFacturar guardada)
+    {
+        ArgumentNullException.ThrowIfNull(guardada);
+        if (guardada.IdVentaPorFacturar != IdVentaPorFacturar) throw new ArgumentException("No es la misma venta.", nameof(guardada));
+        CodigoAcceso = guardada.CodigoAcceso;
+        CodigoAccesoEnviado = guardada.CodigoAccesoEnviado;
+        HoraLlegada = guardada.HoraLlegada;
+        Notas = guardada.Notas;
+        TasaCobrada = guardada.TasaCobrada;
+        TasaFechaCobro = guardada.TasaFechaCobro;
+        TasaTransaccion = guardada.TasaTransaccion;
+        TasaEnMetalico = guardada.TasaEnMetalico;
+        Version = guardada.Version;
+    }
 
     public static string TextoEstado(EstadoVenta e) => e switch
     {

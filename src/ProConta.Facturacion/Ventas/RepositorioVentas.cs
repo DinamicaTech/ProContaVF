@@ -9,7 +9,7 @@ internal static class RepositorioVentas
     private const string Columnas =
         "v.IdVentaPorFacturar, v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia, v.FechaFin, v.Cantidad, v.Importe, " +
         "v.Comision, v.TipoIva, v.CausaExencion, v.Descripcion, v.Referencia, v.Titular, v.EmailTitular, v.TelefonoTitular, " +
-        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
+        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.CodigoAcceso, v.CodigoAccesoEnviado, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
         "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, " +
         "f.EstadoFactura AS EstadoFacturaEnlazada, f.NumeroFactura AS NumeroFacturaEnlazada";
 
@@ -50,6 +50,10 @@ internal static class RepositorioVentas
             TasaCobrada = r.DecimalNulo("TasaCobrada"),
             TasaFechaCobro = r.FechaNula("TasaFechaCobro"),
             TasaTransaccion = r.Texto("TasaTransaccion")?.Trim(),
+            TasaEnMetalico = r.Logico("TasaEnMetalico"),
+            CodigoAcceso = r.Texto("CodigoAcceso")?.Trim(),
+            CodigoAccesoEnviado = r.FechaNula("CodigoAccesoEnviado"),
+            HoraLlegada = r.Texto("HoraLlegada")?.Trim(),
             Anulada = r.Logico("Anulada"),
             MotivoAnulacion = r.Texto("MotivoAnulacion"),
             FacturadaFuera = r.Logico("FacturadaFuera"),
@@ -147,9 +151,40 @@ internal static class RepositorioVentas
     /// Apunta el cobro de la tasa en la web (importe, fecha y transacción de PayPal) sin tocar nada más ni la versión: no cambia lo que se factura, así que vale
     /// también en ventas facturadas o anuladas.
     /// </summary>
-    public static Task GuardarCobroTasaAsync(ISesionDatos s, int id, decimal? importe, DateTime? fecha, string? transaccion) =>
-        s.EjecutarAsync("UPDATE VentasPorFacturar SET TasaCobrada = ?, TasaFechaCobro = ?, TasaTransaccion = ? WHERE IdVentaPorFacturar = ?",
-            importe, fecha, Recortar(transaccion, 30), id);
+    public static Task GuardarCobroTasaAsync(ISesionDatos s, int id, decimal? importe, DateTime? fecha, string? transaccion, bool enMetalico = false) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET TasaCobrada = ?, TasaFechaCobro = ?, TasaTransaccion = ?, TasaEnMetalico = ? WHERE IdVentaPorFacturar = ?",
+            importe, fecha, Recortar(transaccion, 30), enMetalico && importe is not null, id);
+
+    // ---------- planning de reservas (planilla-de-reservas/planning) ----------
+
+    /// <summary>
+    /// Guarda el código de acceso de la estancia sin tocar nada más ni la versión (no cambia lo que se factura). Si el código cambia, la marca de enviado
+    /// se borra: el huésped tiene el código viejo.
+    /// </summary>
+    public static Task GuardarCodigoAccesoAsync(ISesionDatos s, int id, string? codigo) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET CodigoAccesoEnviado = IIf(CodigoAcceso = ?, CodigoAccesoEnviado, Null), CodigoAcceso = ? WHERE IdVentaPorFacturar = ?",
+            Recortar(codigo, 10) ?? "", Recortar(codigo, 10), id);
+
+    /// <summary>
+    /// Apunta cuándo se envió al huésped el código de acceso (null: quita la marca), sin tocar nada más ni la versión. Lo usan el planning, al marcarlo a
+    /// mano, y el envío del código (integraciones/nuki).
+    /// </summary>
+    public static Task GuardarEnvioCodigoAccesoAsync(ISesionDatos s, int id, DateTime? cuando) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET CodigoAccesoEnviado = ? WHERE IdVentaPorFacturar = ?", cuando, id);
+
+    /// <summary>Guarda la hora de llegada («HH:mm» o null) sin tocar nada más ni la versión.</summary>
+    public static Task GuardarHoraLlegadaAsync(ISesionDatos s, int id, string? hora) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET HoraLlegada = ? WHERE IdVentaPorFacturar = ?", Recortar(hora, 5), id);
+
+    /// <summary>
+    /// Guarda las notas internas en cualquier estado de la venta (no salen en la factura). Sube la versión para que una ficha abierta con las notas de
+    /// antes no las pise al guardar: devuelve la versión nueva.
+    /// </summary>
+    public static async Task<int> GuardarNotasAsync(ISesionDatos s, int id, string? notas)
+    {
+        await s.EjecutarAsync("UPDATE VentasPorFacturar SET Notas = ?, Version = Version + 1 WHERE IdVentaPorFacturar = ?", Vacio(notas), id);
+        return Convert.ToInt32(await s.EscalarAsync("SELECT Version FROM VentasPorFacturar WHERE IdVentaPorFacturar = ?", id), System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Solo anota una incidencia de la fuente (venta ya facturada que ha cambiado), sin tocar sus datos.</summary>
     public static Task AnotarIncidenciaAsync(ISesionDatos s, int id, string? incidencia) =>

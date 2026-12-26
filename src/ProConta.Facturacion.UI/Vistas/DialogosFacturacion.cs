@@ -461,6 +461,45 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         return d.ShowDialog() == true ? (leida!.Value, string.IsNullOrWhiteSpace(medio.Text) ? null : medio.Text.Trim()) : null;
     }
 
+    public (decimal Importe, DateTime Fecha)? PedirCobroMetalico(string titulo, string explicacion, decimal? propuesta, DateTime hoy)
+    {
+        var d = new DialogoProConta { Title = titulo, Owner = Propietario, SizeToContent = SizeToContent.WidthAndHeight };
+        var panel = new StackPanel { Width = 480 };
+        panel.Children.Add(new TextBlock { Text = explicacion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new TextBlock { Text = "Importe cobrado, IVA incluido", Style = (Style)d.FindResource("Etiqueta.Campo") });
+        var fila = new StackPanel { Orientation = Orientation.Horizontal };
+        var importe = new TextBox { Text = propuesta is decimal p ? VistaModelos.Texto.Precio(p) : "", Width = 100, Style = (Style)d.FindResource("Campo.Importe"),
+            ToolTip = "Lo que te ha pagado el huésped en metálico por la tasa turística, con su IVA; viene escrito lo que calcula el programa" };
+        fila.Children.Add(importe);
+        fila.Children.Add(new TextBlock { Text = "€", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
+        panel.Children.Add(fila);
+        panel.Children.Add(new TextBlock { Text = "Día del cobro", Style = (Style)d.FindResource("Etiqueta.Campo"), Margin = new Thickness(0, 10, 0, 0) });
+        var fecha = new TextBox { Text = VistaModelos.Texto.Fecha(hoy), Width = 110, HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)d.FindResource("Campo"),
+            ToolTip = "Día en que te pagó (día/mes/año); no puede ser posterior a hoy" };
+        panel.Children.Add(fecha);
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Foreground = (Brush)d.FindResource("Pincel.RojoError") };
+        panel.Children.Add(error);
+        d.Content = panel;
+        decimal leido = 0m;
+        DateTime? dia = null;
+        var aceptar = new Button { Content = "Marcar como cobrada", Style = (Style)d.FindResource("Boton.Primario"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "Apunta la tasa como cobrada en metálico, sin factura ni asiento" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "Cierra sin apuntar nada" };
+        aceptar.Click += (_, _) =>
+        {
+            if (!VistaModelos.Texto.LeerNumero(importe.Text, out leido) || leido <= 0m || Math.Round(leido, 2) != leido)
+                error.Text = "Escribe lo cobrado como un importe mayor que cero, por ejemplo 46,20.";
+            else if (!VistaModelos.Texto.LeerFecha(fecha.Text, out dia) || dia is not DateTime x || x.Date > hoy.Date)
+                error.Text = "Escribe el día del cobro como día/mes/año (por ejemplo 26/12/2026); no puede ser posterior a hoy.";
+            else { d.DialogResult = true; return; }
+            error.Visibility = Visibility.Visible;
+        };
+        cancelar.Click += (_, _) => d.DialogResult = false;
+        d.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, aceptar } };
+        d.Loaded += (_, _) => { importe.Focus(); importe.SelectAll(); };
+        return d.ShowDialog() == true ? (leido, dia!.Value.Date) : null;
+    }
+
     public string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro)
     {
         try { Directory.CreateDirectory(carpeta); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
