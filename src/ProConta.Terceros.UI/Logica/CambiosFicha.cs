@@ -3,11 +3,13 @@ using ProConta.Terceros.Roles;
 
 namespace ProConta.Terceros.UI.Logica;
 
-/// <summary>Pestañas de la ficha, en el orden de la maqueta.</summary>
+/// <summary>
+/// Pestañas de la ficha, en el orden de la maqueta. «Tercero» junta desde el 2026-12-26 las antiguas Identidad y Contacto
+/// (terceros/pantallas): identidad y domicilios a la izquierda; emails, teléfonos, personas de contacto y relaciones a la derecha.
+/// </summary>
 public enum PestanaFicha
 {
-    Identidad,
-    Contacto,
+    Tercero,
     Roles,
     Perfiles,
     Ventas,
@@ -24,7 +26,7 @@ public enum PestanaFicha
 /// <summary>Un cambio pendiente de la ficha: en qué pestaña está y qué ha cambiado, en una frase corta.</summary>
 public sealed record CambioFicha(PestanaFicha Pestana, string Descripcion)
 {
-    public override string ToString() => $"{Pestana switch { PestanaFicha.Identidad => "Identidad", PestanaFicha.Contacto => "Contacto", PestanaFicha.Roles => "Roles", PestanaFicha.Perfiles => "Perfiles", PestanaFicha.Notas => "Notas", _ => Pestana.ToString() }} · {Descripcion}";
+    public override string ToString() => $"{Pestana switch { PestanaFicha.Tercero => "Tercero", PestanaFicha.Roles => "Roles", PestanaFicha.Perfiles => "Perfiles", PestanaFicha.Notas => "Notas", _ => Pestana.ToString() }} · {Descripcion}";
 }
 
 /// <summary>
@@ -41,42 +43,46 @@ public static class CambiosFicha
             if (!string.Equals(Limpio(a), Limpio(b), StringComparison.Ordinal)) cambios.Add(new(p, nombre));
         }
 
-        if (original.TipoPersona != actual.TipoPersona) cambios.Add(new(PestanaFicha.Identidad, "Tipo de persona"));
-        Campo(PestanaFicha.Identidad, "Tipo de identificación", original.TipoIdentificacion, actual.TipoIdentificacion);
-        Campo(PestanaFicha.Identidad, Identificaciones.Etiqueta(actual.TipoIdentificacion), original.Nif, actual.Nif);
-        Campo(PestanaFicha.Identidad, "Nombre", original.NombrePersona, actual.NombrePersona);
-        Campo(PestanaFicha.Identidad, "Primer apellido", original.PrimerApellido, actual.PrimerApellido);
-        Campo(PestanaFicha.Identidad, "Segundo apellido", original.SegundoApellido, actual.SegundoApellido);
-        Campo(PestanaFicha.Identidad, "Razón social", original.RazonSocial, actual.RazonSocial);
-        Campo(PestanaFicha.Identidad, "Nombre comercial", original.NombreComercial, actual.NombreComercial);
-        Campo(PestanaFicha.Identidad, "Zona fiscal", Nucleo.Identificacion.ZonasFiscales.Texto(original.ZonaFiscal), Nucleo.Identificacion.ZonasFiscales.Texto(actual.ZonaFiscal));
-        if (original.Activo != actual.Activo) cambios.Add(new(PestanaFicha.Identidad, actual.Activo ? "Ficha reactivada" : "Ficha desactivada"));
-        Campo(PestanaFicha.Identidad, "Domicilio principal · País", original.Pais, actual.Pais);
-        Campo(PestanaFicha.Identidad, "Domicilio principal · CP", original.CodigoPostal, actual.CodigoPostal);
-        Campo(PestanaFicha.Identidad, "Domicilio principal · Provincia", original.Provincia, actual.Provincia);
-        Campo(PestanaFicha.Identidad, "Domicilio principal · Población", original.Poblacion, actual.Poblacion);
-        Campo(PestanaFicha.Identidad, "Domicilio principal · Vía y número", original.Direccion, actual.Direccion);
-        Lista(cambios, PestanaFicha.Identidad, "Domicilio", original.Domicilios, actual.Domicilios,
+        if (original.TipoPersona != actual.TipoPersona) cambios.Add(new(PestanaFicha.Tercero, "Tipo de persona"));
+        Campo(PestanaFicha.Tercero, "Tipo de identificación", original.TipoIdentificacion, actual.TipoIdentificacion);
+        Campo(PestanaFicha.Tercero, Identificaciones.Etiqueta(actual.TipoIdentificacion), original.Nif, actual.Nif);
+        Campo(PestanaFicha.Tercero, "Nombre", original.NombrePersona, actual.NombrePersona);
+        Campo(PestanaFicha.Tercero, "Primer apellido", original.PrimerApellido, actual.PrimerApellido);
+        Campo(PestanaFicha.Tercero, "Segundo apellido", original.SegundoApellido, actual.SegundoApellido);
+        Campo(PestanaFicha.Tercero, "Razón social", original.RazonSocial, actual.RazonSocial);
+        Campo(PestanaFicha.Tercero, "Nombre comercial", original.NombreComercial, actual.NombreComercial);
+        Campo(PestanaFicha.Tercero, "Fecha de nacimiento", original.FechaNacimiento?.ToString("dd/MM/yyyy"), actual.FechaNacimiento?.ToString("dd/MM/yyyy"));
+        Campo(PestanaFicha.Tercero, "Zona fiscal", Nucleo.Identificacion.ZonasFiscales.Texto(original.ZonaFiscal), Nucleo.Identificacion.ZonasFiscales.Texto(actual.ZonaFiscal));
+        if (original.Activo != actual.Activo) cambios.Add(new(PestanaFicha.Tercero, actual.Activo ? "Ficha reactivada" : "Ficha desactivada"));
+        Campo(PestanaFicha.Tercero, "Domicilio principal · País", original.Pais, actual.Pais);
+        Campo(PestanaFicha.Tercero, "Domicilio principal · CP", original.CodigoPostal, actual.CodigoPostal);
+        Campo(PestanaFicha.Tercero, "Domicilio principal · Provincia", original.Provincia, actual.Provincia);
+        Campo(PestanaFicha.Tercero, "Domicilio principal · Población", original.Poblacion, actual.Poblacion);
+        Campo(PestanaFicha.Tercero, "Domicilio principal · Vía y número", original.Direccion, actual.Direccion);
+        Lista(cambios, PestanaFicha.Tercero, "Domicilio", original.Domicilios, actual.Domicilios,
             d => $"{TiposDomicilio.Texto(d.TipoDomicilio)}", d => $"{d.TipoDomicilio}|{d.Direccion}|{d.CodigoPostal}|{d.Poblacion}|{d.Provincia}|{d.Pais}|{d.Activo}");
 
-        Campo(PestanaFicha.Contacto, "Teléfono principal", original.Telefono, actual.Telefono);
-        Campo(PestanaFicha.Contacto, "Email principal", original.Email, actual.Email);
-        Lista(cambios, PestanaFicha.Contacto, "Email", original.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Email).ToList(),
+        Campo(PestanaFicha.Tercero, "Teléfono principal", original.Telefono, actual.Telefono);
+        Campo(PestanaFicha.Tercero, "Email principal", original.Email, actual.Email);
+        Lista(cambios, PestanaFicha.Tercero, "Email", original.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Email).ToList(),
             actual.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Email).ToList(), d => string.IsNullOrWhiteSpace(d.Valor) ? "nuevo" : d.Valor.Trim(), Firma);
-        Lista(cambios, PestanaFicha.Contacto, "Teléfono", original.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Telefono).ToList(),
+        Lista(cambios, PestanaFicha.Tercero, "Teléfono", original.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Telefono).ToList(),
             actual.DatosContacto.Where(d => d.Tipo == TipoDatoContacto.Telefono).ToList(), d => string.IsNullOrWhiteSpace(d.Valor) ? "nuevo" : d.Valor.Trim(), Firma);
-        Lista(cambios, PestanaFicha.Contacto, "Persona de contacto", original.ContactosLibres, actual.ContactosLibres,
+        Lista(cambios, PestanaFicha.Tercero, "Persona de contacto", original.ContactosLibres, actual.ContactosLibres,
             g => string.IsNullOrWhiteSpace(g.Nombre) ? "nueva" : g.Nombre.Trim(), g => $"{g.Nombre}|{g.Departamento}");
         foreach (var r in actual.Relaciones)
         {
             var o = original.Relaciones.FirstOrDefault(x => !r.EsNueva && x.IdRelacionContacto == r.IdRelacionContacto);
             var quien = $"{r.TipoRelacion}: {r.NombrePersona} → {r.NombreOrganizacion}";
-            if (o is null) cambios.Add(new(PestanaFicha.Contacto, $"Relación nueva · {quien}"));
-            else if (Firma(o) != Firma(r)) cambios.Add(new(PestanaFicha.Contacto, o.FechaFin is null && r.FechaFin is not null ? $"Relación cerrada · {quien}" : $"Relación · {quien}"));
+            if (o is null) cambios.Add(new(PestanaFicha.Tercero, $"Relación nueva · {quien}"));
+            else if (Firma(o) != Firma(r)) cambios.Add(new(PestanaFicha.Tercero, o.FechaFin is null && r.FechaFin is not null ? $"Relación cerrada · {quien}" : $"Relación · {quien}"));
         }
 
         Rol(cambios, "Cliente", original.Roles.Cliente?.Activo, actual.Roles.Cliente?.Activo);
         Campo(PestanaFicha.Roles, "Cliente · Notas", original.Roles.Cliente?.Notas, actual.Roles.Cliente?.Notas);
+        Campo(PestanaFicha.Roles, "Cliente · IBAN", original.Roles.Cliente?.Iban, actual.Roles.Cliente?.Iban);
+        if (original.Roles.Cliente?.IdTerceroTitularIban != actual.Roles.Cliente?.IdTerceroTitularIban)
+            cambios.Add(new(PestanaFicha.Roles, "Cliente · Titular de la cuenta"));
         if (original.CuentasRoles?.FormaPagoCliente != actual.CuentasRoles?.FormaPagoCliente) cambios.Add(new(PestanaFicha.Roles, "Cliente · Forma de pago por defecto"));
         if (original.CuentasRoles?.DiaPagoCliente != actual.CuentasRoles?.DiaPagoCliente) cambios.Add(new(PestanaFicha.Roles, "Cliente · Día de pago"));
         Rol(cambios, "Proveedor", original.Roles.Proveedor?.Activo, actual.Roles.Proveedor?.Activo);

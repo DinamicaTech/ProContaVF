@@ -126,6 +126,13 @@ public sealed class ModuloTerceros
         if (ficha is not null) _ = ficha.NuevaAsync(rol is "cliente" or "proveedor" or "contacto" ? rol : null);
     }
 
+    /// <summary>«Duplicar» del buscador (terceros/tercero 2026-12-26): ficha nueva, sin guardar, con los datos de la elegida.</summary>
+    public void DuplicarFicha(int idOrigen)
+    {
+        var ficha = Preparar(null);
+        if (ficha is not null) _ = ficha.DuplicarAsync(idOrigen);
+    }
+
     private FichaTerceroVM? Preparar(int? idTercero)
     {
         var decision = GestorFichas.Decidir(_fichas.Select(f => new FichaAbierta(f.Clave, f.OrdenApertura, f.TieneCambios)).ToList(), idTercero);
