@@ -18,8 +18,18 @@ public partial class VistaListadoVentas : UserControl
 
     private ListadoVentasVM? Vm => DataContext as ListadoVentasVM;
 
-    private void Tabla_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        Vm?.CambiarSeleccion(Tabla.SelectedItems.OfType<FilaVentaVM>().ToList());
+    private void Tabla_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // En el calendario la selección es la de la reserva elegida en él: lo que pase en la tabla escondida no la cambia.
+        if (Pestanas.SelectedIndex == 0 && Vm is { } vm) vm.CambiarSeleccion(Tabla.SelectedItems.OfType<FilaVentaVM>().ToList());
+    }
+
+    /// <summary>Al volver a «Listado», las acciones vuelven a actuar sobre las filas seleccionadas de la tabla.</summary>
+    private void Pestanas_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, Pestanas)) return;
+        if (Pestanas.SelectedIndex == 0 && Vm is { } vm) vm.CambiarSeleccion(Tabla.SelectedItems.OfType<FilaVentaVM>().ToList());
+    }
 
     /// <summary>
     /// El clic derecho sobre una fila no seleccionada la selecciona a ella sola; sobre una ya seleccionada conserva la
