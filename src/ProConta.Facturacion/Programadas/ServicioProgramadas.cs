@@ -203,6 +203,24 @@ public sealed class ServicioProgramadas
     }
 
     /// <summary>
+    /// Mueve la próxima emisión de una programada a <paramref name="nueva"/>, y las siguientes al mismo día (facturacion/programadas
+    /// 2026-12-26 10:50). No cambia el periodo que factura cada emisión ni las facturas ya generadas; queda anotado en su historial.
+    /// </summary>
+    public async Task<ResultadoProgramada> CambiarProximaEmisionAsync(int id, DateTime nueva, int versionLeida, Actor actor)
+    {
+        var p = await ObtenerAsync(id);
+        if (p is null) return new(null, [new("Programadas.NoExiste", "La programada ya no existe: otro operador la ha borrado.")]);
+        if (p.Version != versionLeida) return new(null, [new("Programadas.Conflicto", "Otro operador ha cambiado esta programada. Actualiza el listado y repite.")]);
+        var ultima = await _bd.EjecutarAsync(s => RepositorioProgramadas.UltimoVencimientoGeneradoAsync(s, id));
+        if (ReglasProgramada.ProblemaProximaEmision(p, nueva, ultima) is { } problema)
+            return new(null, [new("Programadas.ProximaEmision", problema, "FechaInicio")]);
+        var antes = p.ProximaCalculada!.Value;
+        if (antes == nueva.Date) return new(p, []);
+        p.FijarProximaEmision(nueva);
+        return await GuardarAsync(p, actor, $"Próxima emisión cambiada del {antes:dd/MM/yyyy} al {nueva.Date:dd/MM/yyyy}");
+    }
+
+    /// <summary>
     /// Duplica la programada (RF-PRO-06): conserva contenido, programación y preferencias, pero queda pausada, sin
     /// facturas generadas ni historial, para que nadie la genere antes de revisarla.
     /// </summary>

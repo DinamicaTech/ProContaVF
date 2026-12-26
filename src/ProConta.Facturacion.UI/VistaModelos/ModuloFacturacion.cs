@@ -91,6 +91,12 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Pide un porcentaje (puede ser negativo, con hasta dos decimales); null si se cancela.</summary>
     decimal? PedirPorcentaje(string titulo, string explicacion, decimal? actual) => null;
 
+    /// <summary>
+    /// Fecha de la próxima emisión de unas programadas, con una vista previa que se rehace al escribir
+    /// (<paramref name="vistaPrevia"/> da una línea por programada); null si se cancela.
+    /// </summary>
+    DateTime? PedirProximaEmision(string titulo, string explicacion, DateTime propuesta, Func<DateTime, IReadOnlyList<string>> vistaPrevia) => null;
+
     /// <summary>Fecha del aviso y, opcional, cómo se avisó (WhatsApp, carta…); null si se cancela.</summary>
     (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy) => null;
 

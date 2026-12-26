@@ -104,6 +104,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         PausarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(false), () => _puedeEditar && APausar.Count > 0);
         ReanudarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(true), () => _puedeEditar && AReanudar.Count > 0);
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
+        CambiarProximaCommand = new ComandoDelegado(() => _ = CambiarProximaAsync(), () => _puedeEditar && ACambiarProxima.Count > 0);
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Count > 0);
         GenerarSeleccionadasCommand = new ComandoDelegado(() => _ = GenerarAsync(AGenerar.Select(f => f.Id).ToList(), seleccionadas: true), () => _puedeEditar && AGenerar.Count > 0);
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(_todas.Where(p => p.Vencida).Select(p => p.Id).ToList(), seleccionadas: false), () => _puedeEditar);
@@ -216,7 +217,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     {
         _seleccion = seleccion;
         SeleccionCambiada?.Invoke(seleccion);
-        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoGenerarSeleccionadas));
+        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoCambiarProxima), nameof(TextoEliminar), nameof(TextoGenerarSeleccionadas));
         Avisar(nameof(MostrarRevision));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -228,11 +229,13 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     private List<FilaProgramadaVM> APausar => Ambito.Where(f => f.Datos.Activa && !f.Datos.Finalizada).ToList();
     private List<FilaProgramadaVM> AReanudar => Ambito.Where(f => !f.Datos.Activa && !f.Datos.Finalizada).ToList();
     private List<FilaProgramadaVM> AGenerar => Ambito.Where(f => f.Datos.Activa && !f.Datos.Finalizada).ToList();
+    private List<FilaProgramadaVM> ACambiarProxima => Ambito.Where(f => f.Datos.ProximaCalculada is not null).ToList();
 
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
     public string TextoPausar => ConCuenta("Pausar", APausar.Count);
     public string TextoReanudar => ConCuenta("Reanudar", AReanudar.Count);
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
+    public string TextoCambiarProxima => ConCuenta("Cambiar la próxima emisión…", ACambiarProxima.Count);
     public string TextoEliminar => ConCuenta("Eliminar", Ambito.Count);
     public string TextoGenerarSeleccionadas => ConCuenta("Generar las seleccionadas", AGenerar.Count);
     /// <summary>Las acciones de revisión salen en el menú si la pantalla las tiene (no en la ficha del tercero).</summary>
@@ -391,6 +394,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public ICommand PausarCommand { get; }
     public ICommand ReanudarCommand { get; }
     public ICommand DuplicarCommand { get; }
+    public ICommand CambiarProximaCommand { get; }
     public ICommand EliminarCommand { get; }
     public ICommand VerFacturasCommand { get; }
     public ICommand GenerarCommand { get; }
@@ -464,6 +468,45 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         if (creadas.Count > 0) await CargarAsync(creadas[^1].IdFacturaProgramada);
         if (creadas.Count == 1 && problemas.Count == 0) { _modulo.AbrirProgramada(creadas[0].IdFacturaProgramada); return; }
         Informar($"{creadas.Count} programadas duplicadas, pausadas y sin facturas generadas.", "No se ha duplicado", creadas.Select(p => p.Rotulo).ToList(), problemas);
+    }
+
+    /// <summary>
+    /// «Cambiar la próxima emisión…» (facturacion/programadas 2026-12-26 10:50): pide una fecha, enseña cómo quedará cada
+    /// seleccionada y mueve su próxima emisión a esa fecha y las siguientes al mismo día. Las que no se pueden se explican.
+    /// </summary>
+    private async Task CambiarProximaAsync()
+    {
+        var filas = ACambiarProxima;
+        if (filas.Count == 0) return;
+        var propuesta = filas[0].Datos.ProximaCalculada!.Value;
+        var titulo = filas.Count == 1 ? $"Cambiar la próxima emisión de {filas[0].Codigo}" : $"Cambiar la próxima emisión de {filas.Count} programadas";
+        var nueva = _modulo.Dialogos.PedirProximaEmision(titulo,
+            "Escribe la fecha de la próxima emisión. Las siguientes pasan a emitirse el mismo día, con la misma periodicidad. No cambia el periodo que factura cada emisión ni las facturas ya generadas.",
+            propuesta, fecha => filas.Select(f => VistaPreviaProxima(f, fecha)).ToList());
+        if (nueva is not DateTime d) return;
+        var hechas = new List<string>();
+        var problemas = new List<string>();
+        foreach (var f in filas)
+        {
+            var r = await _s.Programadas.CambiarProximaEmisionAsync(f.Id, d, f.Datos.Version, _s.Actor);
+            if (r.Guardada) hechas.Add(f.Codigo);
+            else problemas.Add($"{f.Codigo}: {Motivos(r)}");
+        }
+        await CargarAsync();
+        Informar(hechas.Count == 1 ? $"{hechas[0]}: próxima emisión el {Formatos.Fecha(d)}." : $"{hechas.Count} programadas con la próxima emisión el {Formatos.Fecha(d)}.",
+            "No se ha cambiado la próxima emisión", hechas, problemas);
+    }
+
+    /// <summary>Línea de la vista previa: «P-0002 · Cliente: 05/01/2027 → 01/01/2027, luego 01/02/2027» o por qué no se puede.</summary>
+    private static string VistaPreviaProxima(FilaProgramadaVM f, DateTime nueva)
+    {
+        var antes = f.Datos.ProximaCalculada is { } a ? Formatos.Fecha(a) : "—";
+        if (ReglasProgramada.ProblemaProximaEmision(f.Datos, nueva, null) is { } problema) return $"⚠ {f.Codigo} · {f.Cliente}: {problema}";
+        var p = f.Datos.Clonar();
+        p.FijarProximaEmision(nueva);
+        var siguientes = p.ProximasEmisiones(2);
+        var luego = siguientes.Count > 1 ? $", luego {Formatos.Fecha(siguientes[1])}" : "";
+        return $"{f.Codigo} · {f.Cliente}: {antes} → {Formatos.Fecha(nueva)}{luego}";
     }
 
     private async Task EliminarAsync()
