@@ -23,3 +23,4 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-12-23 10:05 · La idea creative-lab/web-huespedes-cobro-paypal sale del laboratorio para ejecutarse: pasa a facturacion/reservas/impuesto-turistico/enlace-para-el-huesped.
 - 2026-12-11 12:05 · Nueva idea creative-lab/remesas-cuaderno-19: emitir las remesas de recibos domiciliados en cuaderno 19 (SEPA Core, pain.008) desde ProContaVF; al salir del laboratorio irá a facturacion/remesas-sepa.
 - 2026-12-11 12:20 · La idea «Remesas cuaderno 19» (creative-lab/remesas-cuaderno-19) sale del laboratorio como borrador: ahora es facturacion/remesas-sepa.
+- 2026-12-26 10:55 · Nueva idea creative-lab/cierre-mensual-guiado: lista de comprobación por mes que guía el cierre mensual; a debatir si basta con la salud de Inicio y una tarea repetida.
