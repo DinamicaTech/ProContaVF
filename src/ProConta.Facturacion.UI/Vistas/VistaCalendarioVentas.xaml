@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
              xmlns:vm="clr-namespace:ProConta.Facturacion.UI.VistaModelos"
+             xmlns:local="clr-namespace:ProConta.Facturacion.UI.Vistas"
              Background="White">
-  <!-- Pestaña «Calendario» de Ventas por facturar (facturacion/reservas/planilla-de-reservas, entrega 1; maqueta v2). -->
+  <!-- Pestaña «Calendario» de Ventas por facturar (facturacion/reservas/planilla-de-reservas, entrega 1; aspecto de la maqueta v3, planilla-de-reservas/afinar-calendario). -->
   <UserControl.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
@@ -43,74 +44,110 @@
         <MenuItem Header="Actualizar" Command="{Binding Calendario.Listado.RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las ventas" />
       </ContextMenu>
 
+      <!-- Aspecto de la maqueta v3 (planilla-de-reservas/afinar-calendario): reservas con dos líneas y extremos en diagonal, raya de la plataforma,
+           huecos rayados, días grandes con fin de semana tintado, hoy marcado y «Entra / Sale / Cambio», indicadores en tarjetas con barra. -->
+      <local:FormaReservaConverter x:Key="FormaReserva" />
+      <SolidColorBrush x:Key="Cal.FinDeSemana" Color="#FCFAF5" />
+      <SolidColorBrush x:Key="Cal.Hoy" Color="#FFF3E6" />
+      <SolidColorBrush x:Key="Cal.Naranja" Color="#D9622B" />
+      <LinearGradientBrush x:Key="Cal.Rayado" StartPoint="0,0" EndPoint="8,8" MappingMode="Absolute" SpreadMethod="Repeat">
+        <GradientStop Color="#E9E5DC" Offset="0" />
+        <GradientStop Color="#E9E5DC" Offset="0.13" />
+        <GradientStop Color="Transparent" Offset="0.13" />
+        <GradientStop Color="Transparent" Offset="1" />
+      </LinearGradientBrush>
+      <DropShadowEffect x:Key="Cal.Sombra" BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.14" Color="#14213A" />
+
       <!-- Reserva dibujada en su carril. -->
       <DataTemplate DataType="{x:Type vm:ReservaCalendarioVM}">
-        <Border Background="{Binding Fondo}" CornerRadius="{Binding Esquinas}" Margin="1,3" Padding="5,0" Opacity="{Binding Opacidad}" ToolTip="{Binding Ayuda}"
-                Cursor="Hand" ContextMenu="{StaticResource MenuReserva}" AutomationProperties.Name="{Binding Huesped}">
-          <Border.Style>
-            <Style TargetType="Border">
-              <Setter Property="BorderThickness" Value="1" />
-              <Setter Property="BorderBrush" Value="{Binding Borde}" />
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding Seleccionada}" Value="True">
-                  <Setter Property="BorderThickness" Value="2" />
-                  <Setter Property="BorderBrush" Value="#D9622B" />
-                </DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </Border.Style>
-          <DockPanel LastChildFill="True">
-            <Border DockPanel.Dock="Left" Width="17" Height="17" CornerRadius="4" Background="{Binding ColorOrigen}" Margin="0,0,5,0" VerticalAlignment="Center"
-                    Visibility="{Binding Larga, Converter={StaticResource Visible}}" ToolTip="{Binding Datos.Origen}">
-              <TextBlock Text="{Binding Inicial}" Foreground="White" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border DockPanel.Dock="Right" Width="16" Height="16" CornerRadius="8" Background="{Binding FondoTasa}" BorderBrush="White" BorderThickness="1.5" Margin="4,0,0,0"
-                    VerticalAlignment="Center" Visibility="{Binding HayTasa, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaTasa}">
-              <TextBlock Text="{Binding SimboloTasa}" Foreground="{Binding TintaTasa}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Dato}" Foreground="{Binding Tinta}" FontFamily="Consolas" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
-                       Visibility="{Binding Larga, Converter={StaticResource Visible}}" />
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding Huesped}" Foreground="{Binding Tinta}" FontWeight="Medium" FontSize="12.5" TextTrimming="CharacterEllipsis">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding Anulada}" Value="True"><Setter Property="TextDecorations" Value="Strikethrough" /></DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
-              </TextBlock>
-              <TextBlock Text="{Binding Subtitulo}" Foreground="{Binding Tinta}" FontSize="11" Opacity="0.85" TextTrimming="CharacterEllipsis"
-                         Visibility="{Binding VerSubtitulo, Converter={StaticResource Visible}}" />
-            </StackPanel>
-          </DockPanel>
-        </Border>
+        <Grid Margin="1,5" Opacity="{Binding Opacidad}" ToolTip="{Binding Ayuda}" Cursor="Hand" ContextMenu="{StaticResource MenuReserva}" AutomationProperties.Name="{Binding Huesped}">
+          <!-- Marco naranja de la reserva elegida, fuera del recorte. -->
+          <Border Margin="-3" CornerRadius="11" BorderBrush="#D9622B" BorderThickness="2" Visibility="{Binding Seleccionada, Converter={StaticResource Visible}}" />
+          <Border x:Name="Cuerpo" Background="{Binding Fondo}" CornerRadius="{Binding Esquinas}" Padding="12,0,7,0" Effect="{StaticResource Cal.Sombra}">
+            <Border.Clip>
+              <MultiBinding Converter="{StaticResource FormaReserva}">
+                <Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}" />
+                <Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}" />
+                <Binding Path="CortadaIzquierda" />
+                <Binding Path="CortadaDerecha" />
+              </MultiBinding>
+            </Border.Clip>
+            <DockPanel LastChildFill="True">
+              <!-- Raya de la plataforma -->
+              <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{Binding ColorOrigen}" Margin="0,8,8,8"
+                      Visibility="{Binding Larga, Converter={StaticResource Visible}}" ToolTip="{Binding Datos.Origen}" />
+              <Border DockPanel.Dock="Right" Width="19" Height="19" CornerRadius="10" Background="{Binding FondoTasa}" Margin="6,0,0,0"
+                      VerticalAlignment="Center" Visibility="{Binding HayTasa, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaTasa}">
+                <TextBlock Text="{Binding SimboloTasa}" Foreground="{Binding TintaTasa}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Dato}" Foreground="{Binding Tinta}" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"
+                         Visibility="{Binding Larga, Converter={StaticResource Visible}}" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Huesped}" Foreground="{Binding Tinta}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Anulada}" Value="True"><Setter Property="TextDecorations" Value="Strikethrough" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Subtitulo}" Foreground="{Binding Tinta}" FontSize="11.5" Opacity="0.8" TextTrimming="CharacterEllipsis"
+                           Visibility="{Binding VerSubtitulo, Converter={StaticResource Visible}}" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </Grid>
       </DataTemplate>
 
-      <!-- Hueco libre entre dos estancias. -->
+      <!-- Hueco libre entre dos estancias: rayado. -->
       <DataTemplate DataType="{x:Type vm:HuecoCalendarioVM}">
-        <Border CornerRadius="{Binding Esquinas}" Margin="1,4" BorderBrush="#C9CED8" BorderThickness="1" ToolTip="{Binding Ayuda}">
-          <Border.Background><SolidColorBrush Color="Transparent" /></Border.Background>
-          <TextBlock Text="{Binding Texto}" FontSize="11.5" Foreground="{StaticResource Pincel.Apagado}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Border Margin="1,5" Background="{StaticResource Cal.Rayado}" ToolTip="{Binding Ayuda}">
+          <Border.Clip>
+            <MultiBinding Converter="{StaticResource FormaReserva}">
+              <Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}" />
+              <Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}" />
+              <Binding Path="CortadaIzquierda" />
+              <Binding Path="CortadaDerecha" />
+            </MultiBinding>
+          </Border.Clip>
+          <TextBlock Text="{Binding Texto}" FontSize="11.5" FontStyle="Italic" Foreground="{StaticResource Pincel.Apagado}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </Border>
       </DataTemplate>
 
+      <!-- Etiqueta de movimiento de un día: Entra, Sale o Cambio. -->
+      <Style x:Key="Cal.Movimiento" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="7,0" />
+        <Setter Property="Margin" Value="4,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style x:Key="Cal.TextoMovimiento" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LineHeight" Value="17" />
+      </Style>
+      <Style x:Key="Leyenda.Grupo" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Texto2}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+      </Style>
       <Style x:Key="Leyenda.Muestra" TargetType="Border">
-        <Setter Property="Width" Value="22" />
-        <Setter Property="Height" Value="12" />
-        <Setter Property="CornerRadius" Value="3" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="13" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Margin" Value="0,0,5,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style x:Key="Detalle.Etiqueta" TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
-        <Setter Property="Margin" Value="0,0,10,3" />
+        <Setter Property="Margin" Value="0,0,10,4" />
       </Style>
       <Style x:Key="Detalle.Valor" TargetType="TextBlock">
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="TextAlignment" Value="Right" />
         <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Margin" Value="0,0,0,3" />
+        <Setter Property="Margin" Value="0,0,0,4" />
       </Style>
     </ResourceDictionary>
   </UserControl.Resources>
@@ -170,21 +207,37 @@
       <Grid Visibility="{Binding Listo, Converter={StaticResource Visible}}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MinWidth="640" />
-          <ColumnDefinition Width="300" />
+          <ColumnDefinition Width="310" />
         </Grid.ColumnDefinitions>
 
         <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-          <StackPanel Margin="14,10,10,14" MinWidth="820">
-            <!-- Indicadores del mes -->
-            <Border Style="{StaticResource Tarjeta}" Padding="0" Margin="0,0,0,10">
-              <ItemsControl ItemsSource="{Binding Indicadores}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="0,0,1,0" Padding="12,8" ToolTip="{Binding Ayuda}">
-                      <StackPanel>
+          <StackPanel Margin="14,10,10,14" MinWidth="880">
+            <!-- Indicadores del mes, en tarjetas -->
+            <ItemsControl ItemsSource="{Binding Indicadores}" Margin="-5,0,-5,10">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border CornerRadius="10" BorderThickness="1" Padding="14,10,14,11" Margin="5,0" ToolTip="{Binding Ayuda}">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="White" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Alerta}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Pincel.RojoBorde}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <StackPanel>
+                      <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="9" Height="9" CornerRadius="3" Background="{Binding Marca}" Margin="0,0,6,0" VerticalAlignment="Center"
+                                Visibility="{Binding HayMarca, Converter={StaticResource Visible}}" />
                         <TextBlock Text="{Binding Titulo}" Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Valor}" FontSize="18" FontWeight="SemiBold">
+                      </DockPanel>
+                      <WrapPanel Margin="0,2,0,0">
+                        <TextBlock Text="{Binding Valor}" FontSize="22" FontWeight="SemiBold">
                           <TextBlock.Style>
                             <Style TargetType="TextBlock">
                               <Style.Triggers>
@@ -193,26 +246,49 @@
                             </Style>
                           </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </Border>
+                        <TextBlock Text="{Binding Sufijo}" Style="{StaticResource Texto.Apagado}" FontSize="13" Margin="6,0,0,3" VerticalAlignment="Bottom"
+                                   Visibility="{Binding HaySufijo, Converter={StaticResource Visible}}" />
+                      </WrapPanel>
+                      <Border Height="6" CornerRadius="3" Background="{StaticResource Pincel.Linea2}" Margin="0,4,0,3" ClipToBounds="True"
+                              Visibility="{Binding HayBarra, Converter={StaticResource Visible}}">
+                        <ItemsControl ItemsSource="{Binding TramosBarra}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><local:FilaProporcional /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate><Border Background="{Binding Color}" /></DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Border>
+                      <TextBlock Text="{Binding Detalle}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <pc:Nota Tipo="Info" Margin="0,0,0,10" Visibility="{Binding AvisoMes, Converter={StaticResource Visible}}">
               <TextBlock Text="{Binding AvisoMes}" TextWrapping="Wrap" />
             </pc:Nota>
 
             <!-- Calendario: días de la semana, y por semana sus días y un carril por piso -->
-            <Border BorderBrush="{StaticResource Pincel.Linea3}" BorderThickness="1" CornerRadius="9">
+            <Border BorderBrush="{StaticResource Pincel.Linea3}" BorderThickness="1" CornerRadius="12" Background="White" ClipToBounds="True">
               <StackPanel>
-                <Grid Background="{StaticResource Pincel.Fondo2}">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="104" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <Border Grid.ColumnSpan="2" BorderBrush="{StaticResource Pincel.Linea3}" BorderThickness="0,0,0,1" />
                   <ItemsControl Grid.Column="1" ItemsSource="{Binding DiasSemana}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Texto.Apagado}" FontWeight="SemiBold" Margin="8,5" /></DataTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding}" FontSize="11.5" FontWeight="SemiBold" Margin="10,8" Typography.Capitals="AllSmallCaps">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Texto.Apagado}">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding}" Value="sáb"><Setter Property="Foreground" Value="{StaticResource Cal.Naranja}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding}" Value="dom"><Setter Property="Foreground" Value="{StaticResource Cal.Naranja}" /></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </Grid>
@@ -220,36 +296,68 @@
                               PreviewMouseRightButtonDown="Calendario_PreviewMouseRightButtonDown">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border BorderBrush="{StaticResource Pincel.Linea3}" BorderThickness="0,1,0,0">
+                      <!-- Cada semana, separada de la siguiente por una franja -->
+                      <Border BorderBrush="{StaticResource Pincel.Fondo2}" BorderThickness="0,0,0,6">
                         <StackPanel>
                           <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="104" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <ItemsControl Grid.Column="1" ItemsSource="{Binding Dias}">
                               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                  <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="1,0,0,0" Padding="8,3,4,0" ToolTip="{Binding Ayuda}">
+                                  <Border BorderBrush="{StaticResource Pincel.Linea2}" BorderThickness="1,0,0,0" ToolTip="{Binding Ayuda}" MinHeight="32">
                                     <Border.Style>
                                       <Style TargetType="Border">
                                         <Style.Triggers>
+                                          <DataTrigger Binding="{Binding EsFinDeSemana}" Value="True"><Setter Property="Background" Value="{StaticResource Cal.FinDeSemana}" /></DataTrigger>
                                           <DataTrigger Binding="{Binding FueraDelMes}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" /></DataTrigger>
-                                          <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+                                          <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Background" Value="{StaticResource Cal.Hoy}" /></DataTrigger>
                                         </Style.Triggers>
                                       </Style>
                                     </Border.Style>
-                                    <DockPanel>
-                                      <TextBlock Text="{Binding Numero}" FontFamily="Consolas" FontSize="12.5" FontWeight="Medium" Margin="0,0,6,0">
-                                        <TextBlock.Style>
-                                          <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                              <DataTrigger Binding="{Binding FueraDelMes}" Value="True"><Setter Property="Foreground" Value="#A9AEB9" /></DataTrigger>
-                                              <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Foreground" Value="#D9622B" /><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
-                                            </Style.Triggers>
-                                          </Style>
-                                        </TextBlock.Style>
-                                      </TextBlock>
-                                      <TextBlock Text="{Binding Movimientos}" Style="{StaticResource Texto.Apagado}" FontSize="10.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" />
-                                    </DockPanel>
+                                    <Grid>
+                                      <!-- Raya naranja arriba del día de hoy -->
+                                      <Border Height="3" VerticalAlignment="Top" Background="{StaticResource Cal.Naranja}" Visibility="{Binding EsHoy, Converter={StaticResource Visible}}" />
+                                      <DockPanel Margin="10,6,8,4" LastChildFill="False">
+                                        <Border DockPanel.Dock="Left" CornerRadius="11" Padding="0" VerticalAlignment="Center">
+                                          <Border.Style>
+                                            <Style TargetType="Border">
+                                              <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EsHoy}" Value="True">
+                                                  <Setter Property="Background" Value="{StaticResource Cal.Naranja}" />
+                                                  <Setter Property="Padding" Value="7,0" />
+                                                </DataTrigger>
+                                              </Style.Triggers>
+                                            </Style>
+                                          </Border.Style>
+                                          <TextBlock Text="{Binding Numero}" FontSize="15" FontWeight="SemiBold" MinWidth="18">
+                                            <TextBlock.Style>
+                                              <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource Pincel.Tinta}" />
+                                                <Style.Triggers>
+                                                  <DataTrigger Binding="{Binding FueraDelMes}" Value="True"><Setter Property="Foreground" Value="#B7BBC4" /><Setter Property="FontWeight" Value="Medium" /></DataTrigger>
+                                                  <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Foreground" Value="White" /></DataTrigger>
+                                                </Style.Triggers>
+                                              </Style>
+                                            </TextBlock.Style>
+                                          </TextBlock>
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Left" Text="HOY" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Cal.Naranja}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding EsHoy, Converter={StaticResource Visible}}" />
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Cal.Movimiento}" Background="{StaticResource Pincel.AmbarSuave}"
+                                                Visibility="{Binding TextoCambio, Converter={StaticResource Visible}}">
+                                          <TextBlock Text="{Binding TextoCambio}" Style="{StaticResource Cal.TextoMovimiento}" Foreground="#8A4410" />
+                                        </Border>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Cal.Movimiento}" Background="#EEF0F3"
+                                                Visibility="{Binding TextoSale, Converter={StaticResource Visible}}">
+                                          <TextBlock Text="{Binding TextoSale}" Style="{StaticResource Cal.TextoMovimiento}" Foreground="{StaticResource Pincel.Texto2}" />
+                                        </Border>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Cal.Movimiento}" Background="{StaticResource Pincel.VerdeSuave}"
+                                                Visibility="{Binding TextoEntra, Converter={StaticResource Visible}}">
+                                          <TextBlock Text="{Binding TextoEntra}" Style="{StaticResource Cal.TextoMovimiento}" Foreground="{StaticResource Pincel.Verde}" />
+                                        </Border>
+                                      </DockPanel>
+                                    </Grid>
                                   </Border>
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
@@ -259,8 +367,14 @@
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
                                 <Grid Height="{Binding Altura}">
-                                  <Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                  <TextBlock Text="{Binding Piso}" Style="{StaticResource Texto.Apagado}" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Piso}" />
+                                  <Grid.ColumnDefinitions><ColumnDefinition Width="104" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                  <!-- Piso: raya de su color, nombre y reservas de la semana -->
+                                  <Border BorderBrush="{Binding Color}" BorderThickness="4,0,0,0" Padding="10,0,6,0" ToolTip="{Binding Piso}">
+                                    <StackPanel VerticalAlignment="Center">
+                                      <TextBlock Text="{Binding Piso}" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource Pincel.Tinta}" TextTrimming="CharacterEllipsis" />
+                                      <TextBlock Text="{Binding TextoReservas}" Style="{StaticResource Texto.Apagado}" FontSize="11" />
+                                    </StackPanel>
+                                  </Border>
                                   <ItemsControl Grid.Column="1" ItemsSource="{Binding Celdas}" IsHitTestVisible="False">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -269,8 +383,9 @@
                                           <Border.Style>
                                             <Style TargetType="Border">
                                               <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EsFinDeSemana}" Value="True"><Setter Property="Background" Value="{StaticResource Cal.FinDeSemana}" /></DataTrigger>
                                                 <DataTrigger Binding="{Binding FueraDelMes}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" /></DataTrigger>
-                                                <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Background" Value="#FFF6EA" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding EsHoy}" Value="True"><Setter Property="Background" Value="{StaticResource Cal.Hoy}" /></DataTrigger>
                                               </Style.Triggers>
                                             </Style>
                                           </Border.Style>
@@ -308,34 +423,52 @@
               </StackPanel>
             </Border>
 
-            <!-- Leyenda -->
-            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
-              <ItemsControl ItemsSource="{Binding Leyenda}" VerticalAlignment="Center">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                      <Border Style="{StaticResource Leyenda.Muestra}" Background="{Binding Fondo}" BorderBrush="{Binding Borde}" />
-                      <TextBlock Text="{Binding Texto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Text="Tasa:" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="8,0,8,0" />
-              <ItemsControl ItemsSource="{Binding LeyendaTasa}" VerticalAlignment="Center">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
-                      <Border Width="15" Height="15" CornerRadius="8" Background="{Binding Fondo}" Margin="0,0,5,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Simbolo}" Foreground="{Binding Tinta}" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Border>
-                      <TextBlock Text="{Binding Texto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Text="↑ salidas · ↓ entradas del día" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+            <!-- Leyenda, por grupos -->
+            <WrapPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <StackPanel Orientation="Horizontal" Margin="0,0,22,4">
+                <TextBlock Text="Reserva" Style="{StaticResource Leyenda.Grupo}" />
+                <ItemsControl ItemsSource="{Binding Leyenda}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                        <Border Style="{StaticResource Leyenda.Muestra}" Background="{Binding Fondo}" />
+                        <TextBlock Text="{Binding Texto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,22,4">
+                <TextBlock Text="Plataforma" Style="{StaticResource Leyenda.Grupo}" />
+                <ItemsControl ItemsSource="{Binding LeyendaOrigen}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                        <Border Width="4" Height="13" CornerRadius="2" Background="{Binding Fondo}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Texto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                <TextBlock Text="Tasa" Style="{StaticResource Leyenda.Grupo}" />
+                <ItemsControl ItemsSource="{Binding LeyendaTasa}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                        <Border Width="16" Height="16" CornerRadius="8" Background="{Binding Fondo}" Margin="0,0,5,0" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Simbolo}" Foreground="{Binding Tinta}" FontSize="9.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="{Binding Texto}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </WrapPanel>
           </StackPanel>
         </ScrollViewer>
@@ -343,64 +476,82 @@
         <!-- Detalle de la reserva elegida -->
         <Border Grid.Column="1" Background="{StaticResource Pincel.Fondo}" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1,0,0,0">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="14,12">
-              <TextBlock Text="Reserva" Style="{StaticResource Texto.Titulo}" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
-              <TextBlock Text="Elige una reserva del calendario para ver aquí sus datos, lo cobrado y el estado de la tasa turística." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap"
-                         Margin="0,6,0,0" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+            <StackPanel>
+              <StackPanel Margin="16,14" Visibility="{Binding HayDetalle, Converter={StaticResource Visible}, ConverterParameter=invertir}">
+                <TextBlock Text="Reserva" Style="{StaticResource Texto.Titulo}" />
+                <TextBlock Text="Elige una reserva del calendario para ver aquí sus datos, lo cobrado y el estado de la tasa turística." Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
+              </StackPanel>
               <StackPanel Visibility="{Binding HayDetalle, Converter={StaticResource Visible}}">
-                <TextBlock Text="{Binding DetalleHuesped}" Style="{StaticResource Texto.Titulo}" TextWrapping="Wrap" ToolTip="Huésped o titular de la reserva (dato personal)" />
-                <WrapPanel Margin="0,4,0,8">
-                  <Border CornerRadius="10" Padding="9,1" Background="{Binding DetalleEstadoFondo}" Margin="0,0,6,0" ToolTip="Finalizada (ya salió), en curso o futura">
-                    <TextBlock Text="{Binding DetalleEstado}" Foreground="{Binding DetalleEstadoTinta}" FontWeight="Medium" FontSize="12" />
+                <!-- Cabecera del color del estado: huésped, situación y fechas -->
+                <Border Background="{Binding DetalleEstadoFondo}" Padding="16,14,16,12">
+                  <StackPanel>
+                    <TextBlock Text="{Binding DetalleHuesped}" Foreground="{Binding DetalleEstadoTinta}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" ToolTip="Huésped o titular de la reserva (dato personal)" />
+                    <TextBlock Text="{Binding DetalleCabecera}" Foreground="{Binding DetalleEstadoTinta}" Opacity="0.85" TextWrapping="Wrap" Margin="0,3,0,0"
+                               ToolTip="Estado (finalizada, en curso o futura), piso, plataforma y referencia de la reserva" />
+                    <Grid Margin="0,10,0,0">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                      <StackPanel ToolTip="{Binding DetalleEntrada}">
+                        <TextBlock Text="ENTRADA" Foreground="{Binding DetalleEstadoTinta}" Opacity="0.75" FontSize="11" />
+                        <TextBlock Text="{Binding DetalleEntradaCorta}" Foreground="{Binding DetalleEstadoTinta}" FontSize="15" FontWeight="SemiBold" />
+                      </StackPanel>
+                      <Border Grid.Column="1" BorderBrush="{Binding DetalleEstadoTinta}" BorderThickness="1" CornerRadius="10" Padding="8,0" VerticalAlignment="Center" Opacity="0.85">
+                        <TextBlock Text="{Binding DetalleNoches}" Foreground="{Binding DetalleEstadoTinta}" FontSize="12" />
+                      </Border>
+                      <StackPanel Grid.Column="2" HorizontalAlignment="Right" ToolTip="{Binding DetalleSalida}">
+                        <TextBlock Text="SALIDA" Foreground="{Binding DetalleEstadoTinta}" Opacity="0.75" FontSize="11" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding DetalleSalidaCorta}" Foreground="{Binding DetalleEstadoTinta}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </Border>
+                <StackPanel Margin="16,12">
+                  <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="{Binding DetalleImporte}" DockPanel.Dock="Right" FontSize="22" FontWeight="SemiBold" ToolTip="Lo que paga el huésped, comisión incluida" />
+                    <TextBlock Text="Importe cobrado" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                  </DockPanel>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                    <TextBlock Text="Comisión" Style="{StaticResource Detalle.Etiqueta}" />
+                    <TextBlock Grid.Column="1" Text="{Binding DetalleComision}" Style="{StaticResource Detalle.Valor}" ToolTip="Comisión de la plataforma" />
+                    <TextBlock Grid.Row="1" Text="Neto" Style="{StaticResource Detalle.Etiqueta}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetalleNeto}" Style="{StaticResource Detalle.Valor}" ToolTip="Importe menos la comisión" />
+                    <TextBlock Grid.Row="2" Text="Factura" Style="{StaticResource Detalle.Etiqueta}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetalleFactura}" Style="{StaticResource Detalle.Valor}" ToolTip="Factura o borrador de la venta y su estado; «Ver su factura» en el menú contextual la abre" />
+                    <TextBlock Grid.Row="3" Text="Personas" Style="{StaticResource Detalle.Etiqueta}" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetallePersonas}" Style="{StaticResource Detalle.Valor}" ToolTip="Personas de la reserva y, de ellas, los menores" />
+                    <TextBlock Grid.Row="4" Text="Teléfono" Style="{StaticResource Detalle.Etiqueta}" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DetalleTelefono}" Style="{StaticResource Detalle.Valor}" ToolTip="Teléfono del titular; «Copiar el teléfono» en el menú contextual lo copia" />
+                  </Grid>
+                  <!-- Tasa turística: marca, estado e importe -->
+                  <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="1" CornerRadius="9" Padding="10,9" Margin="0,8,0,0" Background="White" ToolTip="{Binding DetalleTasaAyuda}">
+                    <DockPanel>
+                      <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="13" Background="{Binding DetalleTasaMarca}" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DetalleTasaSimbolo}" Foreground="{Binding DetalleTasaMarcaTinta}" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <StackPanel>
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding DetalleTasa}" FontWeight="SemiBold" ToolTip="Lo pagado en la web o, si no ha pagado, lo que le toca pagar con su IVA" />
+                          <TextBlock Text="{Binding DetalleTasaTitulo}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding DetalleTasaAyuda}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                      </StackPanel>
+                    </DockPanel>
                   </Border>
-                  <TextBlock Text="{Binding DetalleSituacion}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="Piso, plataforma y referencia de la reserva" />
-                </WrapPanel>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                  <TextBlock Text="Entrada" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Column="1" Text="{Binding DetalleEntrada}" Style="{StaticResource Detalle.Valor}" />
-                  <TextBlock Grid.Row="1" Text="Salida" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetalleSalida}" Style="{StaticResource Detalle.Valor}" />
-                  <TextBlock Grid.Row="2" Text="Personas" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetallePersonas}" Style="{StaticResource Detalle.Valor}" />
-                </Grid>
-                <Separator Margin="0,6" />
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                  <TextBlock Text="Importe cobrado" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Column="1" Text="{Binding DetalleImporte}" Style="{StaticResource Detalle.Valor}" FontWeight="SemiBold" ToolTip="Lo que paga el huésped, comisión incluida" />
-                  <TextBlock Grid.Row="1" Text="Comisión" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DetalleComision}" Style="{StaticResource Detalle.Valor}" ToolTip="Comisión de la plataforma" />
-                  <TextBlock Grid.Row="2" Text="Neto" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetalleNeto}" Style="{StaticResource Detalle.Valor}" ToolTip="Importe menos la comisión" />
-                  <TextBlock Grid.Row="3" Text="Factura" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding DetalleFactura}" Style="{StaticResource Detalle.Valor}" ToolTip="Factura o borrador de la venta y su estado; «Ver su factura» en el menú contextual la abre" />
-                </Grid>
-                <Separator Margin="0,6" />
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                  <TextBlock Text="Tasa turística" Style="{StaticResource Detalle.Etiqueta}" />
-                  <TextBlock Grid.Column="1" Text="{Binding DetalleTasa}" Style="{StaticResource Detalle.Valor}" ToolTip="Lo pagado en la web o, si no ha pagado, lo que le toca pagar con su IVA" />
-                  <TextBlock Grid.Row="1" Text="Estado" Style="{StaticResource Detalle.Etiqueta}" VerticalAlignment="Center" />
-                  <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" CornerRadius="10" Padding="9,1" Background="{Binding DetalleTasaFondo}" ToolTip="{Binding DetalleTasaAyuda}">
-                    <TextBlock Text="{Binding DetalleTasaEstado}" Foreground="{Binding DetalleTasaTinta}" FontWeight="Medium" FontSize="12" TextWrapping="Wrap" />
-                  </Border>
-                </Grid>
-                <TextBlock Text="{Binding DetalleTasaAyuda}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                <StackPanel Visibility="{Binding DetalleNotas, Converter={StaticResource Visible}}">
-                  <Separator Margin="0,6" />
-                  <TextBlock Text="Notas" Style="{StaticResource Texto.Apagado}" />
-                  <TextBlock Text="{Binding DetalleNotas}" TextWrapping="Wrap" ToolTip="Notas internas de la venta; se cambian en su ficha" />
+                  <StackPanel Margin="0,10,0,0" Visibility="{Binding DetalleNotas, Converter={StaticResource Visible}}">
+                    <TextBlock Text="Notas" Style="{StaticResource Texto.Apagado}" />
+                    <TextBlock Text="{Binding DetalleNotas}" TextWrapping="Wrap" ToolTip="Notas internas de la venta; se cambian en su ficha" />
+                  </StackPanel>
+                  <pc:Nota Tipo="Aviso" Margin="0,10,0,0" Visibility="{Binding DetalleIncidencia, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding DetalleIncidencia}" TextWrapping="Wrap" />
+                  </pc:Nota>
+                  <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Abrir la reserva" Command="{Binding AbrirCommand}" Style="{StaticResource Boton.Primario}"
+                            ToolTip="Abre la ficha de la venta en la pestaña «Listado», para verla o cambiarla" />
+                    <Button Content="Ver en el planning" Command="{Binding VerEnPlanningCommand}" Margin="8,0,0,0"
+                            ToolTip="Abre la pestaña «Planning» con esta reserva elegida" />
+                  </StackPanel>
                 </StackPanel>
-                <pc:Nota Tipo="Aviso" Margin="0,8,0,0" Visibility="{Binding DetalleIncidencia, Converter={StaticResource Visible}}">
-                  <TextBlock Text="{Binding DetalleIncidencia}" TextWrapping="Wrap" />
-                </pc:Nota>
-                <Separator Margin="0,8" />
-                <Button Content="Abrir la reserva" Command="{Binding AbrirCommand}" HorizontalAlignment="Left"
-                        ToolTip="Abre la ficha de la venta en la pestaña «Listado», para verla o cambiarla" />
               </StackPanel>
             </StackPanel>
           </ScrollViewer>
