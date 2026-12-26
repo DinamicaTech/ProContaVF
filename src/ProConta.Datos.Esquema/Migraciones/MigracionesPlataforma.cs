@@ -280,4 +280,43 @@ public static class MigracionesPlataforma
             new("RemitentesAutorizadosCorreo", "PuedeEjecutarAutomatizaciones", "Puede ejecutar o descartar lo preparado por una automatización contestando a su correo de aviso."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp (integraciones/whatsapp, entrega 1): conexión de cada sociedad con la API de WhatsApp Business de Meta (identificadores del número y de la
+    /// cuenta, token, App secret y token de verificación del webhook, cifrados) y el intermediario instalado en su cuenta de AWS. Solo añade.
+    /// </summary>
+    public static Migracion ConexionesWhatsApp { get; } = new(
+        "20261226_2115_CONEXIONES_WHATSAPP", 261226211,
+        "WhatsApp: conexión por sociedad con la API de WhatsApp Business (número, cuenta, token, App secret y token de verificación del webhook) y datos del intermediario en AWS.",
+        "integraciones/whatsapp",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAws o ConexionesNuki).
+        new CrearTabla("ConexionesWhatsApp",
+            "CREATE TABLE ConexionesWhatsApp (IdSociedad TEXT(3) NOT NULL CONSTRAINT PK_ConexionesWhatsApp PRIMARY KEY, Activa YESNO NOT NULL, " +
+            "IdNumeroTelefono TEXT(30), IdCuentaWhatsApp TEXT(30), NumeroVisible TEXT(30), NombreVisible TEXT(100), " +
+            "TokenProtegido LONGTEXT, SecretoAppProtegido LONGTEXT, TokenVerificacionProtegido LONGTEXT, MovilPrueba TEXT(20), " +
+            "RegionAws TEXT(30), NombrePilaAws TEXT(128), BucketAws TEXT(63), UrlWebhook TEXT(255), FechaInstalacion DATETIME, " +
+            "FechaModificacion DATETIME, OperadorModificacion TEXT(100))"))
+    {
+        Descripciones =
+        [
+            new("ConexionesWhatsApp", null, "Conexión de cada sociedad con la API de WhatsApp Business de Meta y su intermediario en AWS (Parámetros › Integraciones › «WhatsApp»)."),
+            new("ConexionesWhatsApp", "IdSociedad", "Sociedad de la conexión (sin relación: Sociedades está en el máximo de Access)."),
+            new("ConexionesWhatsApp", "Activa", "Desactivada, el programa no envía ni recoge nada por WhatsApp."),
+            new("ConexionesWhatsApp", "IdNumeroTelefono", "Identificador del número de teléfono en Meta (phone_number_id), de WhatsApp › Configuración de la API; no es el número en sí."),
+            new("ConexionesWhatsApp", "IdCuentaWhatsApp", "Identificador de la cuenta de WhatsApp Business en Meta (WABA id), de WhatsApp › Configuración de la API."),
+            new("ConexionesWhatsApp", "NumeroVisible", "Número de teléfono tal como lo enseña Meta; lo rellena «Probar la conexión»."),
+            new("ConexionesWhatsApp", "NombreVisible", "Nombre verificado del número en WhatsApp; lo rellena «Probar la conexión»."),
+            new("ConexionesWhatsApp", "TokenProtegido", "Token permanente del usuario del sistema de Meta, cifrado; no se vuelve a mostrar."),
+            new("ConexionesWhatsApp", "SecretoAppProtegido", "Clave secreta de la app de Meta (App secret), cifrada: el intermediario la usa para comprobar la firma de cada aviso de Meta."),
+            new("ConexionesWhatsApp", "TokenVerificacionProtegido", "Token de verificación del webhook, generado por el programa y cifrado: se pega en Meta al dar la URL del webhook."),
+            new("ConexionesWhatsApp", "MovilPrueba", "Móvil, con prefijo internacional (+34…), al que «Enviar mensaje de prueba» manda la plantilla hello_world."),
+            new("ConexionesWhatsApp", "RegionAws", "Región de AWS donde está instalado el intermediario (la de Integraciones › «AWS» al instalarlo)."),
+            new("ConexionesWhatsApp", "NombrePilaAws", "Nombre de la pila de CloudFormation del intermediario (proconta-whatsapp-<sociedad>)."),
+            new("ConexionesWhatsApp", "BucketAws", "Bucket privado de S3 donde el intermediario deja los mensajes y ficheros recibidos."),
+            new("ConexionesWhatsApp", "UrlWebhook", "Dirección pública (Function URL) del intermediario, que se pega en Meta como URL del webhook."),
+            new("ConexionesWhatsApp", "FechaInstalacion", "Cuándo se instaló o actualizó por última vez el intermediario en AWS."),
+            new("ConexionesWhatsApp", "FechaModificacion", "Cuándo se guardó por última vez."),
+            new("ConexionesWhatsApp", "OperadorModificacion", "Quién la guardó por última vez."),
+        ],
+    };
 }

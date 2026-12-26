@@ -15,7 +15,7 @@ namespace ProConta.Compras.Mantenimiento;
 public static class ProveedoresCompras
 {
     public static IReadOnlyList<IProveedorMantenimiento> Todos(IBaseDatos bd) =>
-        [new ProveedorTextosClaveCompra(new CatalogoTextosClaveCompra(bd)), new ProveedorReconocimientoCompra(bd), new ProveedorConexionAws(bd), new ProveedorConexionQuickMail(bd),
+        [new ProveedorTextosClaveCompra(new CatalogoTextosClaveCompra(bd)), new ProveedorReconocimientoCompra(bd), new ProveedorConexionAws(bd), new Integraciones.WhatsApp.ProveedorConexionWhatsApp(bd), new ProveedorConexionQuickMail(bd),
          new ProveedorActividades(bd), new ProveedorCambiosDeduccion(bd), new ProveedorActividadCentros(bd)];
 }
 
