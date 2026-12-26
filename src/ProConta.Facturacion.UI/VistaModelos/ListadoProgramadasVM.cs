@@ -13,7 +13,7 @@ using ProConta.UI.Base.Modelos;
 namespace ProConta.Facturacion.UI.VistaModelos;
 
 /// <summary>Fila del listado de programadas: la programada, su cliente y cuántas facturas ha generado en el ejercicio.</summary>
-public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, int generadasEjercicio) : ModeloVista
+public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, int generadasEjercicio, string? formaPago = null) : ModeloVista
 {
     public FacturaProgramada Datos { get; } = datos;
     public int Id => Datos.IdFacturaProgramada;
@@ -35,6 +35,10 @@ public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, in
     public string TextoTotal => Formatos.Importe(Total);
     public string AlGenerar => Datos.AlGenerar == Programadas.AlGenerar.Validar ? "Validada" : "Borrador";
     public string Estado => Datos.TextoEstado;
+    /// <summary>Forma de pago que llevarán las facturas que genere, o «—» si no tiene.</summary>
+    public string FormaPago { get; } = string.IsNullOrWhiteSpace(formaPago) ? "—" : formaPago.Trim();
+    /// <summary>Día de pago de las facturas que genere, vacío si no tiene.</summary>
+    public string DiaPago => Datos.Plantilla.DiaDePago?.ToString(Formatos.Cultura) ?? "";
 
     /// <summary>Índice con que se revisa la renta (IPC, IRAV) o «—» sin revisión.</summary>
     public string Indice => Datos.IndiceRevision ?? "—";
@@ -47,7 +51,7 @@ public sealed class FilaProgramadaVM(FacturaProgramada datos, string cliente, in
     public int Grupo => Datos.Finalizada ? 2 : Datos.Activa ? 0 : 1;
 
     public bool Contiene(string texto) =>
-        string.IsNullOrWhiteSpace(texto) || new[] { Codigo, Cliente, Descripcion, Datos.Plantilla.NotasInternas }
+        string.IsNullOrWhiteSpace(texto) || new[] { Codigo, Cliente, Descripcion, Datos.Plantilla.NotasInternas, FormaPago == "—" ? null : FormaPago }
             .Any(c => c?.Contains(texto.Trim(), StringComparison.CurrentCultureIgnoreCase) == true);
 }
 
@@ -353,11 +357,13 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
             if (_tercero is not null) programadas = programadas.Where(p => _tercero.IdCliente is int c && p.Plantilla.IdCliente == c).ToList();
             var generadas = _tercero is not null ? await _tercero.GeneradasAsync() : await _s.Programadas.GeneradasEnEjercicioAsync(_s.Trabajo.IdSociedadEjercicio);
             var clientes = await _s.Programadas.NombresClientesAsync();
+            var formas = (await _s.FormasPago.ListarAsync()).ToDictionary(f => f.Id, f => f.Descripcion);
             var revisiones = _s.Revisiones is null ? [] : await _s.Revisiones.ListarAsync(_s.Trabajo.IdSociedad);
             if (carga != _cargas) return;
             var activa = idActiva ?? _activa?.Id;
             _todas = programadas
-                .Select(p => new FilaProgramadaVM(p, p.Plantilla.IdCliente is int c && clientes.TryGetValue(c, out var n) ? n : "Sin cliente", generadas.GetValueOrDefault(p.IdFacturaProgramada)))
+                .Select(p => new FilaProgramadaVM(p, p.Plantilla.IdCliente is int c && clientes.TryGetValue(c, out var n) ? n : "Sin cliente", generadas.GetValueOrDefault(p.IdFacturaProgramada),
+                    p.Plantilla.FormaDePago is byte fp && formas.TryGetValue(fp, out var forma) ? forma : null))
                 .OrderBy(p => p.Grupo).ThenBy(p => p.ProximaOrden ?? DateTime.MaxValue).ThenBy(p => p.Id)
                 .ToList();
             var porProgramada = revisiones.GroupBy(r => r.IdFacturaProgramada)

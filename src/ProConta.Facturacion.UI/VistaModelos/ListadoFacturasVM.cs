@@ -51,6 +51,10 @@ public sealed class FilaFacturaVM(FilaFactura datos, Func<int, Task<FacturaVenta
     public string Estado => Datos.TextoEstado;
     public string VeriFactu => Datos.TextoVeriFactu;
     public string Origen => Datos.Origen;
+    /// <summary>Forma de pago de la factura («Recibo domiciliado», «Transferencia»…) o «—» si no tiene.</summary>
+    public string FormaPago => string.IsNullOrWhiteSpace(Datos.FormaPago) ? "—" : Datos.FormaPago;
+    /// <summary>Día de pago de la factura, vacío si no tiene.</summary>
+    public string DiaPago => Datos.DiaPago?.ToString(Formatos.Cultura) ?? "";
 
     /// <summary>Situación de cobro según la conciliación bancaria (solo en la pestaña Ventas de la ficha del tercero).</summary>
     public SituacionCobro SituacionCobro { get; } = cobro;

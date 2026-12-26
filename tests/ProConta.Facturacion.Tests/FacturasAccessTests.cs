@@ -662,6 +662,30 @@ public sealed class FacturasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task ElListadoEnsenaLaFormaYElDiaDePago()
+    {
+        // facturacion/pantallas 2026-12-26: columnas «Forma de pago» y «Día de pago» del listado; el buscador también la encuentra.
+        await PrepararAsync();
+        var servicio = Servicio();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO FormasPago (Id, Descripcion, SEPA) VALUES (?, ?, ?)", 201, "Transferencia de prueba", false));
+        var b = await BorradorAsync(servicio);
+        b.FormaDePago = 201;
+        b.DiaDePago = 5;
+        b = (await servicio.GuardarBorradorAsync(b, _actor)).Valor;
+        var sin = await BorradorAsync(servicio);
+        sin.FormaDePago = null;
+        sin = (await servicio.GuardarBorradorAsync(sin, _actor)).Valor;
+
+        var filas = await new ConsultaFacturas(Bd).ListarAsync(_ctx.IdSociedadEjercicio);
+        var con = filas.Single(f => f.IdFactura == b.IdFactura);
+        Assert.Equal(("Transferencia de prueba", (byte?)5), (con.FormaPago, con.DiaPago));
+        var vacia = filas.Single(f => f.IdFactura == sin.IdFactura);
+        Assert.Null(vacia.FormaPago);
+        Assert.Contains(filas.Where(f => f.Contiene("transferencia de prueba")), f => f.IdFactura == b.IdFactura);
+        Assert.DoesNotContain(filas.Where(f => f.Contiene("transferencia de prueba")), f => f.IdFactura == sin.IdFactura);
+    }
+
+    [Fact]
     public async Task LaPestanaVentasDelTerceroLeeLasFacturasDeSuCliente()
     {
         // terceros/pantallas 2026-12-01: la consulta por cliente y sociedad devolvía 0 filas por el orden de los parámetros en Access.
