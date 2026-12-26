@@ -122,10 +122,11 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Button Command="{Binding ElegirCommand}" ToolTip="{Binding Ayuda}" Width="52" Cursor="Hand" Focusable="False" AutomationProperties.Name="{Binding Nombre}">
+                  <!-- Alto automático: el estilo común de los botones fija su alto y cortaba la pastilla del estado. -->
+                  <Button Command="{Binding ElegirCommand}" ToolTip="{Binding Ayuda}" Width="52" Height="Auto" Padding="0" Cursor="Hand" Focusable="False" AutomationProperties.Name="{Binding Nombre}">
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
-                        <Border x:Name="Fondo" Background="Transparent" CornerRadius="3" Padding="0,2" BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                        <Border x:Name="Fondo" Background="Transparent" CornerRadius="3" Padding="0,3,0,5" BorderThickness="0,0,0,2" BorderBrush="Transparent">
                           <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>

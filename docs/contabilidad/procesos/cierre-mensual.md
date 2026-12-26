@@ -29,6 +29,7 @@ Diseño en la maqueta v1 `sources/maquetas/CierreMensual/proconta-cierre-mensual
 - 2026-12-26 12:35 · Pantallas que el punto abre sin filtrar al mes, porque todavía no lo admiten (no se han tocado): Bancos › Importar movimientos, Líneas N43, Facturas de compra, Facturas recurrentes pendientes, Facturas programadas, Ventas por facturar, Compensar comisiones, Nóminas, Amortización de activos e Inicio (el punto de avisos graves activa la pestaña Inicio). Con su periodo: Liquidación de IVA (el trimestre) y Modelos tributarios (el modelo que falta y su trimestre).
 - 2026-12-26 13:50 · [replaced by 2026-12-26 19:30] El esquema de la entrega 1 pasa del 137 al 138 (orden 261226124) al mezclar main: la migración del titular del IBAN (terceros/roles, PR #528) se fusionó antes y se queda el 137.
 - 2026-12-26 19:30 · El esquema de la entrega 1 es el 141 (migración `20261226_1930_CIERRE_MENSUAL`, orden 261226193), al mezclar main por segunda vez: antes se fusionaron el titular del IBAN (137), el planning de reservas (138) y las cerraduras Nuki (139 y 140).
+- 2026-12-26 20:46 · Validado por el propietario («Ok, probado»): la entrega 1 se fusiona (PR #527, esquema 141). Con un ajuste que pidió y que se fusiona sin compilar ni probar, por indicación suya: la cabecera de cada mes de la rejilla deja de tener el alto fijo de los botones, que cortaba la etiqueta del estado bajo el nombre del mes. El nodo sigue en borrador por la entrega 2 (Inicio y el aviso al grabar un asiento en un mes revisado).
 
 ## Requirements
 - 2026-12-26 10:52 · Luego abre otro nodo con el punto 7 en laboratorio de ideas para poderlo debatir.
@@ -43,3 +44,6 @@ Diseño en la maqueta v1 `sources/maquetas/CierreMensual/proconta-cierre-mensual
 - 2026-12-26 11:46 · answer: ¿Qué puntos revisa cada mes? → Los 14 de la maqueta v1; «De momento no se me ocurren más».
 - 2026-12-26 11:46 · Adelante con ello
 - 2026-12-26 11:50 · answer: ¿Paso la idea del cierre mensual a borrador y empiezo a programarla? → Sí, en dos entregas.
+- 2026-12-26 20:46 · Ok, probado.
+- 2026-12-26 20:46 · Solo hay un detalle menor de las etiquetas debajo del mes que no se ven.
+- 2026-12-26 20:46 · Aumenta el margen para que se vea y fusiona, no hace falta que compiles ni hagas pruebas. Es un cambio muy menor.
