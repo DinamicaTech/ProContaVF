@@ -8,20 +8,41 @@ using ProConta.UI.Base.Modelos;
 
 namespace ProConta.Facturacion.UI.VistaModelos;
 
-/// <summary>Un indicador del mes en la cabecera del calendario.</summary>
-public sealed record IndicadorCalendarioVM(string Titulo, string Valor, string Detalle, bool Alerta, string Ayuda);
+/// <summary>Un tramo de la barra de un indicador: la parte del total que representa (0 a 1) y su color.</summary>
+public sealed record TramoBarraVM(double Parte, Brush Color);
+
+/// <summary>
+/// Un indicador del mes en la cabecera del calendario, como tarjeta: título (con la marca de color del piso si la tiene), valor con un añadido pequeño,
+/// una barra opcional (ocupación, neto frente a comisiones, tasa cobrada frente a pendiente) y el detalle. Con alerta, la tarjeta se pone en rojo.
+/// </summary>
+public sealed record IndicadorCalendarioVM(string Titulo, string Valor, string Detalle, bool Alerta, string Ayuda, string Sufijo = "", Brush? Marca = null, IReadOnlyList<TramoBarraVM>? Barra = null)
+{
+    public bool HayMarca => Marca is not null;
+    public bool HayBarra => Barra is { Count: > 0 };
+    public bool HaySufijo => Sufijo.Length > 0;
+
+    /// <summary>La barra con el hueco que falta hasta el total, para dibujarla en una rejilla de estrellas.</summary>
+    public IReadOnlyList<TramoBarraVM> TramosBarra => Barra is null ? [] : [.. Barra, new TramoBarraVM(Math.Max(0, 1 - Barra.Sum(t => t.Parte)), Brushes.Transparent)];
+}
 
 /// <summary>Una entrada de la leyenda: su muestra de color y su texto.</summary>
 public sealed record LeyendaCalendarioVM(Brush Fondo, Brush Borde, Brush Tinta, string Simbolo, string Texto);
 
-/// <summary>Un día de la cabecera de una semana: su número, si es de otro mes o es hoy, y sus salidas (↑) y entradas (↓).</summary>
-public sealed record DiaCalendarioVM(DateTime Dia, bool FueraDelMes, bool EsHoy, string Movimientos, string Ayuda)
+/// <summary>
+/// Un día de la cabecera de una semana: su número, si es de otro mes, de fin de semana o es hoy, y sus movimientos como etiquetas: «Cambio» cuando en un mismo
+/// piso sale un huésped y entra otro (hay que limpiar entre los dos); si no, «Entra» y «Sale», con su número cuando son varios.
+/// </summary>
+public sealed record DiaCalendarioVM(DateTime Dia, bool FueraDelMes, bool EsHoy, int Entradas, int Salidas, int Cambios, string Ayuda)
 {
     public string Numero => Dia.Day.ToString(Formatos.Cultura);
+    public bool EsFinDeSemana => Dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    public string TextoCambio => Cambios == 0 ? "" : Cambios == 1 ? "Cambio" : $"Cambio ×{Cambios}";
+    public string TextoEntra => Cambios > 0 || Entradas == 0 ? "" : Entradas == 1 ? "Entra" : $"Entra {Entradas}";
+    public string TextoSale => Cambios > 0 || Salidas == 0 ? "" : Salidas == 1 ? "Sale" : $"Sale {Salidas}";
 }
 
-/// <summary>Fondo de un día en un carril (otro mes u hoy).</summary>
-public sealed record CeldaCalendarioVM(bool FueraDelMes, bool EsHoy);
+/// <summary>Fondo de un día en un carril (otro mes, fin de semana u hoy).</summary>
+public sealed record CeldaCalendarioVM(bool FueraDelMes, bool EsHoy, bool EsFinDeSemana);
 
 /// <summary>Algo dibujado en un carril: ocupa medios días de la semana (14 columnas, lunes mañana = 0).</summary>
 public abstract class BloqueCalendarioVM : ModeloVista
@@ -33,13 +54,17 @@ public abstract class BloqueCalendarioVM : ModeloVista
     public int Columnas => Math.Max(1, Tramo.MediosDias);
 
     /// <summary>Esquinas: rectas por el lado en que sigue en otra semana.</summary>
-    public System.Windows.CornerRadius Esquinas => new(Tramo.CortadaIzquierda ? 0 : 6, Tramo.CortadaDerecha ? 0 : 6, Tramo.CortadaDerecha ? 0 : 6, Tramo.CortadaIzquierda ? 0 : 6);
+    public System.Windows.CornerRadius Esquinas => new(Tramo.CortadaIzquierda ? 0 : 9, Tramo.CortadaDerecha ? 0 : 9, Tramo.CortadaDerecha ? 0 : 9, Tramo.CortadaIzquierda ? 0 : 9);
+
+    /// <summary>Extremos en diagonal (se entra por la tarde y se sale por la mañana), salvo por el lado en que sigue en otra semana.</summary>
+    public bool CortadaIzquierda => Tramo.CortadaIzquierda;
+    public bool CortadaDerecha => Tramo.CortadaDerecha;
 }
 
 /// <summary>Hueco libre entre dos estancias: «3 n libres».</summary>
 public sealed class HuecoCalendarioVM(TramoSemana tramo, HuecoLibre hueco) : BloqueCalendarioVM(tramo)
 {
-    public string Texto => Columnas >= 2 ? $"{hueco.Noches} n {(hueco.Noches == 1 ? "libre" : "libres")}" : "";
+    public string Texto => Columnas >= 2 ? (hueco.Noches == 1 ? "1 noche libre" : $"{hueco.Noches} noches libres") : "";
     public string Ayuda => $"Libre del {Formatos.Fecha(hueco.Desde)} al {Formatos.Fecha(hueco.Hasta)}: {Formatos.Plural(hueco.Noches, "noche", "noches")}";
 }
 
@@ -66,15 +91,23 @@ public sealed class ReservaCalendarioVM : BloqueCalendarioVM
     public bool Larga => !Corta;
     public string Inicial => Datos.Inicial;
     public Brush ColorOrigen => Datos.ColorOrigen.Fuerte;
-    public string Huesped => Corta && Tramo.CortadaIzquierda ? "" : Datos.Huesped;
+    public string Huesped => Corta && Tramo.CortadaIzquierda ? "" : Corta ? Datos.Huesped.Split(' ')[0] : Datos.Huesped;
     public string Dato => _calendario.Mostrar switch
     {
         CalendarioVentasVM.MostrarNeto => Importe0(Datos.Neto),
-        CalendarioVentasVM.MostrarPersonas => $"{Datos.TextoPersonas} · {Datos.Noches} n",
+        CalendarioVentasVM.MostrarPersonas => Datos.Fila.Datos.Personas is int pe ? $"{pe} pers." : "—",
         _ => Importe0(Datos.Fila.Importe),
     };
-    public string Subtitulo => $"{Datos.TextoPersonas} · {Formatos.Plural(Datos.Noches, "noche", "noches")} · {CalendarioReservas.TextoEstado(Datos.Estado).ToLower(Formatos.Cultura)}";
-    public bool VerSubtitulo => Alta && Larga;
+    /// <summary>Segunda línea: plataforma, noches y personas (y el estado con un solo piso).</summary>
+    public string Subtitulo => string.Join(" · ", new[]
+    {
+        Datos.Origen,
+        Formatos.Plural(Datos.Noches, "noche", "noches"),
+        _calendario.Mostrar != CalendarioVentasVM.MostrarPersonas && Datos.Fila.Datos.Personas is int pe ? $"{pe} pers." : null,
+        Alta ? CalendarioReservas.TextoEstado(Datos.Estado).ToLower(Formatos.Cultura) : null,
+    }.Where(t => !string.IsNullOrWhiteSpace(t)));
+    /// <summary>La segunda línea solo cabe a partir de dos días y medio en la semana.</summary>
+    public bool VerSubtitulo => Tramo.MediosDias >= 5;
     public bool Anulada => Datos.Estado == EstadoReserva.Anulada;
     public double Opacidad => Anulada ? 0.5 : Datos.Estado == EstadoReserva.Finalizada && _calendario.ColorSegun != CalendarioVentasVM.ColorEstado ? 0.72 : 1;
     public string SimboloTasa => ColoresCalendario.SimboloTasa(Datos.Tasa);
@@ -99,15 +132,16 @@ public sealed class ReservaCalendarioVM : BloqueCalendarioVM
 
     public bool Seleccionada { get => _seleccionada; internal set => Fijar(ref _seleccionada, value); }
 
-    internal void AvisarAspecto() => Avisar(nameof(Dato), nameof(Fondo), nameof(Borde), nameof(Tinta), nameof(Opacidad));
+    internal void AvisarAspecto() => Avisar(nameof(Dato), nameof(Subtitulo), nameof(Fondo), nameof(Borde), nameof(Tinta), nameof(Opacidad));
 
     private static string Importe0(decimal d) => Math.Round(d, 0, MidpointRounding.AwayFromZero).ToString("N0", Formatos.Cultura) + " €";
 }
 
-/// <summary>Un piso en una semana: su nombre, el fondo de sus días y lo que tiene dibujado.</summary>
-public sealed record CarrilCalendarioVM(string Piso, bool Alto, IReadOnlyList<CeldaCalendarioVM> Celdas, IReadOnlyList<BloqueCalendarioVM> Bloques)
+/// <summary>Un piso en una semana: su nombre y su color, cuántas reservas tiene esa semana, el fondo de sus días y lo que tiene dibujado.</summary>
+public sealed record CarrilCalendarioVM(string Piso, bool Alto, IReadOnlyList<CeldaCalendarioVM> Celdas, IReadOnlyList<BloqueCalendarioVM> Bloques, Brush Color, int Reservas)
 {
-    public double Altura => Alto ? 46 : 30;
+    public double Altura => Alto ? 62 : 48;
+    public string TextoReservas => Reservas == 0 ? "libre" : Formatos.Plural(Reservas, "reserva", "reservas");
 }
 
 /// <summary>Una semana del mes: sus siete días y un carril por piso.</summary>
@@ -123,7 +157,10 @@ internal sealed record DatosReservaCalendario(FilaVentaVM Fila, string Huesped, 
 /// <summary>Colores de una familia: fuerte (marca), fondo y tinta para «Estado», y suave para «Origen» o «Tasa».</summary>
 internal sealed record ParColores(Brush Fuerte, Brush Fondo, Brush Borde, Brush Tinta, Brush Suave, Brush TintaSuave);
 
-/// <summary>Colores del calendario, los de la maqueta v2 (finalizada en gris apagado, en curso en verde y futura en azul claro; propietario 2026-12-26 13:40).</summary>
+/// <summary>
+/// Colores del calendario: los de la maqueta v2 (finalizada en gris apagado, en curso en verde y futura en azul claro; propietario 2026-12-26 13:40) con los ajustes
+/// de la v3 (planilla-de-reservas/afinar-calendario): reservas sin borde y fondos algo más limpios.
+/// </summary>
 internal static class ColoresCalendario
 {
     private static Brush B(string hex)
@@ -138,9 +175,9 @@ internal static class ColoresCalendario
     private static ParColores P(string fuerte, string fondo, string borde, string tinta, string suave, string tintaSuave) =>
         new(B(fuerte), B(fondo), B(borde), B(tinta), B(suave), B(tintaSuave));
 
-    private static readonly ParColores Finalizada = P("#A9AEB9", "#F4F5F7", "#E3E6EB", "#8B909C", "#F4F5F7", "#8B909C");
+    private static readonly ParColores Finalizada = P("#A9AEB9", "#F2F3F5", "#F2F3F5", "#8B909C", "#F2F3F5", "#8B909C");
     private static readonly ParColores EnCurso = P("#1E6B45", "#1E6B45", "#1E6B45", "#FFFFFF", "#E2F0E8", "#1E6B45");
-    private static readonly ParColores Futura = P("#1D5C8C", "#E3ECF6", "#B5CCE6", "#17466B", "#E3ECF6", "#17466B");
+    private static readonly ParColores Futura = P("#1D5C8C", "#E6EFF9", "#E6EFF9", "#17406A", "#E3ECF6", "#17466B");
 
     public static ParColores Estado(EstadoReserva e) => e switch
     {
@@ -154,6 +191,12 @@ internal static class ColoresCalendario
     private static readonly ParColores TasaPendiente = P("#F4A259", "#FFEBD6", "#F2CFA5", "#8A4410", "#FFEBD6", "#8A4410");
     private static readonly ParColores TasaDeuda = P("#B42318", "#FDF1EF", "#F0C4BE", "#B42318", "#FDF1EF", "#B42318");
     private static readonly ParColores TasaExenta = P("#A9AEB9", "#EEF0F3", "#D5D9E0", "#3B4252", "#EEF0F3", "#3B4252");
+
+    /// <summary>Colores de los pisos (marca del carril y barra de ocupación), por su orden.</summary>
+    private static readonly Brush[] Pisos = [B("#2F6F8F"), B("#B8792A"), B("#6A4A9A"), B("#2C8A57"), B("#C4443C"), B("#646A78")];
+    public static Brush Piso(int orden) => Pisos[Math.Abs(orden) % Pisos.Length];
+    public static readonly Brush Neto = B("#22314F");
+    public static readonly Brush Comision = B("#C9CED8");
 
     public static ParColores Tasa(ClaseTasa c) => c switch
     {
@@ -350,11 +393,24 @@ public sealed class CalendarioVentasVM : ModeloVista
         }
     }
 
+    /// <summary>Las plataformas con su raya de color, para la leyenda.</summary>
+    public IReadOnlyList<LeyendaCalendarioVM> LeyendaOrigen
+    {
+        get
+        {
+            var origenes = _listado.Origenes;
+            var l = new List<LeyendaCalendarioVM>();
+            for (var i = 0; i < origenes.Count; i++)
+                if (origenes[i].Activo) { var c = ColoresCalendario.Origen(origenes[i], i); l.Add(new(c.Fuerte, c.Fuerte, c.Tinta, "", origenes[i].Nombre)); }
+            return l;
+        }
+    }
+
     /// <summary>Las marcas de la tasa, para la leyenda.</summary>
     public IReadOnlyList<LeyendaCalendarioVM> LeyendaTasa { get; } =
         new[] { ClaseTasa.Cobrada, ClaseTasa.EnlaceEnviado, ClaseTasa.Pendiente, ClaseTasa.SinCobrarTrasSalida, ClaseTasa.Exenta }
             .Select(t => new LeyendaCalendarioVM(ColoresCalendario.Tasa(t).Fuerte, ColoresCalendario.Tasa(t).Fuerte, t == ClaseTasa.Pendiente ? ColoresCalendario.Tinta : Brushes.White,
-                ColoresCalendario.SimboloTasa(t), CalendarioReservas.TextoTasa(t).Split(',')[0])).ToList();
+                ColoresCalendario.SimboloTasa(t), CalendarioReservas.TextoTasa(t).Split(',')[0].Replace("Tasa ", "").Replace(" y el huésped ya se ha ido", " tras la salida"))).ToList();
 
     // ---------- selección y detalle ----------
 
@@ -363,8 +419,18 @@ public sealed class CalendarioVentasVM : ModeloVista
     private DatosReservaCalendario? D => _seleccionada?.Datos;
     public string DetalleHuesped => D?.Huesped ?? "";
     public string DetalleEstado => D is null ? "" : CalendarioReservas.TextoEstado(D.Estado);
-    public Brush? DetalleEstadoFondo => D is null ? null : ColoresCalendario.Estado(D.Estado).Suave;
-    public Brush? DetalleEstadoTinta => D is null ? null : ColoresCalendario.Estado(D.Estado).TintaSuave;
+    /// <summary>La cabecera del panel lleva el color del estado de la reserva, como en el calendario.</summary>
+    public Brush? DetalleEstadoFondo => D is null ? null : ColoresCalendario.Estado(D.Estado).Fondo;
+    public Brush? DetalleEstadoTinta => D is null ? null : ColoresCalendario.Estado(D.Estado).Tinta;
+    public string DetalleCabecera => D is null ? "" : string.Join(" · ", new[] { CalendarioReservas.TextoEstado(D.Estado), DetalleSituacion }.Where(t => !string.IsNullOrWhiteSpace(t)));
+    public string DetalleEntradaCorta => D is null ? "" : D.Entrada.ToString("ddd dd/MM", Formatos.Cultura);
+    public string DetalleSalidaCorta => D is null ? "" : D.Salida.ToString("ddd dd/MM", Formatos.Cultura);
+    public string DetalleNoches => D is null ? "" : Formatos.Plural(D.Noches, "noche", "noches");
+    public string DetalleTelefono => string.IsNullOrWhiteSpace(D?.Fila.Datos.TelefonoTitular) ? "—" : D!.Fila.Datos.TelefonoTitular!.Trim();
+    public Brush? DetalleTasaMarca => D is null ? null : ColoresCalendario.Tasa(D.Tasa).Fuerte;
+    public Brush? DetalleTasaMarcaTinta => D is null ? null : D.Tasa == ClaseTasa.Pendiente ? ColoresCalendario.Tinta : Brushes.White;
+    public string DetalleTasaSimbolo => D is null ? "" : ColoresCalendario.SimboloTasa(D.Tasa);
+    public string DetalleTasaTitulo => D is null ? "" : CalendarioReservas.TextoTasa(D.Tasa).Split(',')[0];
     public string DetalleSituacion => D is null ? "" : string.Join(" · ", new[] { D.Fila.Activo, D.Origen, D.Fila.Referencia }.Where(t => !string.IsNullOrWhiteSpace(t)));
     public string DetalleEntrada => D is null ? "" : Formatos.Fecha(D.Entrada);
     public string DetalleSalida => D is null ? "" : $"{Formatos.Fecha(D.Salida)} · {Formatos.Plural(D.Noches, "noche", "noches")}";
@@ -400,7 +466,9 @@ public sealed class CalendarioVentasVM : ModeloVista
         if (_listado.EnCalendario) _listado.SeleccionarDesdeCalendario(_seleccionada?.Fila);
         Avisar(nameof(Seleccionada), nameof(HayDetalle), nameof(DetalleHuesped), nameof(DetalleEstado), nameof(DetalleEstadoFondo), nameof(DetalleEstadoTinta), nameof(DetalleSituacion),
             nameof(DetalleEntrada), nameof(DetalleSalida), nameof(DetallePersonas), nameof(DetalleImporte), nameof(DetalleComision), nameof(DetalleNeto), nameof(DetalleFactura),
-            nameof(DetalleTasa), nameof(DetalleTasaEstado), nameof(DetalleTasaFondo), nameof(DetalleTasaTinta), nameof(DetalleTasaAyuda), nameof(DetalleNotas), nameof(DetalleIncidencia));
+            nameof(DetalleTasa), nameof(DetalleTasaEstado), nameof(DetalleTasaFondo), nameof(DetalleTasaTinta), nameof(DetalleTasaAyuda), nameof(DetalleNotas), nameof(DetalleIncidencia),
+            nameof(DetalleCabecera), nameof(DetalleEntradaCorta), nameof(DetalleSalidaCorta), nameof(DetalleNoches), nameof(DetalleTelefono), nameof(DetalleTasaMarca),
+            nameof(DetalleTasaMarcaTinta), nameof(DetalleTasaSimbolo), nameof(DetalleTasaTitulo));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -504,6 +572,9 @@ public sealed class CalendarioVentasVM : ModeloVista
                 .OrderBy(NombrePiso).ToList();
         if (_filtroPiso.Id is null && dibujadas.Any(r => r.Fila.Datos.IdActivo is null)) carriles.Add(null);
         var alto = carriles.Count == 1;
+        // Color de cada piso por su orden entre todos los pisos, para que no cambie al filtrar.
+        var ordenPisos = idsPiso.Where(i => i is not null).OrderBy(NombrePiso).ToList();
+        Brush ColorPiso(int? id) => id is null ? ColoresCalendario.Piso(5) : ColoresCalendario.Piso(ordenPisos.IndexOf(id));
 
         var bloques = new List<ReservaCalendarioVM>();
         Semanas.Clear();
@@ -513,14 +584,22 @@ public sealed class CalendarioVentasVM : ModeloVista
             var dias = Enumerable.Range(0, 7).Select(k =>
             {
                 var d = lunes.AddDays(k);
-                var (entradas, salidas) = CalendarioReservas.Movimientos(activas.Select(r => r.Fila.Datos), d);
-                var mov = (salidas > 0 ? $"↑{salidas} " : "") + (entradas > 0 ? $"↓{entradas}" : "");
-                var ayuda = mov.Length == 0 ? "Sin entradas ni salidas"
-                    : string.Join(" · ", new[] { salidas > 0 ? Formatos.Plural(salidas, "salida", "salidas") : null, entradas > 0 ? Formatos.Plural(entradas, "entrada", "entradas") : null }.Where(x => x is not null))
-                      + (salidas > 0 && entradas > 0 ? " · cambio de huésped: limpieza" : "");
-                return new DiaCalendarioVM(d, d < inicioMes || d > finMes, d == hoy, mov.Trim(), $"{Formatos.Fecha(d)}: {ayuda}");
+                var delDia = activas.Where(r => carriles.Contains(r.Fila.Datos.IdActivo)).ToList();
+                var (entradas, salidas) = CalendarioReservas.Movimientos(delDia.Select(r => r.Fila.Datos), d);
+                // Cambio de huésped: en un mismo piso sale uno y entra otro el mismo día.
+                var cambios = carriles.Count(p =>
+                {
+                    var (e, s) = CalendarioReservas.Movimientos(delDia.Where(r => r.Fila.Datos.IdActivo == p).Select(r => r.Fila.Datos), d);
+                    return e > 0 && s > 0;
+                });
+                string Nombres(Func<DatosReservaCalendario, DateTime> fecha) =>
+                    string.Join(", ", delDia.Where(r => fecha(r) == d).Select(r => $"{r.Huesped} ({NombrePiso(r.Fila.Datos.IdActivo)})"));
+                var ayuda = entradas == 0 && salidas == 0 ? "sin entradas ni salidas"
+                    : string.Join(" · ", new[] { salidas > 0 ? $"sale {Nombres(r => r.Salida)}" : null, entradas > 0 ? $"entra {Nombres(r => r.Entrada)}" : null }.Where(x => x is not null))
+                      + (cambios > 0 ? " · cambio de huésped: hay que limpiar entre los dos" : "");
+                return new DiaCalendarioVM(d, d < inicioMes || d > finMes, d == hoy, entradas, salidas, cambios, $"{Formatos.Fecha(d)}: {ayuda}");
             }).ToList();
-            var celdas = dias.Select(d => new CeldaCalendarioVM(d.FueraDelMes, d.EsHoy)).ToList();
+            var celdas = dias.Select(d => new CeldaCalendarioVM(d.FueraDelMes, d.EsHoy, d.EsFinDeSemana)).ToList();
             var filas = new List<CarrilCalendarioVM>();
             foreach (var piso in carriles)
             {
@@ -537,34 +616,44 @@ public sealed class CalendarioVentasVM : ModeloVista
                         dibujo.Add(b);
                         bloques.Add(b);
                     }
-                filas.Add(new CarrilCalendarioVM(NombrePiso(piso), alto, celdas, dibujo));
+                filas.Add(new CarrilCalendarioVM(NombrePiso(piso), alto, celdas, dibujo, ColorPiso(piso),
+                    delPiso.Count(r => r.Estado != EstadoReserva.Anulada && r.Entrada <= lunes.AddDays(6) && r.Salida > lunes)));
             }
             Semanas.Add(new SemanaCalendarioVM(dias, filas));
         }
         _bloques = bloques;
 
-        // Indicadores del mes.
+        // Indicadores del mes, como tarjetas con barra.
         Indicadores.Clear();
         foreach (var piso in carriles)
         {
             var o = CalendarioReservas.Ocupacion(piso, activas.Where(r => r.Fila.Datos.IdActivo == piso).Select(r => r.Fila.Datos), _mes.Year, _mes.Month);
             Indicadores.Add(new IndicadorCalendarioVM($"Ocupación · {NombrePiso(piso)}", $"{o.Porcentaje} %", $"{o.NochesOcupadas} de {o.NochesMes} noches · {o.NochesLibres} libres", false,
-                "Noches con reserva no anulada de las noches del mes, en este piso"));
+                "Noches con reserva no anulada de las noches del mes, en este piso", Marca: ColorPiso(piso),
+                Barra: [new TramoBarraVM(o.NochesMes == 0 ? 0 : (double)o.NochesOcupadas / o.NochesMes, ColorPiso(piso))]));
         }
         var delMes = activas.Where(r => r.Entrada >= inicioMes && r.Entrada <= finMes).ToList();
         var importe = delMes.Sum(r => r.Fila.Importe);
         var neto = delMes.Sum(r => r.Neto);
-        Indicadores.Add(new IndicadorCalendarioVM("Reservas con entrada en el mes", delMes.Count.ToString(Formatos.Cultura),
-            $"{Formatos.Importe(importe)} cobrados · {Formatos.Importe(neto)} netos", false, "Reservas no anuladas que entran este mes: lo que paga el huésped y lo que queda tras la comisión de la plataforma"));
+        double Parte(decimal a, decimal total) => total <= 0m ? 0 : (double)(Math.Max(0m, a) / total);
+        Indicadores.Add(new IndicadorCalendarioVM("Ingresos del mes", Importe0(importe),
+            $"{Importe0(neto)} netos · {Importe0(importe - neto)} de comisiones", false,
+            "Reservas no anuladas que entran este mes: lo que paga el huésped y lo que queda tras la comisión de la plataforma",
+            Sufijo: Formatos.Plural(delMes.Count, "reserva", "reservas"),
+            Barra: [new TramoBarraVM(Parte(neto, importe), ColoresCalendario.Neto), new TramoBarraVM(Parte(importe - neto, importe), ColoresCalendario.Comision)]));
         var tasaCobrada = delMes.Sum(r => r.Fila.Datos.TasaCobrada ?? 0m);
         var porCobrar = delMes.Where(r => r.Tasa is ClaseTasa.Pendiente or ClaseTasa.EnlaceEnviado or ClaseTasa.SinCobrarTrasSalida).ToList();
+        var tasaPendiente = porCobrar.Sum(r => r.ImporteTasa ?? 0m);
         var sinCalcular = porCobrar.Count(r => r.ImporteTasa is null);
-        Indicadores.Add(new IndicadorCalendarioVM("Tasa turística del mes", $"{Formatos.Importe(tasaCobrada)}",
-            $"cobrada · {Formatos.Importe(porCobrar.Sum(r => r.ImporteTasa ?? 0m))} por cobrar" + (sinCalcular > 0 ? $" ({sinCalcular} sin personas)" : ""), false,
-            "Tasa de las reservas con entrada en el mes: la cobrada (en la web o en metálico) y la que falta, con su IVA"));
+        Indicadores.Add(new IndicadorCalendarioVM("Tasa turística del mes", Formatos.Importe(tasaCobrada + tasaPendiente),
+            $"{Formatos.Importe(tasaCobrada)} cobrada · {Formatos.Importe(tasaPendiente)} por cobrar" + (sinCalcular > 0 ? $" ({sinCalcular} sin personas)" : ""), false,
+            "Tasa de las reservas con entrada en el mes: la cobrada (en la web o en metálico) y la que falta, con su IVA",
+            Barra: [new TramoBarraVM(Parte(tasaCobrada, tasaCobrada + tasaPendiente), ColoresCalendario.Tasa(ClaseTasa.Cobrada).Fuerte),
+                    new TramoBarraVM(Parte(tasaPendiente, tasaCobrada + tasaPendiente), ColoresCalendario.Tasa(ClaseTasa.Pendiente).Fuerte)]));
         var deuda = delMes.Where(r => r.Tasa == ClaseTasa.SinCobrarTrasSalida).ToList();
-        Indicadores.Add(new IndicadorCalendarioVM("Sin cobrar tras la salida", deuda.Count.ToString(Formatos.Cultura),
-            deuda.Count == 0 ? "todo cobrado" : $"{Formatos.Importe(deuda.Sum(r => r.ImporteTasa ?? 0m))} · {string.Join(", ", deuda.Select(r => r.Huesped.Split(' ')[0]).Distinct())}",
+        var nombresDeuda = deuda.Select(r => r.Huesped.Split(' ')[0]).Distinct().ToList();
+        Indicadores.Add(new IndicadorCalendarioVM("Tasa sin cobrar tras la salida", deuda.Count == 0 ? "0" : Formatos.Importe(deuda.Sum(r => r.ImporteTasa ?? 0m)),
+            deuda.Count == 0 ? "todo cobrado" : $"{Formatos.Plural(nombresDeuda.Count, "huésped", "huéspedes")}: {string.Join(", ", nombresDeuda)}",
             deuda.Count > 0, "Reservas con entrada en el mes cuyo huésped ya se ha ido sin pagar la tasa turística"));
         if (alto && delMes.Sum(r => r.Noches) is var noches and > 0)
             Indicadores.Add(new IndicadorCalendarioVM("Precio medio por noche", Formatos.Importe(Math.Round(importe / noches, 2, MidpointRounding.AwayFromZero)),
@@ -572,9 +661,11 @@ public sealed class CalendarioVentasVM : ModeloVista
 
         AvisoMes = carriles.Count == 0 ? "No hay pisos con reservas: importa las reservas de Avaibook o vincula sus alojamientos con su activo en Parámetros y tablas › Integraciones › Avaibook · Alojamientos."
             : dibujadas.Count == 0 ? "Este mes no tiene reservas con los filtros puestos." : null;
-        Avisar(nameof(AvisoMes), nameof(Leyenda));
+        Avisar(nameof(AvisoMes), nameof(Leyenda), nameof(LeyendaOrigen));
         MarcarSeleccion();
     }
+
+    private static string Importe0(decimal d) => Math.Round(d, 0, MidpointRounding.AwayFromZero).ToString("N0", Formatos.Cultura) + " €";
 
     private void RellenarOpciones(ObservableCollection<OpcionVenta> destino, IReadOnlyList<OpcionVenta> opciones, ref OpcionVenta elegida, string propiedad)
     {
