@@ -128,6 +128,8 @@ public partial class VentanaPrincipal : Window
     private readonly ProConta.Activos.UI.ModuloActivos _activos;
     private readonly ProConta.Documentos.UI.ModuloDocumentos _documentos;
     private readonly ProConta.Tareas.UI.ModuloTareas _tareas;
+    /// <summary>Contabilidad › Cierre mensual (contabilidad/procesos/cierre-mensual): la lista de comprobación de cada mes.</summary>
+    private readonly ProConta.Inicio.UI.CierreMensual.ModuloCierreMensual _cierreMensual;
     private readonly ProConta.Documentos.ServicioDocumentos _servicioDocumentos;
     private readonly ModuloFacturacion _facturacion;
     private readonly ModuloCompras _compras;
@@ -202,10 +204,8 @@ public partial class VentanaPrincipal : Window
         IniciarAtajos(bd);
         TiraPestanas.ItemsSource = _area.Lista;
         // Inicio (pantalla-de-inicio): indicadores y gráficos del ejercicio de trabajo; cada indicador abre su pantalla si ya existe.
-        var inicio = ProConta.Inicio.UI.ModuloInicio.Crear(
-            new ProConta.Inicio.ServicioInicio(new ProConta.Inicio.FuenteInicioAccess(bd)),
-            new ProConta.Inicio.UI.ContextoInicio(contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial, Avisar),
-            new ProConta.Inicio.UI.AccionesInicio(
+        // Las mismas acciones abren también la pantalla de cada punto del cierre mensual (contabilidad/procesos/cierre-mensual).
+        var accionesInicio = new ProConta.Inicio.UI.AccionesInicio(
                 AbrirFacturas: () => _facturacion!.AbrirListado(),
                 AbrirPerdidasYGanancias: () => _ = GenerarBalanceAsync(ProConta.Contabilidad.Balances.TipoBalance.PerdidasYGanancias),
                 AbrirBancos: () => _bancos!.Abrir(),
@@ -246,7 +246,11 @@ public partial class VentanaPrincipal : Window
                 MenuTarea = t => _tareas!.CrearMenu([t], enInicio: true),
                 // «Mayor de todas las subcuentas» de los avisos (pantalla-de-inicio 2026-12-16): sustituye las recientes del Mayor.
                 RepasarEnMayor = (cuentasMayor, origen) => _mayor!.RepasarCuentas(cuentasMayor, origen),
-            },
+            };
+        var inicio = ProConta.Inicio.UI.ModuloInicio.Crear(
+            new ProConta.Inicio.ServicioInicio(new ProConta.Inicio.FuenteInicioAccess(bd)),
+            new ProConta.Inicio.UI.ContextoInicio(contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial, Avisar),
+            accionesInicio,
             () => this,
             // La salud guarda su recuento diario (HistoricoSalud) para la tendencia «desde el lunes» (fase 4).
             new ProConta.Inicio.Salud.ServicioSalud(new ProConta.Inicio.Salud.FuenteSaludAccess(bd), historico: new ProConta.Inicio.Salud.HistoricoSaludAccess(bd)),
@@ -762,6 +766,19 @@ public partial class VentanaPrincipal : Window
             },
             _area, new ProConta.Contabilidad.UI.Liquidacion.DialogosLiquidacionIva(() => this));
         var abrirLiquidacionIva = new ComandoDelegado(() => _liquidacionIva.Abrir());
+        // Cierre mensual (contabilidad/procesos/cierre-mensual 2026-12-26): lista de comprobación por mes con las lecturas de la Salud de Inicio; cada punto
+        // abre su pantalla y el mes se marca como revisado (informativo, no bloquea nada).
+        _cierreMensual = new ProConta.Inicio.UI.CierreMensual.ModuloCierreMensual(
+            new ProConta.Inicio.UI.CierreMensual.ContextoCierreMensual(
+                new ProConta.Inicio.CierreMensual.ServicioCierreMensual(bd, new ProConta.Inicio.Salud.FuenteSaludAccess(bd)),
+                contexto.Contexto.IdSociedad, ejercicio, contexto.RazonSocial, new Actor(sesion.NombreOperador), accionesInicio, Avisar)
+            {
+                AbrirLiquidacionTrimestre = trimestre => _liquidacionIva.Abrir(trimestre),
+                VerEnDiario = ids => _diario.AbrirEnAsientosAsync(ids, ejercicio),
+                AbrirSalud = () => _area.Activar(inicio),
+            },
+            _area, new ProConta.Inicio.UI.CierreMensual.DialogosCierreMensual(() => this));
+        var abrirCierreMensual = new ComandoDelegado(() => _ = AbrirCierreMensualAsync(() => autorizador.PuedeAsync(Acciones.CierreMensual)));
         // Modelos tributarios (contabilidad/modelos-tributarios): pantalla única de los modelos de la sociedad con sus plazos, borradores, ficheros,
         // presentación con la pieza común (contabilidad/modelos-tributarios/presentacion) y consulta a la AEAT de lo presentado fuera del programa.
         // Sustituye a la antigua opción «Modelo 303» (decisión del propietario del 2026-11-18 05:34).
@@ -1194,6 +1211,11 @@ public partial class VentanaPrincipal : Window
                 "Procesos contables › Recalcular saldos: compara el saldo y el número de apuntes guardados de cada cuenta del ejercicio con sus apuntes, lista las diferencias " +
                 "y los códigos con apuntes que no están en el plan, y «Recalcular» los rehace. No crea ni cambia asientos",
                 abrirRecalcularSaldos, EsHija: true),
+            // Cierre mensual (contabilidad/procesos/cierre-mensual 2026-12-26): antes de «Fin de trimestre», por decisión del propietario (2026-12-26 10:46).
+            new OpcionNavegacion("Cierre mensual", null, true, false,
+                "Procesos contables › Cierre mensual: lista de comprobación de cada mes (bancos, compras, ventas, nóminas, amortización, avisos graves y, al acabar el trimestre, " +
+                "modelos e IVA) que dice qué falta y abre la pantalla donde se resuelve; al completarla, el mes se marca como revisado",
+                abrirCierreMensual, EsHija: true),
             // Fin de trimestre (contabilidad/procesos 2026-11-24): las mismas pantallas de su sitio, en el orden en que se hacen al terminar cada trimestre.
             new OpcionNavegacion("Fin de trimestre", null, true, false,
                 "Procesos que se hacen al terminar cada trimestre, en este orden: compras registradas, bancos conciliados, nóminas contabilizadas, libros registro de IVA, " +
@@ -1952,6 +1974,17 @@ public partial class VentanaPrincipal : Window
         Asunto = c.Asunto, CuerpoTexto = c.Texto, CuerpoHtml = ServicioPlantillasCorreo.HtmlDeTexto(c.Texto),
         Adjuntos = [.. c.Adjuntos.Select(a => new AdjuntoNuevo(a.Nombre, a.Pdf, "application/pdf"))],
     };
+
+    /// <summary>Abre Contabilidad › Cierre mensual si el operador tiene su permiso (PROCESOS.CIERRE_MENSUAL; sin grupos, cualquiera).</summary>
+    private async Task AbrirCierreMensualAsync(Func<Task<bool>> puede)
+    {
+        if (!await puede())
+        {
+            Avisar("No tienes permiso para el cierre mensual (PROCESOS.CIERRE_MENSUAL). Pídeselo a un administrador en Configuración › Grupos y permisos.");
+            return;
+        }
+        _cierreMensual.Abrir();
+    }
 
     private async Task AbrirModelosAsync(string? modelo, string? periodo)
     {

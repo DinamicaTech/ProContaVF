@@ -1,0 +1,235 @@
+<UserControl x:Class="ProConta.Inicio.UI.CierreMensual.VistaCierreMensual"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:cm="clr-namespace:ProConta.Inicio.CierreMensual;assembly=ProConta.Inicio"
+             Background="White">
+  <UserControl.Resources>
+    <pc:VisibleSiConverter x:Key="Visible" />
+
+    <!-- Color del icono de cada estado: siempre acompaña al icono y al texto, nunca va solo. -->
+    <Style x:Key="IconoEstado" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoPunto.Hecho}"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoPunto.Falta}"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoPunto.DadoPorBueno}"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoPunto.EnCurso}"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Pastilla del estado de un mes. -->
+    <Style x:Key="Pastilla" TargetType="Border">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoMes.Revisado}"><Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoMes.ListoParaRevisar}"><Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoMes.Faltan}"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoMes.CambiadoTrasRevisar}"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="{x:Static cm:EstadoMes.EnCurso}"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="BotonCelda" TargetType="Button">
+      <Setter Property="Width" Value="52" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Fondo" Background="Transparent" CornerRadius="3"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.Hover}" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <ContextMenu x:Key="MenuPunto">
+      <MenuItem Header="Abrir…" Command="{Binding PlacementTarget.Tag.AbrirCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                ToolTip="Abre la pantalla donde se resuelve este punto" InputGestureText="Intro" />
+      <Separator />
+      <MenuItem Header="Dar por bueno con una nota…" Command="{Binding PlacementTarget.Tag.DarPorBuenoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                ToolTip="Deja de contar como pendiente solo en este mes, con el motivo que escribas. Solo en los puntos que faltan." />
+      <MenuItem Header="Quitar el dado por bueno" Command="{Binding PlacementTarget.Tag.QuitarDadoPorBuenoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"
+                ToolTip="Borra la nota: el punto vuelve a contar como pendiente en este mes" />
+    </ContextMenu>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding ActualizarCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{Binding TextoCarga}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <Button Content="Actualizar" Command="{Binding ActualizarCommand}" Style="{StaticResource Boton}"
+                  ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Vuelve a revisar los 12 meses con lo que hay ahora en la contabilidad'}" />
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="Cierre mensual" Style="{StaticResource Texto.TituloPantalla}" />
+          <TextBlock Style="{StaticResource Texto.Apagado}" TextTrimming="CharacterEllipsis">
+            <Run Text="{Binding Subtitulo, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Resumen, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Error al leer -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource Pincel.RojoSuave}" Padding="14,8" Visibility="{Binding HayError, Converter={StaticResource Visible}}">
+      <TextBox Text="{Binding Error, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" ToolTip="Puedes seleccionar y copiar este mensaje" />
+    </Border>
+
+    <!-- Pie del mes elegido -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Quitar la marca de revisado" Command="{Binding QuitarMarcaCommand}" Style="{StaticResource Boton}" Margin="8,0,0,0"
+                  Visibility="{Binding VerQuitarMarca, Converter={StaticResource Visible}}" ToolTip="Deja el mes pendiente de revisar; las notas se conservan" />
+          <Button Content="Volver a marcar como revisado" Command="{Binding VolverAMarcarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
+                  Visibility="{Binding VerVolverAMarcar, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Guarda que has revisado el cambio, con tu nombre y la fecha de hoy: el mes vuelve a «Revisado»" />
+          <Button Content="{Binding TextoMarcar}" Command="{Binding MarcarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
+                  Visibility="{Binding VerMarcar, Converter={StaticResource Visible}}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding AyudaMarcar}" />
+        </StackPanel>
+        <TextBlock Text="{Binding TextoPie}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <Grid Margin="14,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" MinWidth="320" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Rejilla de los 12 meses -->
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Border Width="300" />
+            <ItemsControl ItemsSource="{Binding Meses}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Command="{Binding ElegirCommand}" ToolTip="{Binding Ayuda}" Width="52" Cursor="Hand" Focusable="False" AutomationProperties.Name="{Binding Nombre}">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fondo" Background="Transparent" CornerRadius="3" Padding="0,2" BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                          <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.Hover}" /></Trigger>
+                          <DataTrigger Binding="{Binding Elegido}" Value="True"><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Acento}" /></DataTrigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Corto}" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                      <Border Style="{StaticResource Pastilla}" Margin="0,2,0,0">
+                        <TextBlock Text="{Binding TextoEstado}" FontSize="9" TextTrimming="CharacterEllipsis" MaxWidth="46" />
+                      </Border>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Filas}" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <TextBlock Text="{Binding Grupo}" Style="{StaticResource Texto.Seccion}" Margin="0,8,0,2" Visibility="{Binding PrimeraDelGrupo, Converter={StaticResource Visible}}" />
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Titulo}" Width="300" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Ayuda}" />
+                    <ItemsControl ItemsSource="{Binding Celdas}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Style="{StaticResource BotonCelda}" Command="{Binding ElegirCommand}" ToolTip="{Binding Ayuda}" AutomationProperties.Name="{Binding Ayuda}">
+                            <TextBlock Text="{Binding Icono}" Style="{StaticResource IconoEstado}" FontSize="14" />
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Style="{StaticResource Texto.Apagado}" Margin="0,12,0,0" TextWrapping="Wrap" MaxWidth="924" HorizontalAlignment="Left"
+                     Text="✓ hecho · ✕ falta · ✓ⁿ dado por bueno con una nota · … en curso · · no toca. Pulsa una celda o un mes para ver su lista." />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Lista del mes elegido -->
+      <DockPanel Grid.Column="2">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding TituloMes}" Style="{StaticResource Texto.Titulo}" VerticalAlignment="Center" />
+            <Border DataContext="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center" CornerRadius="9" Padding="8,1" Background="{StaticResource Pincel.Fondo}">
+              <TextBlock Text="{Binding EstadoMesElegido}" />
+            </Border>
+          </StackPanel>
+          <!-- Cambiado tras revisar: los asientos grabados, modificados o borrados después de la revisión -->
+          <Border Background="{StaticResource Pincel.AmbarSuave}" Padding="10,6" Margin="0,8,0,0" CornerRadius="4" Visibility="{Binding HayCambios, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Text="Ha cambiado después de revisarlo:" FontWeight="SemiBold" />
+              <ItemsControl ItemsSource="{Binding Cambios}" Margin="0,2,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBox Text="{Binding Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Padding="0" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Ver en el Diario" Command="{Binding VerEnDiarioCommand}" Style="{StaticResource Boton.Enlace}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                      ToolTipService.ShowOnDisabled="True" ToolTip="Abre el Diario con esos asientos (los borrados ya no están: salen en «Asientos borrados» del Diario)" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <ListBox x:Name="ListaPuntos" ItemsSource="{Binding Puntos}" SelectedItem="{Binding PuntoElegido}" Tag="{Binding}" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Puntos del mes"
+                 MouseDoubleClick="AlHacerDobleClic" KeyDown="AlPulsarTecla">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+              <Setter Property="ContextMenu" Value="{StaticResource MenuPunto}" />
+              <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+              <Setter Property="ToolTip" Value="{Binding Ayuda}" />
+              <Setter Property="Padding" Value="4,3" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <TextBlock Text="{Binding Grupo}" Style="{StaticResource Texto.Seccion}" Margin="0,6,0,2" Visibility="{Binding PrimeraDelGrupo, Converter={StaticResource Visible}}" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Icono}" Style="{StaticResource IconoEstado}" FontSize="15" VerticalAlignment="Top" ToolTip="{Binding TextoEstado}" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock>
+                      <Run Text="{Binding Titulo, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding TextoEstado, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding Detalle}" TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" />
+                    <TextBlock Text="{Binding TextoNota}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Azul}" Visibility="{Binding TieneNota, Converter={StaticResource Visible}}" />
+                    <TextBlock Style="{StaticResource Texto.Apagado}" FontSize="11"><Run Text="Se resuelve en " /><Run Text="{Binding Pantalla, Mode=OneWay}" /></TextBlock>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>
