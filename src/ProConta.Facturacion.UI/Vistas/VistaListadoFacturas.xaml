@@ -184,6 +184,9 @@
               <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="descripcion" />
               <DataGridTextColumn Header="Base" Binding="{Binding TextoBase}" SortMemberPath="Base" Width="110" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="base" />
               <DataGridTextColumn Header="Total" Binding="{Binding TextoTotal}" SortMemberPath="Total" Width="120" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="total" />
+              <DataGridTextColumn Header="Forma de pago" Binding="{Binding FormaPago}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="formapago"
+                                  pc:TablaProConta.Ayuda="Forma de pago de la factura (recibo domiciliado, transferencia…); «—» si no tiene" />
+              <DataGridTextColumn Header="Día de pago" Binding="{Binding DiaPago}" Width="80" ElementStyle="{StaticResource Texto.Celda.Importe}" HeaderStyle="{StaticResource Tabla.Cabecera.Derecha}" pc:TablaProConta.Clave="diapago" pc:TablaProConta.OcultaDeFabrica="True" />
               <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="160" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="estado" />
               <DataGridTextColumn Header="VeriFactu" Binding="{Binding VeriFactu}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="verifactu" />
               <DataGridTextColumn Header="Asiento" Binding="{Binding Asiento}" Width="110" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="asiento" />
