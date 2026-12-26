@@ -1,0 +1,325 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaPlanningVentas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <!-- Pestaña «Planning» de Ventas por facturar (facturacion/reservas/planilla-de-reservas/planning, entrega 2; maqueta v2). -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- Menú contextual de una reserva: las mismas acciones que el listado y el calendario, con sus mismos comandos. -->
+      <ContextMenu x:Key="MenuPlanning">
+        <MenuItem Header="Abrir" Command="{Binding Planning.AbrirCommand}" CommandParameter="{Binding}" FontWeight="SemiBold"
+                  ToolTip="Abre la ficha de la venta en la pestaña «Listado», para verla o cambiarla (también con doble clic)" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.VerFactura}" Header="Ver su factura" Command="{Binding Planning.Listado.VerFacturaCommand}" ToolTip="Abre el borrador o la factura en que está la venta" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.FacturarSeleccionadas}" Header="{Binding Planning.Listado.TextoFacturarSeleccionadas}" Command="{Binding Planning.Listado.FacturarSeleccionadasCommand}"
+                  ToolTip="Factura esta venta si está pendiente, según su regla de venta" />
+        <Separator />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlaceCobro}" Header="Copiar enlace de cobro" Command="{Binding Planning.Listado.CopiarEnlaceCobroCommand}"
+                  Visibility="{Binding Planning.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="Copia el enlace de la web de huéspedes donde el huésped paga la tasa turística, para pegarlo en el chat de la reserva" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding Planning.Listado.EnviarEnlaceCobroCommand}"
+                  Visibility="{Binding Planning.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem Header="{Binding Planning.Listado.TextoTasaMetalico}" Command="{Binding Planning.Listado.TasaMetalicoCommand}"
+                  ToolTip="{Binding Planning.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
+        <Separator Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CrearCodigoAcceso}" Header="Crear el código de acceso" Command="{Binding Planning.Listado.CrearCodigoAccesoCommand}"
+                  Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaCrearCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarCodigoAcceso}" Header="Enviar el código de acceso al huésped…" Command="{Binding Planning.Listado.EnviarCodigoAccesoCommand}"
+                  Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaEnviarCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
+        <Separator />
+        <MenuItem Header="Copiar el teléfono" Command="{Binding Planning.Listado.CopiarTelefonoCommand}" ToolTip="Copia el teléfono del titular, para llamarle o escribirle" />
+        <MenuItem Header="Ver en el calendario" Command="{Binding Planning.VerEnCalendarioCommand}" ToolTip="Abre la pestaña «Calendario» en el mes de la entrada, con esta reserva elegida" />
+        <Separator />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Anular}" Header="{Binding Planning.Listado.TextoAnular}" Command="{Binding Planning.Listado.AnularCommand}"
+                  ToolTip="Deja la venta fuera de la facturación si está pendiente (por ejemplo, una reserva cancelada)" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.Reactivar}" Header="{Binding Planning.Listado.TextoReactivar}" Command="{Binding Planning.Listado.ReactivarCommand}"
+                  ToolTip="Devuelve a pendiente la venta anulada" />
+        <Separator />
+        <MenuItem Header="Actualizar" Command="{Binding Planning.Listado.RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}"
+                  ToolTip="Pregunta a la web de huéspedes qué tasas están pagadas y vuelve a leer las ventas" />
+      </ContextMenu>
+
+      <!-- Celda en la que se escribe: sin borde hasta pasar por encima; con el foco, borde naranja. -->
+      <Style x:Key="Celda.Escribible" TargetType="TextBox">
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="3,1" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="IsReadOnly" Value="{Binding SoloLectura}" />
+        <Style.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter Property="BorderBrush" Value="{StaticResource Pincel.CampoBorde}" />
+            <Setter Property="Background" Value="{StaticResource Pincel.CampoFondo}" />
+          </Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True">
+            <Setter Property="BorderBrush" Value="{StaticResource Pincel.Foco}" />
+            <Setter Property="Background" Value="White" />
+          </Trigger>
+          <DataTrigger Binding="{Binding EsHueco}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Casilla" TargetType="CheckBox">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding EsHueco}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Pastilla" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="7,1" />
+        <Setter Property="Margin" Value="0,1,4,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- Cabecera: título, filtros compartidos con el calendario, rango, «Solo con algo por hacer» e «Imprimir planilla…» -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <StackPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Content="Imprimir planilla…" Command="{Binding ImprimirCommand}" Margin="0,0,8,0"
+                    ToolTip="Saca la planilla en PDF, una hoja A4 apaisada con un bloque por piso, con las reservas y los filtros que se ven ahora, para imprimirla o colgarla" />
+            <Button Content="Actualizar" Command="{Binding Listado.RefrescarCommand}"
+                    ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Pregunta a la web de huéspedes qué tasas están pagadas y vuelve a leer las ventas'}" />
+          </StackPanel>
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <ComboBox Width="200" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesPiso}" SelectedItem="{Binding Filtros.FiltroPiso}"
+                      ToolTip="Todos los pisos, un bloque por piso, o solo uno (el mismo filtro que el calendario)" />
+            <ComboBox Width="170" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesOrigen}" SelectedItem="{Binding Filtros.FiltroOrigen}"
+                      ToolTip="Enseña solo las reservas de una plataforma (Airbnb, Booking…) o de la directa" />
+            <CheckBox Content="Huecos libres" IsChecked="{Binding Filtros.HuecosLibres}" Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Pone una fila con las noches libres entre dos estancias de un piso" />
+            <CheckBox Content="Anuladas" IsChecked="{Binding Filtros.VerAnuladas}" Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Enseña también las reservas anuladas, tachadas" />
+          </WrapPanel>
+        </DockPanel>
+        <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <TextBlock Text="Reservas" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <Border Style="{StaticResource Segmentado}">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segmento}" GroupName="RangoPlanning" Content="Por atender" IsChecked="{Binding RangoPorAtender}"
+                           ToolTip="En curso, futuras y las finalizadas que aún tienen algo por hacer" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="RangoPlanning" Content="{Binding TextoRangoMes}" IsChecked="{Binding RangoMes}"
+                           ToolTip="Las que tocan algún día del mes en curso" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="RangoPlanning" Content="{Binding TextoRangoEjercicio}" IsChecked="{Binding RangoEjercicio}"
+                           ToolTip="Todas las del ejercicio de trabajo" />
+            </StackPanel>
+          </Border>
+          <CheckBox Content="Solo con algo por hacer" IsChecked="{Binding SoloConTareas}" Margin="14,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Deja solo las reservas con algo por hacer: código, enlace, cobro de la tasa o factura" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Pie -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
+                 Text="Código, llegada y notas se escriben en la celda (Intro guarda, Esc deshace) · Las casillas «Enviado» y «Cobrada» se marcan a mano; el enlace enviado y lo cobrado en la web los marca el programa · Doble clic: abrir su ficha · Clic derecho: acciones" />
+    </Border>
+
+    <Grid>
+      <TextBlock Text="{Binding TextoEspera}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Visibility="{Binding Listo, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+      <ScrollViewer x:Name="Desplazamiento" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Visibility="{Binding Listo, Converter={StaticResource Visible}}">
+        <StackPanel Margin="14,10,14,14">
+          <!-- Hoy y mañana: quién sale y quién entra -->
+          <Border Background="{StaticResource Pincel.AmbarSuave}" CornerRadius="8" Padding="12,6" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="{Binding TextoHoy}" TextWrapping="Wrap" FontWeight="Medium" />
+              <TextBlock Text="{Binding TextoManana}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+          </Border>
+          <pc:Nota Tipo="Info" Margin="0,0,0,10" Visibility="{Binding AvisoVacio, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding AvisoVacio}" TextWrapping="Wrap" />
+          </pc:Nota>
+
+          <ItemsControl ItemsSource="{Binding Pisos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,0,0,14">
+                  <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Border Width="10" Height="10" CornerRadius="3" Background="{Binding Color}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Titulo}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding Resumen}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                  </WrapPanel>
+                  <pc:TablaProConta ItemsSource="{Binding Filas}" ClavePreferencias="ventas-planning" TituloExportacion="Planilla de reservas"
+                                    AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                                    HeadersVisibility="Column" MaxHeight="100000" VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                                    SelectionChanged="Tabla_SelectionChanged" MouseDoubleClick="Tabla_MouseDoubleClick" PreviewMouseWheel="Tabla_PreviewMouseWheel"
+                                    AutomationProperties.Name="{Binding Piso}">
+                    <pc:TablaProConta.RowStyle>
+                      <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                        <Setter Property="ContextMenu" Value="{StaticResource MenuPlanning}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Finalizada}" Value="True"><Setter Property="Foreground" Value="#8B909C" /></DataTrigger>
+                          <DataTrigger Binding="{Binding EsHueco}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+                            <Setter Property="FontStyle" Value="Italic" />
+                            <Setter Property="Background" Value="{StaticResource Pincel.Fondo2}" />
+                            <Setter Property="ContextMenu" Value="{x:Null}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </pc:TablaProConta.RowStyle>
+                    <pc:TablaProConta.Columns>
+                      <DataGridTemplateColumn Header="" Width="30" CanUserResize="False" pc:TablaProConta.Clave="Origen" pc:TablaProConta.RutaExportar="Origen"
+                                              pc:TablaProConta.Ayuda="Plataforma por la que llega la reserva: Airbnb, Booking, Vrbo o directa">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <Border Width="17" Height="17" CornerRadius="4" Background="{Binding ColorOrigen}" ToolTip="{Binding Origen}" Visibility="{Binding EsReserva, Converter={StaticResource Visible}}">
+                              <TextBlock Text="{Binding Inicial}" Foreground="White" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Fechas" Width="140" pc:TablaProConta.Clave="Fechas" pc:TablaProConta.RutaExportar="Fechas" pc:TablaProConta.SiempreVisible="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" ToolTip="{Binding AyudaFechas}">
+                              <TextBlock Text="{Binding Fechas}" VerticalAlignment="Center" />
+                              <Border Style="{StaticResource Pastilla}" Background="{StaticResource Pincel.VerdeSuave}" Margin="6,1,0,1" Visibility="{Binding EnCurso, Converter={StaticResource Visible}}">
+                                <TextBlock Text="en curso" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Verde}" />
+                              </Border>
+                            </StackPanel>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Noches" Binding="{Binding Noches}" Width="60" ElementStyle="{StaticResource Texto.Celda.Importe}" pc:TablaProConta.Clave="Noches" />
+                      <DataGridTemplateColumn Header="Huésped" Width="190" pc:TablaProConta.Clave="Huesped" pc:TablaProConta.RutaExportar="Huesped" pc:TablaProConta.SiempreVisible="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <Grid>
+                              <TextBlock Text="{Binding TextoHueco}" Visibility="{Binding EsHueco, Converter={StaticResource Visible}}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Huesped}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Huesped}" VerticalAlignment="Center"
+                                         Visibility="{Binding EsReserva, Converter={StaticResource Visible}}">
+                                <TextBlock.Style>
+                                  <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding EnCurso}" Value="True"><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                                      <DataTrigger Binding="{Binding Anulada}" Value="True"><Setter Property="TextDecorations" Value="Strikethrough" /></DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                            </Grid>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Personas" Width="96" pc:TablaProConta.Clave="Personas" pc:TablaProConta.RutaExportar="Personas"
+                                              pc:TablaProConta.Ayuda="Personas alojadas y, entre paréntesis, las menores de 17 años">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Personas}" ToolTip="{Binding AyudaPersonas}" VerticalAlignment="Center" /></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Teléfono" Binding="{Binding Telefono}" Width="130" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="Telefono" />
+                      <DataGridTemplateColumn Header="Código" Width="96" pc:TablaProConta.Clave="Codigo" pc:TablaProConta.RutaExportar="Codigo"
+                                              pc:TablaProConta.Ayuda="Código de la cerradura para esta estancia (solo cifras, hasta 10)">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <TextBox Style="{StaticResource Celda.Escribible}" Text="{Binding Codigo}" MaxLength="12" FontFamily="Consolas" InputScope="Number"
+                                     ToolTip="Código de la cerradura para esta estancia. Al cambiarlo se quita la marca de enviado" AutomationProperties.Name="Código de acceso" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Enviado" Width="66" pc:TablaProConta.Clave="CodigoEnviado" pc:TablaProConta.RutaExportar="CodigoEnviado"
+                                              pc:TablaProConta.Ayuda="El código ya se ha enviado al huésped">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <CheckBox Style="{StaticResource Casilla}" IsChecked="{Binding CodigoEnviado, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeMarcarCodigo}"
+                                      ToolTip="{Binding AyudaCodigoEnviado}" AutomationProperties.Name="Código enviado" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Tasa" Width="84" pc:TablaProConta.Clave="Tasa" pc:TablaProConta.RutaExportar="TextoTasa"
+                                              pc:TablaProConta.Ayuda="Tasa turística con su IVA: adultos × noches (máximo 7) × tarifa">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate><TextBlock Text="{Binding TextoTasa}" ToolTip="{Binding AyudaTasa}" HorizontalAlignment="Right" VerticalAlignment="Center" /></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Enlace" Width="60" pc:TablaProConta.Clave="Enlace" pc:TablaProConta.RutaExportar="EnlaceEnviado"
+                                              pc:TablaProConta.Ayuda="El enlace de cobro ya se ha enviado al huésped (lo marca el programa al enviarlo)">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <CheckBox Style="{StaticResource Casilla}" IsChecked="{Binding EnlaceEnviado, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeEnviarEnlace}"
+                                      ToolTip="{Binding AyudaEnlace}" AutomationProperties.Name="Enlace enviado" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Cobrada" Width="120" pc:TablaProConta.Clave="Cobrada" pc:TablaProConta.RutaExportar="PastillaCobro"
+                                              pc:TablaProConta.Ayuda="La tasa está cobrada: en la web (la marca el programa) o en metálico (se marca a mano)">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding EsReserva, Converter={StaticResource Visible}}">
+                              <CheckBox Style="{StaticResource Casilla}" IsChecked="{Binding Cobrada, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeMarcarCobrada}"
+                                        ToolTip="{Binding AyudaCobrada}" AutomationProperties.Name="Tasa cobrada" Margin="0,0,6,0" />
+                              <Border Style="{StaticResource Pastilla}" Background="{Binding FondoPastillaCobro}" Visibility="{Binding PastillaCobro, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{Binding PastillaCobro}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding TintaPastillaCobro}" />
+                              </Border>
+                            </StackPanel>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Llegada" Width="70" pc:TablaProConta.Clave="Llegada" pc:TablaProConta.RutaExportar="Hora"
+                                              pc:TablaProConta.Ayuda="Hora a la que el huésped ha dicho que llega (18, 18:30, 18.30, 18h30…)">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <TextBox Style="{StaticResource Celda.Escribible}" Text="{Binding Hora}" MaxLength="8" FontFamily="Consolas"
+                                     ToolTip="Hora a la que llega el huésped: 18, 18:30, 18.30 o 18h30" AutomationProperties.Name="Hora de llegada" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Notas" Width="220" pc:TablaProConta.Clave="Notas" pc:TablaProConta.RutaExportar="Notas">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <TextBox Text="{Binding Notas}" ToolTip="Notas de la reserva (las mismas que en su ficha)" AutomationProperties.Name="Notas">
+                              <TextBox.Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource Celda.Escribible}">
+                                  <Setter Property="IsReadOnly" Value="{Binding NotasSoloLectura}" />
+                                </Style>
+                              </TextBox.Style>
+                            </TextBox>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Por hacer" Width="260" pc:TablaProConta.Clave="PorHacer" pc:TablaProConta.RutaExportar="TextoTareas"
+                                              pc:TablaProConta.Ayuda="Lo que falta: apuntar o enviar el código, enviar el enlace, cobrar la tasa o facturar">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Tareas}" Focusable="False">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Style="{StaticResource Pastilla}" Background="{Binding Fondo}">
+                                    <TextBlock Text="{Binding Texto}" FontSize="11" FontWeight="SemiBold" FontStyle="Normal" Foreground="{Binding Tinta}" />
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                    </pc:TablaProConta.Columns>
+                  </pc:TablaProConta>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

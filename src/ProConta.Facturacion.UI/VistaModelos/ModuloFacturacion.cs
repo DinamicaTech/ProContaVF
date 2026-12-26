@@ -100,6 +100,9 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Fecha del aviso y, opcional, cómo se avisó (WhatsApp, carta…); null si se cancela.</summary>
     (DateTime Fecha, string? Medio)? PedirAvisoAMano(string titulo, string explicacion, DateTime hoy) => null;
 
+    /// <summary>Lo cobrado en metálico (IVA incluido) y el día del cobro, con <paramref name="propuesta"/> escrita; null si se cancela (planilla-de-reservas/planning).</summary>
+    (decimal Importe, DateTime Fecha)? PedirCobroMetalico(string titulo, string explicacion, decimal? propuesta, DateTime hoy) => null;
+
     /// <summary>Pide dónde guardar un fichero (diálogo «Guardar como» de Windows), empezando en <paramref name="carpeta"/>; null si se cancela.</summary>
     string? PedirRutaGuardar(string titulo, string carpeta, string nombre, string filtro) => null;
 
@@ -123,6 +126,16 @@ public interface IDialogosFacturacion : IDialogosBase
 
     /// <summary>Pide un texto de una línea (título de sección, nombre de tipo); null si se cancela.</summary>
     string? PedirTexto(string titulo, string explicacion, string etiqueta, string actual, string textoAceptar, int maximo) => null;
+
+    /// <summary>
+    /// «Nuevo código…» de la pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras): cerradura (o todas), nombre hasta 20, desde, hasta (vacío, sin fin),
+    /// días, horas y el código al azar, que se puede cambiar. <paramref name="validar"/> dice lo que no vale; null si se cancela.
+    /// </summary>
+    CodigoLibreNuki? PedirCodigoNuki(IReadOnlyList<(string Id, string Nombre)> cerraduras, string codigo, Func<IReadOnlyList<string>, string> otroAlAzar,
+        Func<CodigoLibreNuki, IReadOnlyList<ProConta.Nucleo.Resultados.Error>> validar, DateTime hoy) => null;
+
+    /// <summary>«Cambiar fechas…» de un código de Nuki: desde y hasta con su hora (Madrid); sin fin solo si <paramref name="permiteSinFin"/>; null si se cancela.</summary>
+    (DateTime Desde, DateTime? Hasta)? PedirFechasCodigoNuki(string titulo, string explicacion, DateTime desde, DateTime? hasta, bool permiteSinFin) => null;
 
     /// <summary>Tipo de contrato nuevo: nombre y tipo en que se basa (null: solo con Título, Reunidos y Manifiestan); null si se cancela.</summary>
     (string Nombre, int? IdBase)? PedirTipoNuevo(IReadOnlyList<ProConta.Facturacion.Contratos.TipoContrato> tipos, ProConta.Facturacion.Contratos.TipoContrato? actual) => null;
@@ -178,6 +191,12 @@ public sealed class ModuloFacturacion
     /// en Ventas por facturar. Null, no se ofrecen.
     /// </summary>
     public ServicioWebHuespedes? WebHuespedes { get; set; }
+
+    /// <summary>Nuki (integraciones/nuki): «Crear el código de acceso» y «Enviar el código de acceso al huésped…»; null, sin esas acciones.</summary>
+    public ServicioNuki? Nuki { get; set; }
+
+    /// <summary>Convierte un HTML en un PDF A4 apaisado («Imprimir planilla…» del planning de reservas). Null, no se ofrece.</summary>
+    public Func<string, byte[]>? HtmlAPdfApaisado { get; set; }
 
     /// <summary>Impuesto turístico de Cataluña (facturacion/reservas/impuesto-turistico). Null, la pantalla no está disponible.</summary>
     public ServicioImpuestoTuristico? ImpuestoTuristico { get; set; }
@@ -383,6 +402,13 @@ public sealed class ModuloFacturacion
     {
         AbrirVentas();
         _ventas?.MostrarPendientesDeTodosLosEjercicios();
+    }
+
+    /// <summary>Abre Ventas por facturar en la pestaña «Cerraduras» (avisos de las cerraduras Nuki en Inicio, integraciones/nuki/gestion-cerraduras).</summary>
+    public void AbrirCerradurasNuki()
+    {
+        AbrirVentas();
+        if (_ventas is not null) _ventas.Pestana = ListadoVentasVM.PestanaCerraduras;
     }
 
     internal void VentasCerrado() => _ventas = null;

@@ -66,6 +66,52 @@ public sealed class AcortadorEnlacesHttp(HttpClient http) : IAcortadorEnlaces
     private const string DondeSeCambia = "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
 }
 
+/// <summary>Una tasa pagada que recuerda la web de huéspedes (su almacén de reservas pagadas), sin datos personales.</summary>
+/// <param name="Reserva">La <c>r</c> del enlace con que se pagó.</param>
+/// <param name="Captura">Id de la captura de PayPal, que es el de la transacción que trae después «Descargar PayPal…»; null si la web no lo guardó.</param>
+public sealed record PagoTasaWeb(string Reserva, decimal Importe, DateTime Fecha, string? Captura, int? Adultos, int? Menores);
+
+/// <summary>Pregunta a la web de huéspedes qué reservas tienen la tasa pagada (planilla-de-reservas/planning).</summary>
+public interface IConsultaPagosWeb
+{
+    /// <summary>Las pagadas de entre las reservas que van en la consulta firmada, o un fallo con el motivo (la web no responde, no acepta la firma…).</summary>
+    Task<Resultado<IReadOnlyList<PagoTasaWeb>>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default);
+}
+
+/// <summary>
+/// <c>POST &lt;dirección&gt;/api/pagadas</c> con <c>{"t": "&lt;consulta firmada&gt;"}</c>; la web responde <c>{"pagadas": {"&lt;r&gt;": {"importe": "46.20",
+/// "fecha": "2026-12-26", "captura": "…", "adultos": 2, "menores": 1}}}</c> con solo las reservas pagadas.
+/// </summary>
+public sealed class ConsultaPagosWebHttp(HttpClient http) : IConsultaPagosWeb
+{
+    public async Task<Resultado<IReadOnlyList<PagoTasaWeb>>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default)
+    {
+        var url = direccion.Trim().TrimEnd('/') + "/api/pagadas";
+        try
+        {
+            using var contenido = new StringContent(JsonSerializer.Serialize(new { t = token }), Encoding.UTF8, "application/json");
+            using var respuesta = await http.PostAsync(url, contenido, cancelacion);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            if (!respuesta.IsSuccessStatusCode)
+                return Resultado<IReadOnlyList<PagoTasaWeb>>.Fallo(new Error("WebHuespedes.ConsultaRechazada",
+                    $"La web de huéspedes no ha dicho qué tasas están pagadas (respuesta {(int)respuesta.StatusCode}).", null,
+                    (int)respuesta.StatusCode switch
+                    {
+                        400 => "La web no acepta la firma: la clave de los enlaces no es la misma en ProContaVF y en Cloudflare, o el reloj de este equipo va mal.",
+                        404 => "La web aún no tiene la consulta de pagadas: hay que publicar en Cloudflare la versión nueva de la web de huéspedes.",
+                        _ => null,
+                    },
+                    $"Revisa la dirección y la clave en {ServicioWebHuespedes.DondeSeCambia}. Mientras, «Descargar PayPal…» recoge los cobros."));
+            return Resultado<IReadOnlyList<PagoTasaWeb>>.Correcto(ServicioWebHuespedes.LeerPagadas(cuerpo));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return Resultado<IReadOnlyList<PagoTasaWeb>>.Fallo(new Error("WebHuespedes.SinRespuesta", "La web de huéspedes no responde.", null, ex.Message,
+                "Comprueba la conexión a internet y pulsa «Actualizar». Mientras, «Descargar PayPal…» recoge los cobros."));
+        }
+    }
+}
+
 /// <summary>Un cobro de la web de huéspedes leído de los movimientos de PayPal descargados.</summary>
 /// <param name="Reserva">La <c>r</c> del enlace (del <c>invoice_id</c> TT-&lt;reserva&gt; o del <c>custom_id</c>).</param>
 public sealed record CobroTasaWeb(string Reserva, string IdTransaccion, DateTime Fecha, decimal Importe, int? Adultos, int? Menores);
@@ -124,11 +170,13 @@ public sealed class ServicioWebHuespedes
     private readonly IAcortadorEnlaces? _acortador;
     private readonly IAutorizadorAcciones _autorizador;
     private readonly IReloj _reloj;
+    private readonly IConsultaPagosWeb? _consulta;
 
     public ServicioWebHuespedes(IBaseDatos bd, IClienteAvaibook? avaibook = null, IAutorizadorAcciones? autorizador = null, IReloj? reloj = null,
-        IAcortadorEnlaces? acortador = null)
+        IAcortadorEnlaces? acortador = null, IConsultaPagosWeb? consulta = null)
     {
         _acortador = acortador;
+        _consulta = consulta;
         _bd = bd;
         _avaibook = avaibook;
         _autorizador = autorizador ?? AutorizadorTodo.Instancia;
@@ -458,6 +506,13 @@ public sealed class ServicioWebHuespedes
                 var v = candidatas.FirstOrDefault(x => !x.Anulada) ?? candidatas.FirstOrDefault();
                 if (v is null) { sinVenta.Add(PrefijoFactura + c.Reserva); continue; }
                 var cobrado = c.Importe > 0m ? c.Importe : (decimal?)null;
+                // Marcada a mano como cobrada en metálico: el cobro de la web no la pisa, pero se avisa (planilla-de-reservas/planning).
+                if (v.TasaEnMetalico)
+                {
+                    if (cobrado is not null) avisos.Add($"{v.Rotulo} tiene la tasa apuntada como cobrada en metálico y el huésped también la ha pagado en la web: devuélvele uno de los dos cobros.");
+                    else iguales++;
+                    continue;
+                }
                 var cambia = v.TasaCobrada != cobrado || !string.Equals(v.TasaTransaccion, cobrado is null ? null : c.IdTransaccion, StringComparison.Ordinal);
                 if (cambia)
                 {
@@ -474,6 +529,119 @@ public sealed class ServicioWebHuespedes
             }
             return new ResumenCobrosTasa(apuntados, importe, iguales, sinVenta, avisos);
         });
+    }
+
+    // ---------- la consulta de pagadas (planilla-de-reservas/planning) ----------
+
+    /// <summary>Reservas que van en cada consulta a la web.</summary>
+    public const int ReservasPorConsulta = 100;
+
+    /// <summary>Minutos que la web acepta una consulta firmada (por si el reloj de este equipo o el de Cloudflare se adelantan).</summary>
+    public const int MinutosValidezConsulta = 10;
+
+    /// <summary>Si la aplicación da el cliente de la consulta (si no, solo «Descargar PayPal…» sabe qué tasas están pagadas).</summary>
+    public bool PuedeConsultar => _consulta is not null;
+
+    /// <summary>
+    /// La consulta firmada de las tasas pagadas: base64url(JSON {v, q: "pagadas", r: [reservas], h: hora UTC}) + «.» + base64url(HMAC-SHA256 con la clave de
+    /// los enlaces), el mismo formato que el enlace. La web la rechaza si la hora se aleja más de <see cref="MinutosValidezConsulta"/> minutos de la suya.
+    /// </summary>
+    public static string TokenConsulta(IReadOnlyList<string> reservas, DateTime ahoraUtc, string clave)
+    {
+        using var memoria = new MemoryStream();
+        using (var w = new Utf8JsonWriter(memoria, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("v", 1);
+            w.WriteString("q", "pagadas");
+            w.WriteStartArray("r");
+            foreach (var r in reservas) w.WriteStringValue(r);
+            w.WriteEndArray();
+            w.WriteString("h", ahoraUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+            w.WriteEndObject();
+        }
+        var cuerpo = Base64Url(memoria.ToArray());
+        var firma = HMACSHA256.HashData(Encoding.UTF8.GetBytes(clave), Encoding.ASCII.GetBytes(cuerpo));
+        return cuerpo + "." + Base64Url(firma);
+    }
+
+    /// <summary>Lee la respuesta de la web: <c>{"pagadas": {"&lt;r&gt;": {"importe", "fecha", "captura", "adultos", "menores"}}}</c>; lo que no se entienda se salta.</summary>
+    public static IReadOnlyList<PagoTasaWeb> LeerPagadas(string json)
+    {
+        var pagos = new List<PagoTasaWeb>();
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("pagadas", out var pagadas) || pagadas.ValueKind != JsonValueKind.Object) return pagos;
+        foreach (var p in pagadas.EnumerateObject())
+        {
+            if (p.Value.ValueKind != JsonValueKind.Object) continue;
+            var o = p.Value;
+            string? Texto(string n) => o.TryGetProperty(n, out var x) ? x.ValueKind switch { JsonValueKind.String => x.GetString(), JsonValueKind.Number => x.GetRawText(), _ => null } : null;
+            int? Entero(string n) => o.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out var i) ? i : null;
+            // La web guarda «sinDetalle» si PayPal dijo que ya estaba cobrada sin dar el cobro: pagada, pero sin importe; se deja para «Descargar PayPal…».
+            if (!decimal.TryParse(Texto("importe"), NumberStyles.Number, CultureInfo.InvariantCulture, out var importe) || importe <= 0m) continue;
+            if (!string.Equals(Texto("moneda") ?? "EUR", "EUR", StringComparison.OrdinalIgnoreCase)) continue;
+            var fecha = DateTime.TryParseExact(Texto("fecha"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : DateTime.Today;
+            pagos.Add(new PagoTasaWeb(p.Name, importe, fecha, Texto("captura") is { Length: > 0 and <= 30 } c ? c : null, Entero("adultos"), Entero("menores")));
+        }
+        return pagos;
+    }
+
+    /// <summary>Las ventas de las que se pregunta: no anuladas ni exentas, sin la tasa cobrada y cuyo enlace aún valdría (salida hace menos de 30 días).</summary>
+    public static bool SePregunta(VentaPorFacturar v, DateTime hoy) =>
+        !v.Anulada && !v.EstanciaExenta && !v.TasaPagada && CalendarioReservas.Salida(v) >= hoy.Date.AddDays(-DiasCaducidad);
+
+    /// <summary>
+    /// Pregunta a la web de huéspedes qué tasas están pagadas (al abrir el calendario o el planning y al actualizar; propietario 2026-12-26 13:40) y apunta
+    /// en cada venta lo pagado (importe con IVA, fecha y captura de PayPal) y las personas que declaró el huésped, como «Descargar PayPal…», que lo
+    /// encontrará igual después. Sin conexión con la web activa, no pregunta nada (Correcto con resumen vacío). No factura ni contabiliza.
+    /// </summary>
+    public async Task<Resultado<ResumenCobrosTasa>> ConsultarPagadasAsync(string idSociedad, CancellationToken cancelacion = default)
+    {
+        var vacio = new ResumenCobrosTasa(0, 0m, 0, [], []);
+        if (_consulta is null) return Resultado<ResumenCobrosTasa>.Correcto(vacio);
+        var hoy = _reloj.Ahora.Date;
+        var (conexion, candidatas) = await _bd.EjecutarAsync(async s =>
+        {
+            var c = await ConexionAsync(s, idSociedad);
+            if (c is not { Activa: true } || ComprobarConexion(c) is not null) return (c, (IReadOnlyList<VentaPorFacturar>)[]);
+            var ventas = await RepositorioVentas.ListarAsync(s, idSociedad, hoy.AddDays(-DiasCaducidad - DiasBusqueda), hoy.AddYears(2));
+            return (c, (IReadOnlyList<VentaPorFacturar>)ventas.Where(v => SePregunta(v, hoy)).ToList());
+        });
+        if (candidatas.Count == 0) return Resultado<ResumenCobrosTasa>.Correcto(vacio);
+        // Cada venta va con su referencia y, si tiene código de Avaibook, también con «V» y su número, por si se firmó antes de tenerlo.
+        var referencias = candidatas.SelectMany(v => new[] { Referencia(v), $"V{v.IdVentaPorFacturar.ToString(CultureInfo.InvariantCulture)}" })
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var pagos = new List<PagoTasaWeb>();
+        for (var i = 0; i < referencias.Count; i += ReservasPorConsulta)
+        {
+            var lote = referencias.Skip(i).Take(ReservasPorConsulta).ToList();
+            var r = await _consulta.PagadasAsync(conexion!.Direccion!, TokenConsulta(lote, _reloj.Ahora.ToUniversalTime(), conexion.Clave!), cancelacion);
+            if (!r.EsCorrecto) return Resultado<ResumenCobrosTasa>.Fallo(r.Errores);
+            pagos.AddRange(r.Valor.Where(p => lote.Contains(p.Reserva, StringComparer.OrdinalIgnoreCase)));
+        }
+        if (pagos.Count == 0) return Resultado<ResumenCobrosTasa>.Correcto(vacio);
+        var resumen = await _bd.EnTransaccionAsync(async s =>
+        {
+            int apuntados = 0;
+            decimal importe = 0m;
+            var avisos = new List<string>();
+            foreach (var p in pagos)
+            {
+                if (candidatas.FirstOrDefault(v => EsDeLaVenta(v, p.Reserva)) is not { } c) continue;
+                // Se vuelve a leer: otro puesto o «Descargar PayPal…» puede haberla apuntado mientras respondía la web.
+                if (await RepositorioVentas.CargarAsync(s, c.IdVentaPorFacturar) is not { } v || v.TasaPagada) continue;
+                await RepositorioVentas.GuardarCobroTasaAsync(s, v.IdVentaPorFacturar, p.Importe, p.Fecha, p.Captura);
+                apuntados++;
+                importe += p.Importe;
+                if (p.Adultos is int a && AplicarPersonas(v, a, p.Menores ?? 0) is { } aviso)
+                {
+                    await RepositorioVentas.GuardarOcupacionAsync(s, v);
+                    if (aviso.Length > 0) avisos.Add(aviso);
+                }
+            }
+            return new ResumenCobrosTasa(apuntados, importe, 0, [], avisos);
+        });
+        return Resultado<ResumenCobrosTasa>.Correcto(resumen);
     }
 
     /// <summary>

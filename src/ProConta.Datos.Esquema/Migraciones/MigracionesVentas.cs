@@ -413,4 +413,111 @@ public static class MigracionesVentas
             new("VentasPorFacturar", "TasaTransaccion", "Id de la transacción de PayPal del cobro de la tasa en la web."),
         ],
     };
+
+    /// <summary>
+    /// Planning de reservas (facturacion/reservas/planilla-de-reservas/planning, entrega 2 de la planilla de reservas): en cada venta por facturar, el
+    /// código de acceso del piso para la estancia y cuándo se le envió al huésped, la hora a la que dice que llega y si la tasa turística se cobró en
+    /// metálico. Los nombres de las tres primeras se acordaron con integraciones/nuki (2026-12-26 13:55), que añadirá después lo suyo. Solo añade.
+    /// </summary>
+    public static Migracion PlanningReservas { get; } = new(
+        "20261226_1450_PLANNING_RESERVAS", 261226145,
+        "Ventas: código de acceso de la estancia y su envío al huésped, hora de llegada y tasa turística cobrada en metálico (planning de reservas).",
+        "facturacion/reservas/planilla-de-reservas/planning",
+        new AnadirColumna("VentasPorFacturar", "CodigoAcceso", "TEXT(10)"),
+        new AnadirColumna("VentasPorFacturar", "CodigoAccesoEnviado", "DATETIME"),
+        new AnadirColumna("VentasPorFacturar", "HoraLlegada", "TEXT(5)"),
+        new AnadirColumnaObligatoria("VentasPorFacturar", "TasaEnMetalico", "YESNO", "No"))
+    {
+        Descripciones =
+        [
+            new("VentasPorFacturar", "CodigoAcceso", "Código de la cerradura del piso para esta estancia (solo cifras), que se da al huésped; lo escribe el operador en el planning de reservas. Ninguna importación lo pisa."),
+            new("VentasPorFacturar", "CodigoAccesoEnviado", "Cuándo se le envió al huésped el código de acceso; vacío, nunca. Si el código cambia, vuelve a vacío."),
+            new("VentasPorFacturar", "HoraLlegada", "Hora a la que el huésped ha dicho que llega, como HH:mm; vacía si no la ha dicho. Ninguna importación la pisa."),
+            new("VentasPorFacturar", "TasaEnMetalico", "La tasa turística se cobró en metálico (marcada a mano): TasaCobrada y TasaFechaCobro son las de ese cobro y no hay transacción de PayPal. No se factura ni se contabiliza."),
+        ],
+    };
+
+    /// <summary>
+    /// Nuki (integraciones/nuki, entrega 3 de la planilla de reservas): conexión por sociedad con la API web de Nuki (token cifrado, horas del código y
+    /// días tras la salida para borrarlo, texto del mensaje), la cerradura de cada piso y, en cada venta por facturar, el id de la autorización creada en
+    /// Nuki para su código de acceso. Solo añade.
+    /// </summary>
+    public static Migracion Nuki { get; } = new(
+        "20261226_1610_NUKI", 261226161,
+        "Nuki: conexión por sociedad (token, horas de validez del código, días para borrarlo y mensaje), cerradura de cada piso y, en cada venta por facturar, " +
+        "el id de la autorización de Nuki de su código de acceso.",
+        "integraciones/nuki",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAvaibook).
+        new CrearTabla("ConexionesNuki",
+            "CREATE TABLE ConexionesNuki (IdSociedad TEXT(3) CONSTRAINT PK_ConexionesNuki PRIMARY KEY, Activa YESNO NOT NULL, TokenProtegido MEMO, " +
+            "HoraDesde TEXT(5) NOT NULL, HoraHasta TEXT(5) NOT NULL, DiasBorrado LONG NOT NULL, TextoMensaje MEMO, " +
+            "UltimaRevision DATETIME, ResumenUltimaRevision TEXT(255), FechaModificacion DATETIME, OperadorModificacion TEXT(100))"),
+        new CrearTabla("CerradurasNuki",
+            "CREATE TABLE CerradurasNuki (IdCerraduraNuki COUNTER CONSTRAINT PK_CerradurasNuki PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdSmartlock TEXT(20) NOT NULL, NombreNuki TEXT(100), IdActivo LONG CONSTRAINT FK_CerradurasNuki_Activo REFERENCES Activos (IdActivo), " +
+            "Teclado YESNO NOT NULL, FechaLectura DATETIME)"),
+        new CrearIndice("CerradurasNuki", "UX_CerradurasNuki_Smartlock",
+            "CREATE UNIQUE INDEX UX_CerradurasNuki_Smartlock ON CerradurasNuki (IdSociedad, IdSmartlock)"),
+        new AnadirColumna("VentasPorFacturar", "IdAutorizacionNuki", "TEXT(40)"))
+    {
+        Descripciones =
+        [
+            new("ConexionesNuki", null, "Conexión de cada sociedad con la API web de Nuki, que crea los códigos de acceso de las cerraduras de los pisos (Integraciones › «Nuki · Conexión»)."),
+            new("ConexionesNuki", "IdSociedad", "Sociedad de la conexión (sin relación: Sociedades está en el máximo de Access)."),
+            new("ConexionesNuki", "Activa", "Desactivada, no se crean, cambian ni borran códigos en Nuki; el código se puede seguir apuntando a mano."),
+            new("ConexionesNuki", "TokenProtegido", "Token de la API de Nuki Web (Nuki Web › API › «Generar token de API»), cifrado para este equipo y usuario de Windows."),
+            new("ConexionesNuki", "HoraDesde", "Hora del día de llegada desde la que vale el código, como HH:mm (15:00), en hora de Madrid."),
+            new("ConexionesNuki", "HoraHasta", "Hora del día de salida hasta la que vale el código, como HH:mm (12:00), en hora de Madrid."),
+            new("ConexionesNuki", "DiasBorrado", "Días después de la salida en que el programa borra el código en Nuki (3); en la reserva se queda como histórico."),
+            new("ConexionesNuki", "TextoMensaje", "Texto del mensaje con el código al huésped, con {codigo}, {piso}, {entrada}, {salida}, {horaDesde} y {horaHasta}; vacío, el texto por defecto."),
+            new("ConexionesNuki", "UltimaRevision", "Cuándo se pusieron al día por última vez los códigos en Nuki (tras importar de Avaibook)."),
+            new("ConexionesNuki", "ResumenUltimaRevision", "Qué cambió en Nuki la última vez que se pusieron al día los códigos."),
+            new("ConexionesNuki", "FechaModificacion", "Cuándo se guardó por última vez."),
+            new("ConexionesNuki", "OperadorModificacion", "Quién la guardó por última vez."),
+            new("CerradurasNuki", null, "Cerraduras de la cuenta de Nuki, leídas con «Probar la conexión», y el piso (activo) de cada una (Integraciones › «Nuki · Cerraduras»)."),
+            new("CerradurasNuki", "IdCerraduraNuki", "Número interno de la cerradura en el programa."),
+            new("CerradurasNuki", "IdSociedad", "Sociedad de la conexión con Nuki de la que se leyó."),
+            new("CerradurasNuki", "IdSmartlock", "Id de la cerradura en Nuki (smartlockId), el que pide su API."),
+            new("CerradurasNuki", "NombreNuki", "Nombre de la cerradura en la aplicación de Nuki, para reconocerla."),
+            new("CerradurasNuki", "IdActivo", "Piso (activo) donde está la cerradura: sus reservas reciben el código en ella. Vacío, no se usa."),
+            new("CerradurasNuki", "Teclado", "La cerradura tiene el Keypad emparejado (sin él no admite códigos), según la última lectura."),
+            new("CerradurasNuki", "FechaLectura", "Cuándo se leyó de Nuki por última vez."),
+            new("VentasPorFacturar", "IdAutorizacionNuki", "Id de la autorización de Nuki con el código de acceso de esta estancia; vacío, el código se apuntó a mano o ya se borró en Nuki; «?», Nuki aceptó el código pero aún no había dado su id (se busca al poner al día los códigos)."),
+        ],
+    };
+    /// <summary>
+    /// Estado de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras): el último estado leído de cada cerradura (cerrada o abierta, puerta, conexión,
+    /// batería de la cerradura y del teclado, firmware, ajustes y última actividad) y cuándo se leyó, para que Inicio avise sin llamar a Nuki. Solo añade.
+    /// </summary>
+    public static Migracion EstadoCerradurasNuki { get; } = new(
+        "20261226_1715_ESTADO_CERRADURAS_NUKI", 261226171,
+        "Nuki: último estado leído de cada cerradura (cerrada o abierta, puerta, conexión, baterías, firmware, ajustes y última actividad) y cuándo se leyó.",
+        "integraciones/nuki/gestion-cerraduras",
+        new AnadirColumna("CerradurasNuki", "EstadoCerradura", "LONG"),
+        new AnadirColumna("CerradurasNuki", "EstadoPuerta", "LONG"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "EnLinea", "YESNO", "No"),
+        new AnadirColumna("CerradurasNuki", "SinConexionDesde", "DATETIME"),
+        new AnadirColumna("CerradurasNuki", "Bateria", "LONG"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "BateriaCritica", "YESNO", "No"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "TecladoBateriaCritica", "YESNO", "No"),
+        new AnadirColumna("CerradurasNuki", "Firmware", "TEXT(20)"),
+        new AnadirColumna("CerradurasNuki", "Ajustes", "TEXT(255)"),
+        new AnadirColumna("CerradurasNuki", "UltimaActividad", "TEXT(255)"),
+        new AnadirColumna("CerradurasNuki", "FechaEstado", "DATETIME"))
+    {
+        Descripciones =
+        [
+            new("CerradurasNuki", "EstadoCerradura", "Si la cerradura estaba cerrada o abierta en la última lectura, con el número de Nuki (state.state): 1 cerrada, 3 abierta, 5 pestillo abierto, 254 motor bloqueado; vacío, sin leer."),
+            new("CerradurasNuki", "EstadoPuerta", "Cómo estaba la puerta en la última lectura, con el número de Nuki (doorState): 2 cerrada, 3 abierta; 0 o 1, sin sensor de puerta; vacío, sin leer."),
+            new("CerradurasNuki", "EnLinea", "La cerradura estaba conectada a internet (wifi o Bridge) en la última lectura."),
+            new("CerradurasNuki", "SinConexionDesde", "Desde cuándo se lee sin conexión: la primera lectura en que no estaba en línea; vacío, conectada. Inicio avisa pasada una hora."),
+            new("CerradurasNuki", "Bateria", "Carga de la batería de la cerradura en la última lectura, en %; vacío si Nuki no la da. Por debajo del 25 % se avisa."),
+            new("CerradurasNuki", "BateriaCritica", "Nuki decía que la batería de la cerradura está a punto de acabarse."),
+            new("CerradurasNuki", "TecladoBateriaCritica", "Nuki decía que las pilas del teclado (Keypad) están a punto de acabarse."),
+            new("CerradurasNuki", "Firmware", "Versión del programa interno de la cerradura, como 4.3.8."),
+            new("CerradurasNuki", "Ajustes", "Lo que interesa de sus ajustes, en palabras (por ejemplo, «Cierre automático a los 3 min»)."),
+            new("CerradurasNuki", "UltimaActividad", "La última entrada de su registro: cuándo, qué (abrir, cerrar) y cómo o quién."),
+            new("CerradurasNuki", "FechaEstado", "Cuándo se leyó de Nuki este estado (al abrir la pestaña «Cerraduras», con «Actualizar de Nuki» o tras importar de Avaibook)."),
+        ],
+    };
 }

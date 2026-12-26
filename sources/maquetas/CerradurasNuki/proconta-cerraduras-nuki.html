@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerraduras Nuki</title>
+<meta name="claude:search" content="Maqueta de una pestaña «Cerraduras» para un programa de facturación de escritorio que gestiona pisos turísticos con cerraduras inteligentes Nuki. Muestra el estado y la batería de cada cerradura, los códigos de acceso del teclado con su vigencia y su reserva, y el registro de quién ha abierto o cerrado. Datos ficticios, con menú contextual y un diálogo para crear un código.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#14213A;--navy2:#22314F;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--pur:#5B3F86;--purb:#ECE6F3;--selb:#DCE8F6;--gris:#EEF0F3;--grisb:#D5D9E0;
+  --topln:#3A4A6A;--top1:#DCE1EA;--top2:#C9CED8;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo .ver{margin-left:auto;font:12px var(--f-mono)}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:2px 9px;font-size:12.5px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.dtabs{display:flex;gap:2px;background:var(--bg);padding-top:6px;border-bottom:1px solid var(--ln3);overflow-x:auto}
+.dtabs span{flex:none;padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap}
+.dtabs span.on{background:var(--card);color:var(--ink);font-weight:600;border:1px solid var(--ln3);border-bottom-color:var(--card);margin-bottom:-1px}
+.cuerpo{padding-block:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-height:80vh}
+h1{font:600 18px var(--f-ui);margin:0}
+h2{font:600 14px var(--f-ui);margin:0}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.btn.ic{padding:5px 9px}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.lbl{font-size:12.5px;color:var(--mut)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.vtabs{display:flex;gap:4px;border-bottom:2px solid var(--ln3)}
+.vtabs button{border:0;background:none;padding:7px 14px;cursor:pointer;font-size:14px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px}
+.vtabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--or2)}
+.vtabs .nuevo{font:600 10px var(--f-mono);background:var(--or);color:var(--ink);border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.gr{background:var(--gris);color:var(--mut)}.pill.az{background:var(--blueb);color:var(--blue)}
+.pill.ro{background:var(--redb);color:var(--red)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{padding:9px 14px;border-right:1px solid var(--ln2)}
+.kpi:last-child{border-right:0}
+.kpi .t{font-size:12px;color:var(--mut)}
+.kpi .v{font:600 18px var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .s{font-size:12px;color:var(--mut)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--ln2)}}
+.nota{background:var(--blueb);border:1px solid #C9D9EC;color:#17466B;border-radius:8px;padding:8px 12px;font-size:13px}
+.hoybar{background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}
+.hoybar b{font-weight:600}
+/* origen */
+.og{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:4px;font:600 10.5px var(--f-mono);color:var(--white);flex:none}
+.og.A{background:#C4443C}.og.B{background:#1D4F91}.og.V{background:var(--pur)}.og.D{background:var(--green)}
+/* calendario */
+.calwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+@media (max-width:1100px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.calsc{overflow-x:auto}
+.cal{min-width:860px;border:1px solid var(--ln3);border-radius:9px;overflow:hidden}
+.dow{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr));background:var(--bg2);border-bottom:1px solid var(--ln3);font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dow div{padding:5px 8px}
+.wk{border-bottom:1px solid var(--ln3);position:relative}
+.wk:last-child{border-bottom:0}
+.dias,.lane{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr))}
+.dias .d{padding:3px 8px 0;font:500 12.5px var(--f-mono);color:var(--txt2);border-left:1px solid var(--ln2);display:flex;gap:6px;align-items:baseline}
+.dias .d.fuera{color:#A9AEB9;background:var(--bg2)}
+.dias .d.hoy{background:var(--ambb)}
+.dias .d.hoy span{background:var(--or2);color:var(--white);border-radius:10px;padding:0 6px}
+.dias .d em{font:400 10.5px var(--f-ui);color:var(--mut);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative;height:30px}
+.lane.alta{height:44px}
+.lane .pn{font-size:11.5px;color:var(--mut);padding:0 8px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.lane .pn i{width:8px;height:8px;border-radius:2px;flex:none}
+.lane .c{border-left:1px solid var(--ln2)}
+.lane .c.fuera{background:var(--bg2)}
+.lane .c.hoy{background:#FFF6EA}
+.track{position:absolute;left:78px;right:0;top:0;bottom:0;pointer-events:none}
+.rv{position:absolute;top:3px;bottom:3px;border-radius:6px;display:flex;align-items:center;gap:5px;padding:0 6px;font-size:12.5px;white-space:nowrap;overflow:hidden;cursor:pointer;pointer-events:auto;border:1px solid transparent;text-align:left}
+.rv.cl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}
+.rv.cr{border-top-right-radius:0;border-bottom-right-radius:0;border-right-style:dashed}
+.rv .nm{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rv .im{font:500 12px var(--f-mono);margin-left:auto;padding-left:4px}
+.rv .sub{font-size:11px;opacity:.85}
+.rv.sel{outline:2px solid var(--or2);outline-offset:1px;z-index:2}
+/* color por estado */
+.rv.fin{background:#F4F5F7;color:#8B909C;border-color:#E3E6EB}
+.rv.fin .og,.rv.fin .ts{opacity:.6}
+.rv.cur{background:var(--green);color:var(--white);border-color:var(--green)}
+.rv.fut{background:var(--blueb);color:#17466B;border-color:#B5CCE6}
+/* color por origen */
+.porO .rv.oA{background:#FBE9E7;color:#8C2B24;border-color:#EDC2BD}
+.porO .rv.oB{background:#E3ECF6;color:#17407A;border-color:#B5CCE6}
+.porO .rv.oV{background:var(--purb);color:var(--pur);border-color:#D3C6E4}
+.porO .rv.oD{background:var(--greenb);color:var(--green);border-color:#BFDCCB}
+/* color por tasa */
+.porT .rv.tok{background:var(--greenb);color:var(--green);border-color:#BFDCCB}
+.porT .rv.tenv{background:var(--blueb);color:#17466B;border-color:#B5CCE6}
+.porT .rv.tpen{background:var(--ambb);color:var(--amb);border-color:#F2CFA5}
+.porT .rv.tdeu{background:var(--redb);color:var(--red);border-color:#F0C4BE}
+.porT .rv.tex{background:var(--gris);color:var(--txt2);border-color:var(--grisb)}
+.porO .rv.fin,.porT .rv.fin{opacity:.72}
+.rv.libre{background:transparent;border:1px dashed #C9CED8;color:var(--mut);font-size:11.5px;justify-content:center;cursor:default}
+/* marca de tasa */
+.ts{width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;font:700 9.5px var(--f-mono);flex:none;border:1.5px solid var(--white)}
+.ts.ok{background:var(--green);color:var(--white)}
+.ts.env{background:var(--blue);color:var(--white)}
+.ts.pen{background:var(--or);color:var(--ink)}
+.ts.deu{background:var(--red);color:var(--white)}
+.ts.ex{background:#A9AEB9;color:var(--white)}
+.ley{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--mut);align-items:center}
+.ley span{display:inline-flex;gap:5px;align-items:center}
+.ley .sw{width:22px;height:12px;border-radius:3px;border:1px solid var(--grisb)}
+/* panel */
+.panel{padding:12px 14px;display:flex;flex-direction:column;gap:8px;position:sticky;top:8px}
+.panel .vac{color:var(--mut);font-size:13px}
+.panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px}
+.panel dt{color:var(--mut)}
+.panel dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.panel hr{border:0;border-top:1px solid var(--ln2);margin:2px 0;width:100%}
+.panel .acc{display:flex;gap:6px;flex-wrap:wrap}
+.mono{font-family:var(--f-mono)}
+/* planning */
+.tw{overflow-x:auto;border:1px solid var(--ln3);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);background:var(--bg2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln3);white-space:nowrap}
+th.g{border-left:1px solid var(--ln3)}
+td{padding:4px 8px;border-bottom:1px solid var(--ln2);white-space:nowrap;vertical-align:middle}
+td.g{border-left:1px solid var(--ln2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.ctr,th.ctr{text-align:center}
+tr.r{cursor:default}
+tr.r:hover td{background:var(--bg2)}
+tr.r.sel td{background:var(--selb)}
+tr.fin td{color:#8B909C}
+tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+tr.cur .hu{font-weight:600}
+tr.hoyfila td{background:var(--ambb);color:var(--amb);font:600 11.5px var(--f-ui);text-transform:uppercase;letter-spacing:.05em;padding:2px 8px}
+tr.librefila td{color:var(--mut);font-size:12px;font-style:italic;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--ln2) 6px 7px)}
+.pisoh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:4px}
+.pisoh h2{font-size:15px;display:flex;gap:7px;align-items:center}
+.pisoh h2 i{width:10px;height:10px;border-radius:3px}
+.pisoh .s{color:var(--mut);font-size:12.5px}
+.cel{border:1px solid transparent;background:transparent;border-radius:5px;padding:2px 5px;width:100%}
+.cel:hover{border-color:var(--inb);background:var(--inbg)}
+.cel:focus{border-color:var(--or2);background:var(--white);outline:0}
+.cel.cod{width:74px;font-family:var(--f-mono);letter-spacing:.04em}
+.cel.hora{width:56px;font-family:var(--f-mono)}
+.cel.nota{min-width:150px}
+.tick{width:20px;height:20px;border-radius:5px;border:1.5px solid #B9BEC9;background:var(--white);cursor:pointer;display:inline-grid;place-items:center;font-size:12px;line-height:1;color:transparent;padding:0}
+.tick[aria-checked=true]{background:var(--green);border-color:var(--green);color:var(--white)}
+.tick.auto[aria-checked=true]{background:var(--blue);border-color:var(--blue)}
+.tick:disabled{opacity:.35;cursor:default}
+.tick.auto:disabled[aria-checked=true]{opacity:1}
+.cob{display:inline-flex;gap:6px;align-items:center;min-width:104px}
+.hacer{display:flex;gap:4px;flex-wrap:wrap}
+.mas{border:0;background:none;cursor:pointer;border-radius:5px;padding:0 6px;font-size:16px;color:var(--mut)}
+.mas:hover{background:var(--ln2);color:var(--ink)}
+/* menú contextual */
+.menu{position:fixed;z-index:20;background:var(--card);border:1px solid var(--ln3);border-radius:8px;box-shadow:0 8px 28px rgba(20,33,58,.22);padding:4px;min-width:270px;display:none}
+.menu.on{display:block}
+.menu .cab{font-size:11.5px;color:var(--mut);padding:5px 10px 4px;border-bottom:1px solid var(--ln2);margin-bottom:3px}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:none;padding:5px 10px;border-radius:5px;cursor:pointer;font-size:13px;gap:8px}
+.menu button:hover:not(:disabled){background:var(--selb)}
+.menu button:disabled{color:#A9AEB9;cursor:default}
+.menu button .k{margin-left:auto;color:var(--mut);font:11.5px var(--f-mono)}
+.menu hr{border:0;border-top:1px solid var(--ln2);margin:3px 0}
+/* cerraduras */
+.locks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.locks{grid-template-columns:minmax(0,1fr)}}
+.lock{padding:12px 14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.lock.sel{outline:2px solid var(--or2);outline-offset:1px}
+.lk{width:96px;height:118px;border-radius:14px;background:linear-gradient(#22314F,#14213A);display:grid;place-items:center;position:relative}
+.lk .ring{width:58px;height:58px;border-radius:50%;border:4px solid #3A4A6A;display:grid;place-items:center}
+.lk .ring i{width:10px;height:34px;border-radius:5px;background:var(--green);transition:transform .3s}
+.lk.abierta .ring i{background:var(--or);transform:rotate(90deg)}
+.lk .led{position:absolute;top:10px;width:8px;height:8px;border-radius:50%;background:#7CD9A3;box-shadow:0 0 6px #7CD9A3}
+.lk.off .led{background:#A9AEB9;box-shadow:none}
+.lk .kp{position:absolute;bottom:-8px;right:-10px;width:30px;height:44px;border-radius:6px;background:#2B3A57;border:2px solid var(--card);display:grid;grid-template-columns:repeat(2,6px);gap:3px;place-content:center}
+.lk .kp b{width:6px;height:6px;border-radius:50%;background:#6C7A96}
+.lock h2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lock h2 i{width:10px;height:10px;border-radius:3px}
+.lock dl{margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:13px}
+.lock dt{color:var(--mut)}
+.lock dd{margin:0;font-variant-numeric:tabular-nums}
+.bat{display:inline-flex;align-items:center;gap:6px}
+.bat .b{width:34px;height:13px;border:1.5px solid #8B909C;border-radius:3px;position:relative;padding:1px}
+.bat .b::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;background:#8B909C;border-radius:0 1px 1px 0}
+.bat .b i{display:block;height:100%;border-radius:1px;background:var(--green)}
+.bat.baja .b i{background:var(--red)}
+.lock .acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.sec{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:6px}
+.sec .s{color:var(--mut);font-size:12.5px}
+.ojo{border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0 4px}
+tr.cad td{color:#8B909C}
+.dlg{position:fixed;inset:0;background:rgba(20,33,58,.35);display:none;place-items:center;z-index:30;padding:16px}
+.dlg.on{display:grid}
+.dlg .box{background:var(--card);border-radius:10px;max-width:460px;width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(20,33,58,.3)}
+.dlg label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mut)}
+.dlg input,.dlg select{border:1px solid var(--inb);border-radius:6px;padding:5px 8px;font-size:14px;color:var(--ink);background:var(--white)}
+.dlg .fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dlg .pie{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:40;max-width:90vw}
+.toast.on{display:block}
+.pend{background:var(--bg2);border:1px dashed var(--grisb);border-radius:8px;padding:8px 12px;font-size:12.5px;color:var(--txt2)}
+.pend b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="demo pad"><b>MAQUETA</b><span>Cerraduras Nuki en Ventas por facturar · datos ficticios · «hoy» es el sábado 26/12/2026, 16:40 · clic en una cerradura o en una fila para seleccionarla, botón derecho (o «⋯») para el menú contextual</span><span class="ver">v2 · 2026-12-26</span></div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador</span></div>
+<div class="dtabs pad"><span>Inicio</span><span class="on">Ventas por facturar</span><span>Facturas</span></div>
+
+<div class="cuerpo pad">
+  <div class="barra">
+    <h1>Ventas por facturar</h1>
+    <span class="lbl" id="sinc">Estado de Nuki leído hace 1 min</span>
+    <span class="sp"></span>
+    <button class="btn" data-t="Vuelve a leer de Nuki el estado, los códigos y el registro de las dos cerraduras." title="Lee de Nuki el estado, la batería, los códigos y los últimos accesos de cada cerradura">Actualizar de Nuki</button>
+    <button class="btn" data-t="Abre el diálogo de código nuevo sin reserva." id="bNuevo" title="Crea un código que no es de ninguna reserva: limpieza, mantenimiento, propietario…">Nuevo código…</button>
+    <button class="btn" data-t="Borraría en Nuki los 3 códigos caducados hace más de 3 días (los códigos se quedan anotados en sus reservas)." title="Borra en Nuki los códigos de reservas que terminaron hace más de los días configurados; cada cerradura guarda como mucho 200">Borrar caducados</button>
+  </div>
+
+  <div class="vtabs" role="tablist">
+    <button role="tab" aria-selected="false" data-t="Pestaña Listado (sin cambios).">Listado</button>
+    <button role="tab" aria-selected="false" data-t="Pestaña Calendario (entrega 1).">Calendario</button>
+    <button role="tab" aria-selected="false" data-t="Pestaña Planning (entrega 2).">Planning</button>
+    <button role="tab" aria-selected="true">Cerraduras<span class="nuevo">NUEVO</span></button>
+  </div>
+
+  <div class="locks" id="locks"></div>
+
+  <div class="sec"><h2>Códigos de acceso</h2><span class="s" id="sCod"></span><span class="sp"></span>
+    <div class="seg" id="fCod"><button data-f="vig" aria-pressed="true">Vigentes y futuros</button><button data-f="cad" aria-pressed="false">Caducados</button><button data-f="" aria-pressed="false">Todos</button></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Cerradura</th><th>Nombre en Nuki</th><th>Tipo</th><th>Código</th><th>Válido desde</th><th>Hasta</th><th>Reserva</th><th>Estado</th><th>Último uso</th><th></th></tr></thead>
+    <tbody id="tCod"></tbody>
+  </table></div>
+
+  <div class="sec"><h2>Registro de accesos</h2><span class="s">Lo que cuenta cada cerradura: quién ha abierto o cerrado, cuándo y cómo</span><span class="sp"></span>
+    <div class="seg" id="fLog"><button data-f="" aria-pressed="true">Todo</button><button data-f="kp" aria-pressed="false">Solo teclado</button><button data-f="hu" aria-pressed="false">Solo huéspedes</button></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Fecha y hora</th><th>Cerradura</th><th>Acción</th><th>Cómo</th><th>Quién</th><th>Reserva</th></tr></thead>
+    <tbody id="tLog"></tbody>
+  </table></div>
+
+  <div class="pend"><b>Sin abrir ni cerrar a distancia</b> (decisión del 26/12): el programa solo consulta y gestiona códigos. <b>Avisos que se llevaría Inicio:</b> batería de la cerradura o del teclado baja, cerradura sin conexión más de una hora, y reserva que empieza mañana sin código. <b>Primer acceso del huésped:</b> la hora del primer uso de su código se propone como «hora de llegada» real en el Planning.</div>
+</div>
+
+<div class="menu" id="menu"></div>
+
+<div class="dlg" id="dlg"><div class="box">
+  <h2>Código nuevo sin reserva</h2>
+  <label>Cerradura<select id="dCer"><option>Piso Playa</option><option>Piso Can Bou</option><option>Las dos</option></select></label>
+  <label>Nombre en Nuki (hasta 20 caracteres)<input id="dNom" maxlength="20" value="Limpieza"></label>
+  <div class="fila"><label>Válido desde<input id="dDesde" type="date" value="2026-12-27"></label><label>Hasta (vacío, sin fin)<input id="dHasta" type="date"></label></div>
+  <div class="fila"><label>Días<select id="dDias"><option>Todos</option><option>Lunes a viernes</option></select></label><label>Horas<input id="dHoras" value="10:00–14:00"></label></div>
+  <label>Código<input id="dCod" class="mono" value="583947" title="Al azar: 6 cifras del 1 al 9, sin empezar por 12 y distinto de los demás de la cerradura"></label>
+  <div class="pie"><button class="btn" id="dCan">Cancelar</button><button class="btn pri" id="dOk">Crear en Nuki</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const LOCKS=[
+ {id:'P',nom:'Piso Playa',col:'#1D5C8C',estado:'Cerrada',puerta:'Puerta cerrada',online:true,bat:78,kp:'Bien',fw:'4.3.8',ultima:'hoy 12:05 · cerrada con el teclado (Huésped Booking 4521)',auto:'Cierre automático a los 3 min'},
+ {id:'C',nom:'Piso Can Bou',col:'#D9622B',estado:'Cerrada',puerta:'Puerta cerrada',online:true,bat:18,kp:'Baja: cambiar pilas',fw:'4.3.8',ultima:'ayer 18:42 · abierta desde la app (Operador)',auto:'Cierre automático a los 3 min'}];
+const COD=[
+ {l:'P',n:'BK 4521 Weber',t:'Teclado',c:'734 192',d:'23/12 15:00',h:'27/12 12:00',r:'Booking 4521 · L. Weber',e:'cur',u:'hoy 12:05'},
+ {l:'P',n:'AB 8873 Rossi',t:'Teclado',c:'918 456',d:'27/12 15:00',h:'02/01 12:00',r:'Airbnb 8873 · G. Rossi',e:'fut',u:'—'},
+ {l:'C',n:'DIR 0112 Martín',t:'Teclado',c:'365 817',d:'29/12 15:00',h:'03/01 12:00',r:'Directa 0112 · A. Martín',e:'fut',u:'—'},
+ {l:'C',n:'Limpieza',t:'Teclado',c:'••• •••',d:'01/01/2026',h:'sin fin',r:'',e:'perm',u:'ayer 11:10'},
+ {l:'P',n:'Limpieza',t:'Teclado',c:'••• •••',d:'01/01/2026',h:'sin fin',r:'',e:'perm',u:'23/12 11:02'},
+ {l:'P',n:'Operador',t:'App',c:'',d:'—',h:'sin fin',r:'',e:'perm',u:'20/12 09:31'},
+ {l:'C',n:'Operador',t:'App',c:'',d:'—',h:'sin fin',r:'',e:'perm',u:'ayer 18:42'},
+ {l:'C',n:'AB 8790 Dupont',t:'Teclado',c:'471 259',d:'18/12 15:00',h:'22/12 12:00',r:'Airbnb 8790 · C. Dupont',e:'cad',u:'22/12 10:47'},
+ {l:'P',n:'BK 4498 Novak',t:'Teclado',c:'846 315',d:'15/12 15:00',h:'20/12 12:00',r:'Booking 4498 · P. Novak',e:'cad',u:'20/12 10:15'},
+ {l:'C',n:'VR 3310 Smith',t:'Teclado',c:'259 683',d:'11/12 15:00',h:'14/12 12:00',r:'Vrbo 3310 · J. Smith',e:'cad',u:'14/12 11:30'}];
+const LOG=[
+ {f:'26/12 12:05',l:'P',a:'Cerrar',m:'Teclado',q:'BK 4521 Weber',r:'Booking 4521',hu:1},
+ {f:'26/12 10:12',l:'P',a:'Abrir',m:'Teclado',q:'BK 4521 Weber',r:'Booking 4521',hu:1},
+ {f:'25/12 18:45',l:'C',a:'Cerrar',m:'Automático',q:'—',r:''},
+ {f:'25/12 18:42',l:'C',a:'Abrir',m:'App',q:'Operador',r:''},
+ {f:'25/12 11:10',l:'C',a:'Abrir',m:'Teclado',q:'Limpieza',r:''},
+ {f:'23/12 17:58',l:'P',a:'Abrir',m:'Teclado',q:'BK 4521 Weber',r:'Booking 4521',hu:1,pri:1},
+ {f:'23/12 11:02',l:'P',a:'Abrir',m:'Teclado',q:'Limpieza',r:''},
+ {f:'22/12 10:47',l:'C',a:'Cerrar',m:'Teclado',q:'AB 8790 Dupont',r:'Airbnb 8790',hu:1},
+ {f:'22/12 08:30',l:'C',a:'Abrir',m:'Manual (por dentro)',q:'—',r:''}];
+const L=id=>LOCKS.find(x=>x.id===id);
+const ST={cur:['ok','En curso'],fut:['az','Futuro'],perm:['gr','Permanente'],cad:['gr','Caducado']};
+let fCod='vig',fLog='',sel=null;
+
+function locks(){
+ $('locks').innerHTML=LOCKS.map(k=>`<div class="card lock${sel==='L'+k.id?' sel':''}" data-s="L${k.id}">
+  <div class="lk${k.estado==='Abierta'?' abierta':''}${k.online?'':' off'}"><span class="led"></span><div class="ring"><i></i></div><div class="kp">${'<b></b>'.repeat(6)}</div></div>
+  <div><h2><i style="background:${k.col}"></i>${k.nom}<span class="pill ${k.estado==='Abierta'?'av':'ok'}">${k.estado}</span><span class="pill ${k.online?'ok':'ro'}">${k.online?'En línea (wifi)':'Sin conexión'}</span></h2>
+  <dl><dt>Puerta</dt><dd>${k.puerta}</dd>
+  <dt>Batería</dt><dd><span class="bat${k.bat<25?' baja':''}"><span class="b"><i style="width:${k.bat}%"></i></span>${k.bat} %${k.bat<25?' · cámbiala pronto':''}</span></dd>
+  <dt>Teclado</dt><dd>${k.kp.startsWith('Baja')?'<span class="pill ro">'+k.kp+'</span>':'Pilas bien'}</dd>
+  <dt>Última actividad</dt><dd>${k.ultima}</dd>
+  <dt>Ajustes</dt><dd>${k.auto} · firmware ${k.fw}</dd></dl>
+  <div class="acc"><button class="btn" data-t="Abriría la tabla de códigos filtrada por ${k.nom}." title="Filtra la tabla de códigos por esta cerradura">Ver sus códigos</button><button class="btn mas" data-m="L${k.id}" title="Más acciones">⋯</button></div></div></div>`).join('');
+}
+function cods(){
+ const v=COD.filter(c=>fCod==='vig'?c.e!=='cad':fCod==='cad'?c.e==='cad':true);
+ $('sCod').textContent=`${COD.filter(c=>c.l==='P').length} de 200 en Piso Playa · ${COD.filter(c=>c.l==='C').length} de 200 en Piso Can Bou`;
+ $('tCod').innerHTML=v.map(c=>{const i=COD.indexOf(c),k=L(c.l);return `<tr class="r${c.e==='cad'?' cad':''}${sel==='C'+i?' sel':''}" data-s="C${i}"><td><span class="pill" style="background:${k.col}1a;color:${k.col}">${k.nom}</span></td><td>${c.n}</td><td>${c.t}</td><td class="mono">${c.c}${c.c.includes('•')?'<button class="ojo" data-ojo="'+i+'" title="Enseña el código">ver</button>':''}</td><td class="mono">${c.d}</td><td class="mono">${c.h}</td><td>${c.r||'<span class="lbl">sin reserva</span>'}</td><td><span class="pill ${ST[c.e][0]}">${ST[c.e][1]}</span></td><td class="mono">${c.u}</td><td><button class="mas" data-m="C${i}" title="Acciones del código">⋯</button></td></tr>`}).join('');
+}
+function logs(){
+ const v=LOG.filter(x=>fLog==='kp'?x.m==='Teclado':fLog==='hu'?x.hu:true);
+ $('tLog').innerHTML=v.map(x=>{const k=L(x.l);return `<tr class="r"><td class="mono">${x.f}</td><td><span class="pill" style="background:${k.col}1a;color:${k.col}">${k.nom}</span></td><td>${x.a}</td><td>${x.m}</td><td>${x.q}${x.pri?' <span class="pill az" title="Primer uso del código: se propone como hora de llegada en el Planning">llegada</span>':''}</td><td>${x.r||''}</td></tr>`}).join('');
+}
+function all(){locks();cods();logs()}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),3200)}
+function menu(s,x,y){
+ sel=s;all();const m=$('menu');let it;
+ if(s[0]==='L'){const k=L(s.slice(1));it=[['cab',k.nom],['Ver sus códigos','Filtra la tabla de códigos por esta cerradura'],['Ver su registro','Filtra el registro de accesos por esta cerradura'],['hr'],['Desvincular del piso…','Quita la relación con el piso; se vuelve a vincular en Integraciones › Nuki · Conexión']]}
+ else{const c=COD[+s.slice(1)];it=[['cab',c.n],['Copiar el código','Copia el código para pegarlo donde haga falta'],['Ver la reserva',c.r?'Abre la reserva en el Planning':''],['Cambiar fechas…','Cambia en Nuki desde cuándo y hasta cuándo vale'],[c.e==='cad'?'Activar':'Desactivar','Lo deja en Nuki pero sin que abra'],['hr'],['Enviar el código al huésped…',c.r?'Lo manda por el chat de Avaibook, como el enlace de la tasa':''],['hr'],['Borrar en Nuki…','Lo borra de la cerradura; si es de una reserva, el código se queda anotado en ella']]}
+ m.innerHTML=it.map(([a,b])=>a==='cab'?`<div class="cab">${b}</div>`:a==='hr'?'<hr>':`<button ${b===''?'disabled title="No es de ninguna reserva"':`title="${b}" data-t="${a}: ${b}."`}>${a}</button>`).join('');
+ m.classList.add('on');const r=m.getBoundingClientRect();m.style.left=Math.min(x,innerWidth-r.width-8)+'px';m.style.top=Math.min(y,innerHeight-r.height-8)+'px';
+}
+document.addEventListener('click',e=>{
+ const mb=e.target.closest('[data-m]');if(mb){const r=mb.getBoundingClientRect();menu(mb.dataset.m,r.left,r.bottom+4);e.stopPropagation();return}
+ $('menu').classList.remove('on');
+ const o=e.target.closest('[data-ojo]');if(o){const c=COD[+o.dataset.ojo];c.c=c.n==='Limpieza'?(c.l==='C'?'592 718':'617 249'):c.c;all();return}
+ const t=e.target.closest('[data-t]');if(t&&t.id!=='bNuevo'){toast(t.dataset.t);return}
+ const f=e.target.closest('#fCod button,#fLog button');if(f){const g=f.parentElement;g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===f));if(g.id==='fCod')fCod=f.dataset.f;else fLog=f.dataset.f;all();return}
+ const s=e.target.closest('[data-s]');if(s){sel=s.dataset.s;all()}
+});
+document.addEventListener('contextmenu',e=>{const s=e.target.closest('[data-s]');if(s){e.preventDefault();menu(s.dataset.s,e.clientX,e.clientY)}});
+$('bNuevo').addEventListener('click',()=>$('dlg').classList.add('on'));
+$('dCan').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('dOk').addEventListener('click',()=>{$('dlg').classList.remove('on');COD.splice(3,0,{l:$('dCer').value==='Piso Can Bou'?'C':'P',n:$('dNom').value||'Código',t:'Teclado',c:$('dCod').value.replace(/(\d{3})(\d{3})/,'$1 $2'),d:$('dDesde').value.split('-').reverse().join('/'),h:$('dHasta').value?$('dHasta').value.split('-').reverse().join('/'):'sin fin',r:'',e:'perm',u:'—'});all();toast('Código creado en Nuki (en la maqueta solo se añade a la tabla).')});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('menu').classList.remove('on');$('dlg').classList.remove('on')}});
+all();
+}
+</script>
+</body>
+</html>

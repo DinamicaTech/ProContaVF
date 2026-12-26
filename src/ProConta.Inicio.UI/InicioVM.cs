@@ -25,6 +25,8 @@ public sealed record AccionesInicio(
 {
     // Pantallas donde se resuelve la salud de la contabilidad (fase 3).
     public Action? AbrirVentas { get; init; }
+    /// <summary>Ventas › Ventas por facturar en la pestaña «Cerraduras», desde los avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras).</summary>
+    public Action? AbrirCerradurasNuki { get; init; }
     public Action? AbrirLineasN43 { get; init; }
     public Action? AbrirFacturasCompra { get; init; }
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>

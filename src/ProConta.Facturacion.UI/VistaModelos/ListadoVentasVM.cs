@@ -93,6 +93,12 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private IReadOnlyList<OrigenVenta> _origenes = [];
     private IReadOnlyList<ReglaVenta> _reglas = [];
     private IReadOnlyDictionary<int, string> _nombresConcepto = new Dictionary<int, string>();
+    private IReadOnlyList<ActivoVenta> _activos = [];
+    private IReadOnlyList<AlojamientoAvaibook> _alojamientos = [];
+    private int _tipoIvaTasa = ServicioWebHuespedes.TipoIvaPorDefecto;
+    private EstadoNuki _estadoNuki = new(null, []);
+    private bool _creandoCodigo;
+    private int _pestana;
 
     internal ListadoVentasVM(ModuloFacturacion modulo, ServicioVentas ventas)
     {
@@ -122,10 +128,200 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         CopiarEnlaceCobroCommand = new ComandoDelegado(() => _ = CopiarEnlaceCobroAsync(), () => _puedeEditar && _modulo.WebHuespedes is not null && Ambito is [{ Datos.Anulada: false }]);
         EnviarEnlaceCobroCommand = new ComandoDelegado(() => _ = EnviarEnlaceCobroAsync(),
             () => _puedeEditar && _modulo.WebHuespedes is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null }]);
+        CrearCodigoAccesoCommand = new ComandoDelegado(() => _ = CrearCodigoAccesoAsync(), () => !_creandoCodigo && MotivoNoCrearCodigo is null);
+        EnviarCodigoAccesoCommand = new ComandoDelegado(() => _ = EnviarCodigoAccesoAsync(),
+            () => _puedeEditar && _modulo.Nuki is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null, Datos.CodigoAcceso: { Length: > 0 } }]);
+        TasaMetalicoCommand = new ComandoDelegado(() => _ = TasaMetalicoAsync(),
+            () => _puedeEditar && Ambito is [{ Datos.Anulada: false, Datos.EstanciaExenta: false } f] && !f.Datos.TasaPagadaEnWeb);
+        CopiarTelefonoCommand = new ComandoDelegado(CopiarTelefono, () => Ambito is [{ Datos.TelefonoTitular: { Length: > 0 } }]);
         VerFacturaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFactura: int id }]) _modulo.AbrirFactura(id); }, () => Ambito is [{ Datos.IdFactura: not null }]);
-        RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
+        RefrescarCommand = new ComandoDelegado(() => _ = ActualizarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
+        Calendario = new CalendarioVentasVM(this, _s.Trabajo.Ejercicio);
+        Planning = new PlanningVentasVM(this, _s.Trabajo.Ejercicio);
+        Cerraduras = new CerradurasVentasVM(this);
+    }
+
+    // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------
+
+    /// <summary>Pestaña «Calendario» de la pantalla, con las mismas ventas que el listado.</summary>
+    public CalendarioVentasVM Calendario { get; }
+
+    /// <summary>Pestaña «Planning» (planilla-de-reservas/planning, entrega 2), con las mismas ventas que el listado.</summary>
+    public PlanningVentasVM Planning { get; }
+
+    /// <summary>Pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras): las cerraduras Nuki, sus códigos y su registro. Solo se ve con Nuki.</summary>
+    public CerradurasVentasVM Cerraduras { get; }
+
+    /// <summary>Número de la pestaña «Cerraduras».</summary>
+    public const int PestanaCerraduras = 3;
+
+    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning»; 3, «Cerraduras».</summary>
+    public int Pestana
+    {
+        get => _pestana;
+        set
+        {
+            if (!Fijar(ref _pestana, value)) return;
+            // En el calendario y el planning las acciones van solo sobre la reserva elegida en ellos (sin ella, sobre ninguna); al volver, la vista devuelve
+            // la selección de la tabla. Al abrirlos se pregunta a la web de huéspedes qué tasas se han pagado (propietario 2026-12-26 13:40).
+            if (EnCalendario) Calendario.AlMostrar();
+            if (EnPlanning) Planning.AlMostrar();
+            if (EnCalendario || EnPlanning) _ = ConsultarTasasWebAsync(forzar: false);
+            // En «Cerraduras» las acciones de las ventas no van sobre ninguna (sus códigos tienen su propio menú) y se lee el estado de Nuki.
+            if (EnCerraduras)
+            {
+                SeleccionarDesdeCalendario(null);
+                Cerraduras.AlMostrar();
+            }
+            else Cerraduras.AlOcultar();
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    internal bool EnCalendario => _pestana == 1;
+    internal bool EnPlanning => _pestana == 2;
+    internal bool EnCerraduras => _pestana == PestanaCerraduras;
+
+    /// <summary>En «Calendario» o «Planning»: las acciones del menú contextual van sobre la reserva elegida allí.</summary>
+    internal bool EnVistaReservas => EnCalendario || EnPlanning || EnCerraduras;
+
+    // ---------- tasas pagadas en la web (planilla-de-reservas/planning) ----------
+
+    private DateTime _ultimaConsultaWeb = DateTime.MinValue;
+    private bool _consultandoWeb;
+
+    /// <summary>Segundos que deben pasar entre dos consultas a la web al cambiar de pestaña («Actualizar» pregunta siempre).</summary>
+    private const int SegundosEntreConsultas = 60;
+
+    /// <summary>
+    /// Pregunta a la web de huéspedes qué tasas se han pagado y, si apunta alguna, vuelve a leer las ventas. No estorba: lo que diga (o por qué no ha podido
+    /// preguntar) va a la barra de estado. Sin conexión con la web configurada no pregunta.
+    /// </summary>
+    internal async Task ConsultarTasasWebAsync(bool forzar)
+    {
+        if (_modulo.WebHuespedes is not { PuedeConsultar: true } web || _consultandoWeb) return;
+        if (!forzar && (DateTime.Now - _ultimaConsultaWeb).TotalSeconds < SegundosEntreConsultas) return;
+        _consultandoWeb = true;
+        _ultimaConsultaWeb = DateTime.Now;
+        try
+        {
+            using var tiempo = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var r = await web.ConsultarPagadasAsync(_s.Trabajo.IdSociedad, tiempo.Token);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Avisar("No he podido preguntar a la web de huéspedes qué tasas están pagadas: " + Errores(r));
+                return;
+            }
+            if (r.Valor.Apuntados > 0 || r.Valor.Avisos.Count > 0)
+            {
+                if (r.Valor.Texto is { } texto) _modulo.Avisar(texto);
+                if (r.Valor.Apuntados > 0) await CargarAsync();
+            }
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Avisar("No he podido preguntar a la web de huéspedes qué tasas están pagadas: " + (ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
+                : ex is OperationCanceledException ? "no ha respondido a tiempo. Pulsa «Actualizar» para volver a intentarlo." : ex.Message));
+        }
+        finally
+        {
+            _consultandoWeb = false;
+        }
+    }
+
+    /// <summary>«Actualizar» (F5): pregunta a la web qué tasas se han pagado y vuelve a leer las ventas.</summary>
+    private async Task ActualizarAsync()
+    {
+        await ConsultarTasasWebAsync(forzar: true);
+        await CargarAsync();
+    }
+
+    /// <summary>
+    /// Lo que pagará el huésped por la tasa (null si el piso no tiene tarifa o faltan las personas) y si el piso tiene tarifa: el cálculo del informe del
+    /// impuesto turístico (cuota más recargo) con el IVA de la conexión de la web de huéspedes, el mismo que cobra la web. Lo usan el calendario y el planning.
+    /// </summary>
+    internal (decimal? Importe, bool ConTarifa) TasaDe(VentaPorFacturar v, string nombreOrigen)
+    {
+        if (_parametrosImpuesto is not { } p || v.IdActivo is not int a || !_pisos.TryGetValue(a, out var piso) || !p.TieneTarifas(piso.Municipio)) return (null, false);
+        var l = ServicioImpuestoTuristico.Linea(v, piso.Nombre, piso.Municipio!, nombreOrigen, p);
+        var conTarifa = l.TarifaTotal > 0m || l.Exenta;
+        return (conTarifa && l.Personas is not null ? l.Exenta ? 0m : CalendarioReservas.ConIva(l.Total, _tipoIvaTasa) : null, conTarifa);
+    }
+
+    /// <summary>Tras un cambio hecho desde el planning: si la ficha enseña esa venta sin cambios a medias, la vuelve a cargar con lo guardado.</summary>
+    internal void RefrescarFicha(int id)
+    {
+        if (_activa?.Id == id && !FichaCambiada) CargarFicha(_activa.Datos);
+    }
+
+    // ---------- lo que usa el planning ----------
+
+    internal ServicioVentas ServicioVentas => _ventas;
+    internal ModuloFacturacion Modulo => _modulo;
+    internal string IdSociedad => _s.Trabajo.IdSociedad;
+    internal bool PuedeEditarVentas => _puedeEditar;
+    internal bool PuedeEnviarEnlaces => _modulo.WebHuespedes is { PuedeEnviar: true };
+    internal bool HayImpresionPlanilla => _modulo.HtmlAPdfApaisado is not null;
+    internal void AvisarEstado(string texto) => _modulo.Avisar(texto);
+
+    internal void MostrarErroresPlanning(IEnumerable<ProConta.Nucleo.Resultados.Error> errores) =>
+        _modulo.Dialogos.MostrarErrores("No se ha guardado el cambio", [.. errores], "La celda vuelve a lo que había guardado.",
+            new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+
+    /// <summary>Convierte la planilla en PDF apaisado, la deja en la carpeta temporal y la abre con el visor de PDF del equipo para imprimirla.</summary>
+    internal async Task ImprimirPlanillaAsync(string html)
+    {
+        if (_modulo.HtmlAPdfApaisado is not { } convertir) return;
+        try
+        {
+            var pdf = await Task.Run(() => convertir(html));
+            var ruta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"Planilla de reservas {DateTime.Now:yyyy-MM-dd HHmmss}.pdf");
+            await System.IO.File.WriteAllBytesAsync(ruta, pdf);
+            _modulo.Dialogos.AbrirArchivo(ruta);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido imprimir la planilla", [ErrorDeExcepcion.Explicar(ex, "Ventas.PlanillaNoImpresa",
+                "No he podido preparar el PDF de la planilla.", "No se ha podido convertir la planilla en PDF o guardarlo en la carpeta temporal de Windows.",
+                "Vuelve a pulsar «Imprimir planilla…». Si sigue, cierra los PDF de planillas anteriores y copia el aviso para quien te da soporte.")],
+                null, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+        }
+    }
+
+    /// <summary>Se lanza al acabar cada lectura de las ventas, para que el calendario se vuelva a dibujar.</summary>
+    internal event Action? Cargado;
+
+    /// <summary>Todas las ventas leídas, sin los filtros del listado (el calendario tiene los suyos y cruza de ejercicio).</summary>
+    internal IReadOnlyList<FilaVentaVM> Todas => _todas;
+    internal IReadOnlyList<ActivoVenta> ActivosVenta => _activos;
+    internal IReadOnlyList<OrigenVenta> Origenes => _origenes;
+    internal IReadOnlyList<AlojamientoAvaibook> Alojamientos => _alojamientos;
+    internal ParametrosImpuestoTuristico? ParametrosImpuesto => _parametrosImpuesto;
+    internal IReadOnlyDictionary<int, (string Nombre, string? Municipio)> Pisos => _pisos;
+    internal int TipoIvaTasa => _tipoIvaTasa;
+
+    /// <summary>La reserva elegida en el calendario o el planning pasa a ser la selección sobre la que actúan las acciones del menú contextual.</summary>
+    internal void SeleccionarDesdeCalendario(FilaVentaVM? fila) => CambiarSeleccion(fila is null ? [] : [fila]);
+
+    /// <summary>«Abrir» del calendario: vuelve al listado con la venta como activa, quitando los filtros que la escondan, para ver y editar su ficha.</summary>
+    internal void MostrarEnListado(int id)
+    {
+        var fila = _todas.FirstOrDefault(f => f.Id == id);
+        if (fila is null) return;
+        if (!Cumple(fila))
+        {
+            _texto = "";
+            _filtroEstado = OpcionesEstado[0];
+            _filtroOrigen = OpcionesOrigen.FirstOrDefault() ?? _filtroOrigen;
+            _filtroActivo = OpcionesActivo.FirstOrDefault() ?? _filtroActivo;
+            _filtroEjercicio = OpcionesEjercicio.FirstOrDefault(o => o.Id is int x && x == fila.Fecha.Year) ?? OpcionesEjercicio[0];
+            Avisar(nameof(Texto), nameof(FiltroEstado), nameof(FiltroOrigen), nameof(FiltroActivo), nameof(FiltroEjercicio));
+            Filtrar();
+        }
+        Pestana = 0;
+        Activa = fila;
     }
 
     // ---------- pestaña ----------
@@ -253,7 +449,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         MensajeEstado = _todas.Count == 0
             ? "Importa las reservas de Avaibook o da de alta una venta con «Nueva venta»."
             : HayFiltros ? "Cambia o quita los filtros para ver más ventas." : "Las demás ya están facturadas, en borrador o anuladas.";
-        Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoFacturarTodo));
+        Avisar(nameof(HayFiltros), nameof(Pie), nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado), nameof(TextoFacturarTodo), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -270,7 +466,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (FichaCambiada && !ConfirmarDescartar()) { Avisar(); return; }
             _activa = value;
             Avisar();
-            Avisar(nameof(AyudaEnviarEnlaceCobro));
+            Avisar(nameof(AyudaEnviarEnlaceCobro), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
             CargarFicha(value?.Datos);
             CommandManager.InvalidateRequerySuggested();
         }
@@ -279,8 +475,129 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaVentaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro));
+        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro),
+            nameof(TextoTasaMetalico), nameof(AyudaTasaMetalico), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
         CommandManager.InvalidateRequerySuggested();
+    }
+
+    // ---------- código de acceso con Nuki (integraciones/nuki) ----------
+
+    /// <summary>Si se ofrecen las acciones del código de acceso (la aplicación da el servicio de Nuki).</summary>
+    public bool HayNuki => _modulo.Nuki is not null;
+
+    /// <summary>Por qué «Crear el código de acceso» sale en gris (qué pasa y qué hacer); null si se puede.</summary>
+    private string? MotivoNoCrearCodigo => Ambito switch
+    {
+        _ when _modulo.Nuki is null => "Este equipo no puede hablar con Nuki.",
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide crear el código.",
+        [] => "Selecciona una reserva.",
+        [var f] => ServicioNuki.MotivoNoCrear(f.Datos, DateTime.Today, _estadoNuki.Conexion, _estadoNuki.Cerraduras) is { } e
+            ? string.Join(" ", new[] { e.Mensaje, e.AccionCorrectora }.Where(t => !string.IsNullOrWhiteSpace(t))) : null,
+        _ => "El código se crea de una en una: selecciona solo una reserva.",
+    };
+
+    /// <summary>Tooltip de «Crear el código de acceso»: qué hace o, si sale en gris, por qué y qué hacer.</summary>
+    public string AyudaCrearCodigoAcceso => _creandoCodigo ? "Creando el código en Nuki…"
+        : MotivoNoCrearCodigo ?? $"Crea en la cerradura del piso un código de 6 cifras que vale de las {ServicioNuki.Hora(_estadoNuki.Conexion?.HoraDesde ?? ServicioNuki.HoraDesdePorDefecto)} " +
+          $"del día de llegada a las {ServicioNuki.Hora(_estadoNuki.Conexion?.HoraHasta ?? ServicioNuki.HoraHastaPorDefecto)} del de salida, y lo apunta en la reserva. Tarda unos segundos.";
+
+    /// <summary>Tooltip de «Enviar el código de acceso al huésped…».</summary>
+    public string AyudaEnviarCodigoAcceso => Ambito switch
+    {
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide el envío.",
+        _ when _modulo.Nuki is not { PuedeEnviar: true } => "Este equipo no puede enviar mensajes por Avaibook. Copia el código y pégalo en el chat de la reserva.",
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada: no hay código que enviar.",
+        [{ Datos.CodigoAcceso: null or "" }] => "Esta reserva aún no tiene código: créalo con «Crear el código de acceso» o escríbelo en la columna «Código» del planning.",
+        [{ Datos.IdApiAvaibook: null }] => "Esta reserva no viene del API de Avaibook, que pide el envío: pulsa «Importar de Avaibook…» y vuelve a intentarlo, " +
+            "o copia el código y pégalo en el chat de la reserva.",
+        [_] => "Enseña el mensaje con el código de acceso y, si lo confirmas, lo deja en el chat de la reserva por Avaibook y lo marca como enviado.",
+        _ => "Se envía de una en una: selecciona solo una reserva.",
+    };
+
+    public ICommand CrearCodigoAccesoCommand { get; }
+    public ICommand EnviarCodigoAccesoCommand { get; }
+
+    /// <summary>
+    /// «Crear el código de acceso»: lo crea en Nuki válido solo durante la estancia y lo apunta en la reserva. Si Nuki falla, dice por qué y que el código se
+    /// puede seguir escribiendo a mano en la columna «Código» del planning.
+    /// </summary>
+    private async Task CrearCodigoAccesoAsync()
+    {
+        if (_modulo.Nuki is not { } nuki || Ambito is not [var f]) return;
+        _creandoCodigo = true;
+        Avisar(nameof(AyudaCrearCodigoAcceso));
+        CommandManager.InvalidateRequerySuggested();
+        _modulo.Avisar($"Creando en Nuki el código de acceso de {f.Datos.Rotulo}… (tarda unos segundos)");
+        try
+        {
+            var r = await nuki.CrearCodigoAsync(f.Id);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Avisar($"No se ha creado el código de acceso de {f.Datos.Rotulo}.");
+                _modulo.Dialogos.MostrarErrores("No se ha creado el código de acceso", r.Errores,
+                    "Mientras, puedes crear el código en la aplicación de Nuki y escribirlo a mano en la columna «Código» del planning.",
+                    new OpcionMensaje("Entendido", "No se ha creado ningún código", Principal: true, Cancelar: true));
+                return;
+            }
+            var c = r.Valor;
+            await CargarAsync(f.Id);
+            _modulo.Avisar($"Código {c.Codigo} creado en la cerradura «{c.Cerradura}» para {c.Rotulo}: vale del {c.Desde:dd/MM HH:mm} al {c.Hasta:dd/MM HH:mm}." +
+                           (c.Aviso is { } a ? " " + a : ""));
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha creado el código de acceso", [ErrorDeExcepcion.Explicar(ex, "Nuki.CreacionFallida",
+                $"No he podido terminar de crear el código de acceso de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos, o Nuki no ha contestado a tiempo.",
+                "Mira en la aplicación de Nuki si el código se ha creado antes de volver a intentarlo; si está, escríbelo a mano en la columna «Código» del planning.")], null,
+                new OpcionMensaje("Entendido", "Lo revisaré en Nuki", Principal: true, Cancelar: true));
+        }
+        finally
+        {
+            _creandoCodigo = false;
+            Avisar(nameof(AyudaCrearCodigoAcceso));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// «Enviar el código de acceso al huésped…»: enseña el mensaje y, si se confirma, lo deja en la conversación de la reserva por el API de Avaibook y marca
+    /// el código como enviado. Sale fuera del programa y no se puede deshacer, así que siempre pregunta; si ya se envió, lo dice antes.
+    /// </summary>
+    private async Task EnviarCodigoAccesoAsync()
+    {
+        if (_modulo.Nuki is not { } nuki || Ambito is not [var f]) return;
+        try
+        {
+            var previo = await nuki.MensajeAsync(f.Id);
+            if (!previo.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se puede preparar el mensaje con el código", previo.Errores, null,
+                    new OpcionMensaje("Entendido", "No se ha enviado nada", Principal: true, Cancelar: true));
+                return;
+            }
+            var m = previo.Valor;
+            var antes = m.EnviadoAntes is DateTime d ? $"Ya se le envió el {Formatos.Fecha(d)} a las {d:HH:mm}. " : "";
+            if (_modulo.Dialogos.Preguntar($"Enviar el código de acceso a {m.Titular?.Trim() ?? m.Rotulo}",
+                    antes + "Este mensaje irá al chat de la reserva en Avaibook y no se puede deshacer:", [m.Mensaje],
+                    new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Lo deja en el chat de la reserva", Principal: true)) != 1) return;
+            var r = await nuki.EnviarAsync(f.Id);
+            if (!r.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se ha enviado el código de acceso", r.Errores, null,
+                    new OpcionMensaje("Entendido", "El huésped no ha recibido nada", Principal: true, Cancelar: true));
+                return;
+            }
+            await CargarAsync(f.Id);
+            _modulo.Avisar($"Enviado por Avaibook el código de acceso de {f.Datos.Rotulo}, y marcado como enviado.");
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar el código de acceso", [ErrorDeExcepcion.Explicar(ex, "Nuki.EnvioFallido",
+                $"No he podido terminar el envío del código de acceso de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos (conexión perdida o base de datos ocupada).",
+                "Mira el chat de la reserva en Avaibook antes de volver a enviarlo, por si ya ha llegado.")], null,
+                new OpcionMensaje("Entendido", "Lo revisaré en Avaibook", Principal: true, Cancelar: true));
+        }
     }
 
     /// <summary>
@@ -298,7 +615,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         _ => "Se envía de una en una: selecciona solo una reserva.",
     };
 
-    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 ? _seleccion : _activa is null ? [] : [_activa];
+    private IReadOnlyList<FilaVentaVM> Ambito => _seleccion.Count > 0 || EnVistaReservas ? _seleccion : _activa is null ? [] : [_activa];
     private List<FilaVentaVM> AAnular => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Pendiente).ToList();
     private List<FilaVentaVM> AReactivar => Ambito.Where(f => f.Datos.Estado == EstadoVenta.Anulada).ToList();
     private List<FilaVentaVM> AEliminar => Ambito.Where(f => f.Datos.Fuente == FuenteVenta.Manual && f.Datos.Estado is EstadoVenta.Pendiente or EstadoVenta.Anulada).ToList();
@@ -306,6 +623,20 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
 
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
     public string TextoAnular => ConCuenta("Anular", AAnular.Count);
+
+    /// <summary>«Marcar la tasa como cobrada en metálico…» o, si ya lo está, «Quitar el cobro en metálico» (planilla-de-reservas/planning).</summary>
+    public string TextoTasaMetalico => Ambito is [{ Datos.TasaEnMetalico: true }] ? "Quitar el cobro en metálico" : "Marcar la tasa como cobrada en metálico…";
+
+    public string AyudaTasaMetalico => Ambito switch
+    {
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada: no hay tasa que cobrar.",
+        [{ Datos.EstanciaExenta: true }] => "Estancia exenta: no hay tasa que cobrar.",
+        [{ Datos.TasaPagadaEnWeb: true }] => "Ya está pagada en la web de huéspedes.",
+        [{ Datos.TasaEnMetalico: true }] => "Quita la marca de tasa cobrada en metálico (por ejemplo, si la pusiste por error).",
+        [_] => "Apunta que el huésped ha pagado la tasa turística en metálico, sin factura ni asiento; cuenta en el informe del impuesto turístico.",
+        _ => "Se marca de una en una: selecciona solo una reserva.",
+    };
     public string TextoReactivar => ConCuenta("Reactivar", AReactivar.Count);
     public string TextoEliminar => ConCuenta("Eliminar", AEliminar.Count);
     public string TextoFacturarSeleccionadas => ConCuenta("Facturar las seleccionadas…", AFacturar.Count);
@@ -530,6 +861,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private void Nueva()
     {
         if (FichaCambiada && !ConfirmarDescartar()) return;
+        Pestana = 0;
         var origen = _filtroOrigen.Id is int o ? _origenes.FirstOrDefault(x => x.IdOrigenVenta == o) : _origenes.FirstOrDefault(x => x.Activo && x.EsDirecta) ?? _origenes.FirstOrDefault(x => x.Activo);
         _activa = null;
         Avisar(nameof(Activa));
@@ -655,14 +987,23 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             var tiposIva = await _s.Apoyo.TiposIvaAsync();
             _clientes = await _ventas.NombresClientesAsync();
             var ventas = await _ventas.ListarAsync(sociedad);
+            // Para el calendario: los alojamientos de Avaibook en uso dan sus carriles y la conexión de la web, el IVA de la tasa (planilla-de-reservas).
+            var alojamientos = await _ventas.AlojamientosAsync(sociedad);
+            var tipoIvaTasa = _modulo.WebHuespedes is { } webHuespedes ? (await webHuespedes.ConexionAsync(sociedad))?.TipoIva ?? ServicioWebHuespedes.TipoIvaPorDefecto : ServicioWebHuespedes.TipoIvaPorDefecto;
             if (_modulo.ImpuestoTuristico is { } impuesto)
             {
                 _parametrosImpuesto = await impuesto.ParametrosAsync();
                 _pisos = await impuesto.PisosAsync(sociedad);
             }
+            // La conexión y las cerraduras de Nuki, para saber sin preguntarle si se puede crear el código de una reserva (integraciones/nuki).
+            var estadoNuki = _modulo.Nuki is { } nukiEstado ? await nukiEstado.EstadoAsync(sociedad) : new EstadoNuki(null, []);
             if (carga != _cargas) return;
+            _estadoNuki = estadoNuki;
 
             _reglas = reglas;
+            _activos = activos;
+            _alojamientos = alojamientos;
+            _tipoIvaTasa = tipoIvaTasa;
             _nombresConcepto = conceptos.ToDictionary(x => x.IdConcepto, x => x.Nombre);
             var nombresOrigen = _origenes.ToDictionary(o => o.IdOrigenVenta, o => o.Nombre);
             var nombresActivo = activos.ToDictionary(a => a.IdActivo, a => a.Nombre);
@@ -706,6 +1047,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             Filas.Clear();
             Activa = conservada;
             Filtrar();
+            Cargado?.Invoke();
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
         {
@@ -713,6 +1055,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             MensajeEstado = ex is ProConta.Datos.Persistencia.ExcepcionDatos d ? d.Error.TextoOperador()
                 : ProConta.Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido leer las ventas por facturar.", "Ha fallado algo inesperado al leerlas.", "Pulsa «Reintentar»; si se repite, avisa a quien te da soporte.");
             Avisar(nameof(TituloEstado), nameof(AccionEstado), nameof(ComandoEstado));
+            Cargado?.Invoke();
         }
     }
 
@@ -738,6 +1081,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public ICommand ImportarFicherosCommand { get; }
     public ICommand VerFacturaCommand { get; }
     public ICommand CopiarEnlaceCobroCommand { get; }
+    public ICommand TasaMetalicoCommand { get; }
+    public ICommand CopiarTelefonoCommand { get; }
     public ICommand EnviarEnlaceCobroCommand { get; }
 
     /// <summary>Si se ofrecen las acciones del enlace de cobro de la tasa turística (la aplicación da el servicio de la web de huéspedes).</summary>
@@ -818,6 +1163,56 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 "Mira el chat de la reserva en Avaibook antes de volver a enviarlo, por si ya ha llegado.")], null,
                 new OpcionMensaje("Entendido", "Lo revisaré en Avaibook", Principal: true, Cancelar: true));
         }
+    }
+
+    /// <summary>
+    /// «Marcar la tasa como cobrada en metálico…» (planilla-de-reservas/planning; propietario 2026-12-26 13:40: a mano, sin factura ni asiento): pide lo
+    /// cobrado, con la tasa calculada escrita, y el día. Si ya está marcada, «Quitar el cobro en metálico» pide confirmación y la quita.
+    /// </summary>
+    internal async Task TasaMetalicoAsync()
+    {
+        if (Ambito is not [var f]) return;
+        var v = f.Datos;
+        try
+        {
+            ProConta.Nucleo.Resultados.Resultado<VentaPorFacturar> r;
+            if (v.TasaEnMetalico)
+            {
+                if (_modulo.Dialogos.Preguntar($"Quitar el cobro en metálico de {v.Titular?.Trim() ?? v.Rotulo}",
+                        $"La tasa quedará otra vez sin cobrar (estaba apuntada en metálico: {Formatos.Importe(v.TasaCobrada ?? 0m)}).", null,
+                        new OpcionMensaje("Cancelar", "La deja como cobrada", Cancelar: true), new OpcionMensaje("Quitar", "La deja sin cobrar", Principal: true)) != 1) return;
+                r = await _ventas.QuitarTasaEnMetalicoAsync(f.Id);
+            }
+            else
+            {
+                var (propuesta, _) = TasaDe(v, f.Origen);
+                var cobro = _modulo.Dialogos.PedirCobroMetalico($"Tasa cobrada en metálico · {v.Titular?.Trim() ?? v.Rotulo}",
+                    propuesta is decimal p ? $"El programa calcula {Formatos.Importe(p)} de tasa turística con su IVA para esta estancia. Cambia el importe si cobraste otra cosa."
+                        : "El programa no puede calcular la tasa de esta estancia (faltan las personas o el piso no tiene tarifa): escribe lo que cobraste.",
+                    propuesta is > 0m ? propuesta : null, DateTime.Today);
+                if (cobro is not { } c) return;
+                r = await _ventas.MarcarTasaEnMetalicoAsync(f.Id, c.Importe, c.Fecha);
+            }
+            if (!r.EsCorrecto)
+            {
+                _modulo.Dialogos.MostrarErrores("No se ha cambiado el cobro de la tasa", r.Errores, null, new OpcionMensaje("Entendido", "No se ha cambiado nada", Principal: true, Cancelar: true));
+                return;
+            }
+            _modulo.Avisar(r.Valor.TasaEnMetalico ? $"Tasa de {v.Rotulo} apuntada como cobrada en metálico: {Formatos.Importe(r.Valor.TasaCobrada ?? 0m)}." : $"Quitado el cobro en metálico de {v.Rotulo}.");
+            await CargarAsync(f.Id);
+        }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha cambiado el cobro de la tasa", [ErrorDeExcepcion.Explicar(ex, "Ventas.TasaMetalicoFallida", $"No he podido guardar el cobro de la tasa de {v.Rotulo}.",
+                "No he podido guardar en la base de datos (conexión perdida o base de datos ocupada).", "Vuelve a intentarlo. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
+        }
+    }
+
+    private void CopiarTelefono()
+    {
+        if (Ambito is not [{ Datos.TelefonoTitular: { Length: > 0 } tel } f]) return;
+        if (_modulo.Dialogos.CopiarTexto(tel.Trim())) _modulo.Avisar($"Copiado el teléfono del huésped de {f.Datos.Rotulo}.");
+        else _modulo.Avisar("No he podido usar el portapapeles: otro programa lo tiene ocupado. Vuelve a intentarlo.");
     }
 
     private async Task AnularAsync(bool anular)
@@ -946,8 +1341,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         {
             var r = await importador.ImportarAsync(_s.Trabajo.IdSociedad, _s.Actor, f.Desde, f.Hasta);
             if (!r.EsCorrecto) { Aviso("No se ha importado", Errores(r), null); return; }
-            await CargarAsync();
             var res = r.Valor;
+            // Los códigos de Nuki se ponen al día con lo importado (anuladas, fechas cambiadas, caducados); lo que pase va en la información (integraciones/nuki).
+            if (_modulo.Nuki is { } nuki) res = await nuki.TrasImportarAsync(_s.Trabajo.IdSociedad, res);
+            await CargarAsync();
             var (queHacer, destino) = PasoSiguiente(res);
             if (queHacer is null && res.Incidencias.Count == 0) { _modulo.Avisar(res.Resumen + (res.Informacion.Count > 0 ? " " + string.Join(" ", res.Informacion) : "")); return; }
             var detalles = new List<string>();

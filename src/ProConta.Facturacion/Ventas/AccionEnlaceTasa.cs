@@ -50,7 +50,13 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
         var avaibook = new ClienteAvaibookHttp(http);
         var importador = new ImportadorAvaibook(bd, ventas, avaibook, autorizador);
         var web = new ServicioWebHuespedes(bd, avaibook, autorizador, acortador: new AcortadorEnlacesHttp(http));
-        return new AccionEnlaceTasa(web, (sociedad, actor, c) => importador.ImportarAsync(sociedad, actor, cancelacion: c));
+        // Tras reimportar, los códigos de Nuki se ponen al día como tras «Importar de Avaibook…» (integraciones/nuki): si Nuki falla, se reintenta en la siguiente.
+        var nuki = new ServicioNuki(bd, new ClienteNukiHttp(http), avaibook, autorizador);
+        return new AccionEnlaceTasa(web, async (sociedad, actor, c) =>
+        {
+            var r = await importador.ImportarAsync(sociedad, actor, cancelacion: c);
+            return r.EsCorrecto ? Resultado<ResultadoImportacionAvaibook>.Correcto(await nuki.TrasImportarAsync(sociedad, r.Valor, c)) : r;
+        });
     }
 
     public string Codigo => CodigoAccion;

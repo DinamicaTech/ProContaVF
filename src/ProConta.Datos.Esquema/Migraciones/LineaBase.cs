@@ -183,6 +183,9 @@ public static class CatalogoMigraciones
         MigracionesContratos.BajaContratos,
         MigracionesPlataforma.RespuestaAutomatizaciones,
         MigracionesTerceros.TitularIbanFechaNacimiento,
+        MigracionesVentas.PlanningReservas,
+        MigracionesVentas.Nuki,
+        MigracionesVentas.EstadoCerradurasNuki,
         MigracionesCierreMensual.CierreMensual,
     ];
 
