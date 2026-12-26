@@ -327,8 +327,8 @@ public sealed class RelacionVM : ParteFicha
 
     internal override IEnumerable<Logica.ErrorFicha> ErroresPropios()
     {
-        if (_errorDesde is not null) yield return new(PestanaFicha.Contacto, Relacion, nameof(TextoDesde), _errorDesde);
-        if (_errorHasta is not null) yield return new(PestanaFicha.Contacto, Relacion, nameof(TextoHasta), _errorHasta);
+        if (_errorDesde is not null) yield return new(PestanaFicha.Tercero, Relacion, nameof(TextoDesde), _errorDesde);
+        if (_errorHasta is not null) yield return new(PestanaFicha.Tercero, Relacion, nameof(TextoHasta), _errorHasta);
     }
 }
 

@@ -29,6 +29,14 @@ public sealed class RemesasSepaReglasTests
         Assert.Equal(DateTime.Parse(esperado, CultureInfo.InvariantCulture), ReglasRemesasSepa.Vencimiento(DateTime.Parse(fecha, CultureInfo.InvariantCulture), dia));
 
     [Fact]
+    public void El_deudor_es_el_titular_de_la_cuenta_si_lo_hay_y_cabe_en_70()
+    {
+        Assert.Equal("Cliente ficticio 1", ReglasRemesasSepa.NombreDeudor(Factura(1, 1, 10m)));
+        Assert.Equal("Titular Inventada", ReglasRemesasSepa.NombreDeudor(Factura(1, 1, 10m) with { Titular = " Titular Inventada " }));
+        Assert.Equal(70, ReglasRemesasSepa.NombreDeudor(Factura(1, 1, 10m) with { Titular = new string('A', 90) }).Length);
+    }
+
+    [Fact]
     public void Los_festivos_target_y_los_fines_de_semana_no_son_habiles()
     {
         Assert.Equal(new DateTime(2026, 4, 5), ReglasRemesasSepa.DomingoDePascua(2026));

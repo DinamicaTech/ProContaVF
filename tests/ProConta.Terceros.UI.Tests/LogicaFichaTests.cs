@@ -63,13 +63,39 @@ public class CambiosFichaTests
         editada.NotasInternas = "Revisar tarifas";
         var cambios = CambiosFicha.Comparar(original, editada);
         Assert.Equal(7, cambios.Count);
-        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Identidad && c.Descripcion == "Razón social");
-        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Identidad && c.Descripcion.Contains("CP"));
-        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Contacto && c.Descripcion.StartsWith("Email"));
-        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Contacto && c.Descripcion.StartsWith("Teléfono añadido"));
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Tercero && c.Descripcion == "Razón social");
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Tercero && c.Descripcion.Contains("CP"));
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Tercero && c.Descripcion.StartsWith("Email"));
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Tercero && c.Descripcion.StartsWith("Teléfono añadido"));
         Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Roles && c.Descripcion == "Rol Cliente desactivado");
         Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Perfiles && c.Descripcion.StartsWith("Perfil retirado"));
         Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Notas && c.Descripcion == "Notas internas");
+    }
+
+    [Fact]
+    public void LaFechaDeNacimientoYElTitularDeLaCuentaSeCuentanEnSuPestana()
+    {
+        // terceros/tercero y terceros/roles 2026-12-26.
+        var original = Base();
+        var editada = original.Clonar();
+        editada.FechaNacimiento = new DateTime(1980, 4, 15);
+        editada.Roles.Cliente!.IdTerceroTitularIban = 5;
+        editada.Roles.Cliente.Iban = "ES9121000418450200051332";
+        var cambios = CambiosFicha.Comparar(original, editada);
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Tercero && c.Descripcion == "Fecha de nacimiento");
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Roles && c.Descripcion == "Cliente · Titular de la cuenta");
+        Assert.Contains(cambios, c => c.Pestana == PestanaFicha.Roles && c.Descripcion == "Cliente · IBAN");
+    }
+
+    [Fact]
+    public void ElDeudorDelMandatoEsElTitularConSuNifOElPropioClienteSinNif()
+    {
+        var cliente = new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = "Cliente inventado SL", Nif = "B00000000", Direccion = "Calle Falsa 1", Pais = "724" };
+        var titular = new Tercero { TipoPersona = TipoPersona.Fisica, NombrePersona = "Ana", PrimerApellido = "Inventada", Nif = "00000000T", Direccion = "Calle Otra 2", Pais = "724" };
+        var (nombre, nif, domicilio) = ProConta.Terceros.UI.VistaModelos.FichaTerceroVM.DeudorMandato(cliente, "Cliente inventado SL", titular);
+        Assert.Equal(("Ana Inventada", "00000000T", "Calle Otra 2", "España"), (nombre, nif, domicilio.Direccion, domicilio.Pais));
+        var (propio, sinNif, suyo) = ProConta.Terceros.UI.VistaModelos.FichaTerceroVM.DeudorMandato(cliente, "Cliente inventado SL", null);
+        Assert.Equal(("Cliente inventado SL", null, "Calle Falsa 1"), (propio, sinNif, suyo.Direccion));
     }
 
     [Fact]
@@ -180,9 +206,9 @@ public class ValidacionFichaTests
         t.DatosContacto.Add(new DatoContacto { Tipo = TipoDatoContacto.Email, Valor = "administracion@talleresalbora" });
         var dom = new Dom("Fiscal", "724", "4698", "Calle", "FISCAL", false);
         var errores = ValidacionFicha.Revisar(t, [dom]);
-        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Identidad && e.Campo == "RazonSocial" && ReferenceEquals(e.Objeto, t));
-        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Identidad && e.Campo == "CodigoPostal" && ReferenceEquals(e.Objeto, dom));
-        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Contacto && e.Campo == "Valor" && e.Mensaje.Contains("administracion@talleresalbora"));
+        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Tercero && e.Campo == "RazonSocial" && ReferenceEquals(e.Objeto, t));
+        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Tercero && e.Campo == "CodigoPostal" && ReferenceEquals(e.Objeto, dom));
+        Assert.Contains(errores, e => e.Pestana == PestanaFicha.Tercero && e.Campo == "Valor" && e.Mensaje.Contains("administracion@talleresalbora"));
     }
 
     [Fact]
@@ -191,7 +217,7 @@ public class ValidacionFichaTests
         var t = new Tercero { TipoPersona = TipoPersona.Juridica, RazonSocial = "Proveedor inventado SL" };
         t.Roles.Proveedor = new RolProveedor();
         var error = Assert.Single(ValidacionFicha.Revisar(t, [], proveedorNuevo: true), e => e.Campo == "ZonaFiscal");
-        Assert.Equal(PestanaFicha.Identidad, error.Pestana);
+        Assert.Equal(PestanaFicha.Tercero, error.Pestana);
         // Un proveedor antiguo sin zona no impide guardar: sale en el aviso de Inicio.
         Assert.DoesNotContain(ValidacionFicha.Revisar(t, [], proveedorNuevo: false), e => e.Campo == "ZonaFiscal");
         t.ZonaFiscal = ProConta.Nucleo.Identificacion.ZonaFiscal.UnionEuropea;

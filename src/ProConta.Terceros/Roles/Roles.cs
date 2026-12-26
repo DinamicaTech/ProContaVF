@@ -21,6 +21,15 @@ public sealed class RolCliente
     public string? Notas { get; set; }
     /// <summary>IBAN del cliente para los recibos domiciliados, sin espacios (facturacion/factura-venta 2026-11-13 12:13).</summary>
     public string? Iban { get; set; }
+
+    /// <summary>
+    /// Titular de la cuenta cuando no es el propio cliente (Clientes.IdTerceroTitularIban, terceros/roles 2026-12-26): los mandatos SEPA y
+    /// los recibos van a su nombre. Null, el titular es el cliente.
+    /// </summary>
+    public int? IdTerceroTitularIban { get; set; }
+
+    /// <summary>Nombre del titular para mostrarlo en la ficha (se lee con el rol; no se guarda).</summary>
+    public string? NombreTitularIban { get; set; }
     internal RolCliente Clonar() => (RolCliente)MemberwiseClone();
 }
 

@@ -47,8 +47,9 @@ public static class EstadosRemesaSepa
 /// <param name="IdTercero">Tercero del cliente, para abrir su ficha.</param>
 /// <param name="MarcaCobrada">Si está marcada a mano como ya cobrada, cuándo y quién («el 12/12/2026 por Ronald»); null si no.</param>
 /// <param name="Devolucion">Si su último recibo de una remesa se devolvió: motivo, IBAN al que se giró y decisión; null si no.</param>
+/// <param name="Titular">Nombre del titular de la cuenta del cliente (Clientes.IdTerceroTitularIban); null si el titular es el propio cliente.</param>
 public sealed record FacturaSepa(int IdFactura, string Numero, DateTime Fecha, decimal Importe, int? DiaDePago, int IdCliente, string Cliente, string? Subcuenta,
-    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0, string? MarcaCobrada = null, DevolucionAnterior? Devolucion = null)
+    string? IbanCliente, int Intento, string? EnOtraRemesa = null, int IdTercero = 0, string? MarcaCobrada = null, DevolucionAnterior? Devolucion = null, string? Titular = null)
 {
     public bool Reintento => Intento > 1;
 }
@@ -88,6 +89,16 @@ public sealed record PlazoCargo(Error? Error, string Texto)
 public static class ReglasRemesasSepa
 {
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
+
+    /// <summary>
+    /// Deudor del recibo (RecibosSEPA.NombreDeudor, Dbtr/Nm del fichero): el titular de la cuenta del cliente si su ficha lo indica
+    /// (terceros/roles 2026-12-26); si no, el cliente tal como sale en la factura. Hasta 70 caracteres, como el fichero.
+    /// </summary>
+    public static string NombreDeudor(FacturaSepa f)
+    {
+        var nombre = (f.Titular ?? "").Trim() is { Length: > 0 } t ? t : f.Cliente.Trim();
+        return nombre.Length > 70 ? nombre[..70] : nombre;
+    }
 
     /// <summary>Longitud máxima de los identificadores del fichero (MsgId, PmtInfId, EndToEndId).</summary>
     public const int LongitudIdentificador = 35;

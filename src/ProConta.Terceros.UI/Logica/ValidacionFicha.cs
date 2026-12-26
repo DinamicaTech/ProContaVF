@@ -57,35 +57,37 @@ public static class ValidacionFicha
         var errores = new List<ErrorFicha>();
         // Zona fiscal obligatoria al dar de alta un proveedor (terceros/tercero/zona-fiscal); un proveedor antiguo sin ella sale en el aviso de Inicio.
         if (proveedorNuevo && t.Roles.Proveedor is { Activo: true } && t.ZonaFiscal is null)
-            errores.Add(new(PestanaFicha.Identidad, t, "ZonaFiscal", "Elige la zona fiscal del proveedor: decide qué tipos de factura de compra se le ofrecen."));
+            errores.Add(new(PestanaFicha.Tercero, t, "ZonaFiscal", "Elige la zona fiscal del proveedor: decide qué tipos de factura de compra se le ofrecen."));
         if (t.TipoPersona is null && (t.EsNuevo || string.IsNullOrWhiteSpace(t.Nombre)))
-            errores.Add(new(PestanaFicha.Identidad, t, "TipoPersona", "Elige si es un particular, una empresa o una entidad."));
+            errores.Add(new(PestanaFicha.Tercero, t, "TipoPersona", "Elige si es un particular, una empresa o una entidad."));
         if (t.TipoPersona == TipoPersona.Fisica && string.IsNullOrWhiteSpace(t.NombrePersona))
-            errores.Add(new(PestanaFicha.Identidad, t, "NombrePersona", "Escribe el nombre de la persona (los apellidos son opcionales)."));
+            errores.Add(new(PestanaFicha.Tercero, t, "NombrePersona", "Escribe el nombre de la persona (los apellidos son opcionales)."));
         if (t.TipoPersona is TipoPersona.Juridica or TipoPersona.EntidadSinPersonalidad && string.IsNullOrWhiteSpace(t.RazonSocial))
-            errores.Add(new(PestanaFicha.Identidad, t, "RazonSocial", "Escribe la razón social."));
+            errores.Add(new(PestanaFicha.Tercero, t, "RazonSocial", "Escribe la razón social."));
+        if (t.TipoPersona == TipoPersona.Fisica && t.FechaNacimiento is { } nacimiento && nacimiento.Date > DateTime.Today)
+            errores.Add(new(PestanaFicha.Tercero, t, "TextoFechaNacimiento", "La fecha de nacimiento no puede ser posterior a hoy: corrígela o déjala vacía."));
         if (t.TipoPersona is null && string.IsNullOrWhiteSpace(t.Nombre))
-            errores.Add(new(PestanaFicha.Identidad, t, "Nombre", "Escribe el nombre del tercero."));
+            errores.Add(new(PestanaFicha.Tercero, t, "Nombre", "Escribe el nombre del tercero."));
         if (t.Roles.Cliente is { Activo: true, Iban: { } iban } && !string.IsNullOrWhiteSpace(iban) && !Nucleo.Identificacion.Ibanes.EsValido(iban))
             errores.Add(new(PestanaFicha.Roles, t, "IbanCliente", "El IBAN no es válido: revisa los dígitos (uno español tiene ES y 22 cifras) o déjalo vacío."));
         foreach (var d in domicilios)
         {
-            if (ErrorCodigoPostal(d.Pais, d.CodigoPostal, d.Etiqueta) is { } cp) errores.Add(new(PestanaFicha.Identidad, d, "CodigoPostal", cp));
-            if (!d.EsPrincipal && string.IsNullOrWhiteSpace(d.Direccion)) errores.Add(new(PestanaFicha.Identidad, d, "Direccion", $"Escribe la vía y el número del domicilio «{d.Etiqueta}» o quítalo."));
-            if (!d.EsPrincipal && string.IsNullOrWhiteSpace(d.TipoDomicilio)) errores.Add(new(PestanaFicha.Identidad, d, "TipoDomicilio", "Elige la finalidad del domicilio."));
+            if (ErrorCodigoPostal(d.Pais, d.CodigoPostal, d.Etiqueta) is { } cp) errores.Add(new(PestanaFicha.Tercero, d, "CodigoPostal", cp));
+            if (!d.EsPrincipal && string.IsNullOrWhiteSpace(d.Direccion)) errores.Add(new(PestanaFicha.Tercero, d, "Direccion", $"Escribe la vía y el número del domicilio «{d.Etiqueta}» o quítalo."));
+            if (!d.EsPrincipal && string.IsNullOrWhiteSpace(d.TipoDomicilio)) errores.Add(new(PestanaFicha.Tercero, d, "TipoDomicilio", "Elige la finalidad del domicilio."));
         }
         foreach (var d in t.DatosContacto)
         {
             var e = d.Tipo == TipoDatoContacto.Email ? ErrorEmail(d.Valor) : ErrorTelefono(d.Valor);
-            if (e is not null) errores.Add(new(PestanaFicha.Contacto, d, "Valor", e));
+            if (e is not null) errores.Add(new(PestanaFicha.Tercero, d, "Valor", e));
         }
         foreach (var g in t.ContactosLibres.Where(g => string.IsNullOrWhiteSpace(g.Nombre)))
-            errores.Add(new(PestanaFicha.Contacto, g, "Nombre", "Escribe el nombre de la persona de contacto o quítala."));
+            errores.Add(new(PestanaFicha.Tercero, g, "Nombre", "Escribe el nombre de la persona de contacto o quítala."));
         foreach (var r in t.Relaciones)
         {
-            if (string.IsNullOrWhiteSpace(r.TipoRelacion)) errores.Add(new(PestanaFicha.Contacto, r, "TipoRelacion", $"Elige el tipo de la relación con {Otro(t, r)}."));
+            if (string.IsNullOrWhiteSpace(r.TipoRelacion)) errores.Add(new(PestanaFicha.Tercero, r, "TipoRelacion", $"Elige el tipo de la relación con {Otro(t, r)}."));
             if (r.FechaInicio is { } i && r.FechaFin is { } f && f < i)
-                errores.Add(new(PestanaFicha.Contacto, r, "TextoHasta", $"La relación con {Otro(t, r)} termina antes de empezar: revisa las fechas."));
+                errores.Add(new(PestanaFicha.Tercero, r, "TextoHasta", $"La relación con {Otro(t, r)} termina antes de empezar: revisa las fechas."));
         }
         if (t.Roles.Empleado?.CodigoTrabajador is { Length: > 30 })
             errores.Add(new(PestanaFicha.Roles, t, "CodigoTrabajador", "El código del trabajador tiene más de 30 caracteres: escribe el que usa la gestoría."));

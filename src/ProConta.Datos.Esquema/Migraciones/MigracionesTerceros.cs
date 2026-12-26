@@ -167,6 +167,27 @@ public static class MigracionesTerceros
                 if (s.LeerEsquema().ExisteColumna("Terceros", "ZonaFiscal")) await DeducirZonasAsync(s);
             }));
 
+    /// <summary>
+    /// Titular del IBAN y fecha de nacimiento (terceros/roles y terceros/tercero 2026-12-26): el titular de la cuenta del cliente puede ser
+    /// otro tercero (vacío, el propio cliente); el nombre del deudor queda guardado en cada recibo SEPA; los particulares tienen fecha de
+    /// nacimiento. Solo añade columnas vacías.
+    /// </summary>
+    public static Migracion TitularIbanFechaNacimiento { get; } = new(
+        "20261226_1230_TITULAR_IBAN_FECHA_NACIMIENTO", 261226123,
+        "Terceros: titular de la cuenta del cliente (otro tercero), nombre del deudor en cada recibo SEPA y fecha de nacimiento de los particulares.",
+        "terceros/roles",
+        new AnadirColumna("Clientes", "IdTerceroTitularIban", "LONG CONSTRAINT FK_Clientes_TitularIban REFERENCES Terceros (IdTercero)"),
+        new AnadirColumna("RecibosSEPA", "NombreDeudor", "TEXT(70)"),
+        new AnadirColumna("Terceros", "FechaNacimiento", "DATETIME"))
+    {
+        Descripciones =
+        [
+            new("Clientes", "IdTerceroTitularIban", "Titular de la cuenta (IBAN) del cliente cuando no es el propio cliente (Terceros): los mandatos SEPA y los recibos van a su nombre. Vacío, el titular es el cliente."),
+            new("RecibosSEPA", "NombreDeudor", "Nombre del deudor con que se giró el recibo: el titular de la cuenta del cliente, o el cliente de la factura si es el titular. Vacío en los recibos anteriores al 26/12/2026."),
+            new("Terceros", "FechaNacimiento", "Fecha de nacimiento del tercero si es un particular (persona física). Vacía si no se conoce."),
+        ],
+    };
+
     public static Migracion ContactoFichaAntigua { get; } = new(
         "20261101_1300_CONTACTO_FICHA_ANTIGUA", 261101003,
         "Email y teléfono de la ficha antigua (Terceros.Email y Telefono) a DatosContacto, sin duplicar.",

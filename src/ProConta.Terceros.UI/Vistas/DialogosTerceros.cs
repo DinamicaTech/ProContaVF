@@ -81,6 +81,80 @@ public sealed class DialogosTerceros(ServiciosTerceros servicios) : IDialogos
         return dialogo.ShowDialog() == true ? (nombre.Text.Trim(), string.IsNullOrWhiteSpace(descripcion.Text) ? null : descripcion.Text.Trim()) : null;
     }
 
+    /// <summary>
+    /// «Nuevo titular…» (terceros/roles 2026-12-26): nombre, apellidos y DNI o NIE del titular de la cuenta, con las casillas de copiar el
+    /// domicilio y los emails y teléfonos del cliente marcadas. El DNI o NIE se normaliza y recibe su letra como el NIF de la ficha.
+    /// </summary>
+    public DatosTitularNuevo? PedirTitularNuevo(string cliente)
+    {
+        var dialogo = new DialogoProConta { Title = "Nuevo titular de la cuenta", Owner = Propietario, Width = 640 };
+        TextBox Caja(int ancho, int max, string ayuda) => new() { Width = ancho, HorizontalAlignment = HorizontalAlignment.Left, MaxLength = max, ToolTip = ayuda };
+        var nombre = Caja(300, 150, "Nombre de pila del titular de la cuenta (obligatorio)");
+        var apellido1 = Caja(260, 100, "Primer apellido del titular (opcional)");
+        var apellido2 = Caja(260, 100, "Segundo apellido del titular (opcional)");
+        var nif = Caja(170, 30, "DNI o NIE del titular, como sale en su documento. Si falta la letra de control, la pongo al salir del campo; un DNI o NIE mal escrito no deja crear la ficha");
+        nif.FontFamily = (System.Windows.Media.FontFamily)dialogo.FindResource("Fuente.Mono");
+        var copiarDomicilio = new CheckBox { Content = "Copiar el domicilio", IsChecked = true, Margin = new Thickness(0, 12, 0, 0),
+            ToolTip = $"El titular recibe el domicilio principal y los adicionales de {cliente}; desmárcalo si vive en otro sitio" };
+        var copiarContacto = new CheckBox { Content = "Copiar emails y teléfonos", IsChecked = true, Margin = new Thickness(0, 6, 0, 0),
+            ToolTip = $"El titular recibe los emails y teléfonos generales de {cliente} (no los de sus personas de contacto)" };
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Firebrick, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        var panel = new StackPanel();
+        panel.Children.Add(new TextBlock { Text = $"Creo al momento la ficha del titular como particular, la pongo como titular de la cuenta de {cliente} y la vinculo con la relación " +
+            "«Titular de la cuenta», que se guarda con la ficha del cliente.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        void Campo(string etiqueta, FrameworkElement control)
+        {
+            panel.Children.Add(new TextBlock { Text = etiqueta, Style = (Style)dialogo.FindResource("Texto.Seccion"), Margin = new Thickness(0, 8, 0, 4) });
+            panel.Children.Add(control);
+        }
+        Campo("Nombre *", nombre);
+        Campo("Primer apellido", apellido1);
+        Campo("Segundo apellido", apellido2);
+        Campo("DNI / NIE", nif);
+        panel.Children.Add(copiarDomicilio);
+        panel.Children.Add(copiarContacto);
+        panel.Children.Add(error);
+        dialogo.Content = panel;
+        void CompletarLetra()
+        {
+            if (ProConta.Nucleo.Identificacion.Nif.CompletarLetra(nif.Text) is { } completo) nif.Text = completo;
+        }
+        nif.LostFocus += (_, _) => CompletarLetra();
+        DatosTitularNuevo? resultado = null;
+        void Fallo(string texto, Control campo)
+        {
+            error.Text = texto;
+            error.Visibility = Visibility.Visible;
+            campo.Focus();
+        }
+        var crear = new Button { Content = "Crear y asignar", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0), IsDefault = true,
+            ToolTip = "Crea la ficha del titular al momento y la pone como titular de la cuenta del cliente" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No crea ninguna ficha" };
+        crear.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(nombre.Text)) { Fallo("Escribe el nombre del titular: es lo único obligatorio.", nombre); return; }
+            CompletarLetra();
+            var documento = nif.Text.Trim();
+            if (documento.Length > 0)
+            {
+                var validado = ProConta.Nucleo.Identificacion.Nif.Validar(documento);
+                if (!validado.EsCorrecto)
+                {
+                    Fallo($"{validado.Error!.Mensaje} {validado.Error.AccionCorrectora} Si no lo tienes a mano, déjalo vacío y complétalo después en su ficha.", nif);
+                    return;
+                }
+                documento = ProConta.Nucleo.Identificacion.Nif.Normalizar(documento);
+            }
+            resultado = new DatosTitularNuevo(nombre.Text.Trim(), apellido1.Text, apellido2.Text, documento.Length == 0 ? null : documento,
+                copiarDomicilio.IsChecked == true, copiarContacto.IsChecked == true);
+            dialogo.DialogResult = true;
+        };
+        cancelar.Click += (_, _) => dialogo.DialogResult = false;
+        dialogo.Botones = new StackPanel { Orientation = Orientation.Horizontal, Children = { cancelar, crear } };
+        dialogo.Loaded += (_, _) => nombre.Focus();
+        return dialogo.ShowDialog() == true ? resultado : null;
+    }
+
     /// <summary>Mandato SEPA del cliente: referencia, fecha de firma y tipo, con «Guardar» y «Guardar e imprimir para firmar».</summary>
     public EdicionMandatoSepa? EditarMandatoSepa(string titulo, string explicacion, EdicionMandatoSepa actual)
     {

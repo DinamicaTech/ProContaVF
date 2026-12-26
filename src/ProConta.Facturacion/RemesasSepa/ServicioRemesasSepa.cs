@@ -175,9 +175,9 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
                 orden++;
                 var m = c.Mandato;
                 await s.EjecutarAsync("INSERT INTO RecibosSEPA (IdRemesaSEPA, IdFactura, Intento, Importe, IdMandatoSEPA, ReferenciaMandato, FechaFirmaMandato, Iban, IbanAnterior, " +
-                    "IdentificadorRecibo, Estado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", idRemesa, f.IdFactura, (short)f.Intento, f.Importe, m?.Id, m?.Referencia ?? "",
+                    "IdentificadorRecibo, Estado, NombreDeudor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", idRemesa, f.IdFactura, (short)f.Intento, f.Importe, m?.Id, m?.Referencia ?? "",
                     m?.FechaFirma ?? p.FechaCargo.Date, c.Iban, c.IbanCambiado ? m!.Iban : null, ReglasRemesasSepa.IdentificadorRecibo(idSociedad, numero, orden),
-                    EstadosRemesaSepa.ReciboPendiente);
+                    EstadosRemesaSepa.ReciboPendiente, ReglasRemesasSepa.NombreDeudor(f));
                 if (generar && m is not null)
                     await s.EjecutarAsync("UPDATE MandatosSEPA SET Iban = ?, FechaUltimoCargo = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdMandatoSEPA = ?",
                         c.Iban, p.FechaCargo.Date, ahora, actor.Nombre, m.Id);
@@ -392,13 +392,14 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
     private static async Task<IReadOnlyList<FacturaSepa>> FacturasAsync(ISesionDatos s, string idSociedad, int? salvoRemesa, bool conMarcadas = false)
     {
         var filas = await s.ConsultarAsync(
-            "SELECT f.IdFactura, sf.Prefijo, f.NumeroFactura, f.FechaFactura, f.ImporteTotal, f.DiaDePago, f.IdCliente, f.RazonSocial, f.Nombre, c.IBAN, c.IdTercero " +
-            "FROM (((Facturas AS f INNER JOIN SociedadesEjercicios AS se ON f.IdSociedadEjercicio = se.IdSociedadEjercicio) INNER JOIN FormasPago AS fp ON f.FormaDePago = fp.Id) " +
-            "LEFT JOIN SeriesFacturacion AS sf ON f.IdSerie = sf.IdSerie) LEFT JOIN Clientes AS c ON f.IdCliente = c.IdCliente " +
+            "SELECT f.IdFactura, sf.Prefijo, f.NumeroFactura, f.FechaFactura, f.ImporteTotal, f.DiaDePago, f.IdCliente, f.RazonSocial, f.Nombre, c.IBAN, c.IdTercero, tt.Nombre AS Titular " +
+            "FROM ((((Facturas AS f INNER JOIN SociedadesEjercicios AS se ON f.IdSociedadEjercicio = se.IdSociedadEjercicio) INNER JOIN FormasPago AS fp ON f.FormaDePago = fp.Id) " +
+            "LEFT JOIN SeriesFacturacion AS sf ON f.IdSerie = sf.IdSerie) LEFT JOIN Clientes AS c ON f.IdCliente = c.IdCliente) LEFT JOIN Terceros AS tt ON c.IdTerceroTitularIban = tt.IdTercero " +
             "WHERE se.IdSociedad = ? AND fp.SEPA = True AND f.NumeroFactura IS NOT NULL AND f.EstadoFactura IN (1, 4) AND f.ImporteTotal > 0 AND f.IdCliente IS NOT NULL " +
             "AND (f.LineaN43 IS NULL OR f.LineaN43 = 0 OR f.LineaN43Devolucion > 0 OR f.IdFactura IN (SELECT IdFactura FROM RecibosSEPA WHERE Estado = 'DEVUELTO'))",
             f => (Id: f.Entero("IdFactura"), Numero: NumeroFactura(f), Fecha: f.Fecha("FechaFactura").Date, Importe: f.Decimal("ImporteTotal"), Dia: f.EnteroNulo("DiaDePago"),
-                Cliente: f.Entero("IdCliente"), Nombre: Cliente(f), Iban: Ibanes.Normalizar(f.Texto("IBAN")), Tercero: f.EnteroNulo("IdTercero") ?? 0), idSociedad);
+                Cliente: f.Entero("IdCliente"), Nombre: Cliente(f), Iban: Ibanes.Normalizar(f.Texto("IBAN")), Tercero: f.EnteroNulo("IdTercero") ?? 0,
+                Titular: (f.Texto("Titular") ?? "").Trim() is { Length: > 0 } tit ? tit : null), idSociedad);
         var intentos = await CobrosFacturasN43.IntentosPendientesAsync(s, filas.Select(f => f.Id).ToList(), conMarcadas);
         var marcas = new Dictionary<int, string>();
         if (conMarcadas)
@@ -434,7 +435,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
             var intento = Math.Max(intentos.GetValueOrDefault(f.Id), devuelta ? u.Intento + 1 : 0);
             if (intento == 0) continue;
             r.Add(new FacturaSepa(f.Id, f.Numero, f.Fecha, f.Importe, f.Dia, f.Cliente, f.Nombre, subcuentas.GetValueOrDefault(f.Cliente), f.Iban, intento,
-                vivas.GetValueOrDefault(f.Id), f.Tercero, marcas.GetValueOrDefault(f.Id), devuelta ? new DevolucionAnterior(u.Motivo, u.Iban, u.Decision) : null));
+                vivas.GetValueOrDefault(f.Id), f.Tercero, marcas.GetValueOrDefault(f.Id), devuelta ? new DevolucionAnterior(u.Motivo, u.Iban, u.Decision) : null, f.Titular));
         }
         return r;
     }
@@ -447,10 +448,11 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
         var (acreedor, falta) = await AcreedorAsync(s, idSociedad, cuenta);
         if (acreedor is null || falta is not null || cuenta is null) return null;
         var recibos = await s.ConsultarAsync(
-            "SELECT r.IdentificadorRecibo, r.Importe, r.ReferenciaMandato, r.FechaFirmaMandato, r.Iban, r.IbanAnterior, sf.Prefijo, f.NumeroFactura, f.RazonSocial, f.Nombre " +
+            "SELECT r.IdentificadorRecibo, r.Importe, r.ReferenciaMandato, r.FechaFirmaMandato, r.Iban, r.IbanAnterior, r.NombreDeudor, sf.Prefijo, f.NumeroFactura, f.RazonSocial, f.Nombre " +
             "FROM (RecibosSEPA AS r LEFT JOIN Facturas AS f ON r.IdFactura = f.IdFactura) LEFT JOIN SeriesFacturacion AS sf ON f.IdSerie = sf.IdSerie " +
             "WHERE r.IdRemesaSEPA = ? ORDER BY r.IdentificadorRecibo",
-            f => new ReciboFichero(f.Texto("IdentificadorRecibo") ?? "", f.Decimal("Importe"), NumeroFactura(f), Cliente(f), f.Texto("ReferenciaMandato") ?? "",
+            f => new ReciboFichero(f.Texto("IdentificadorRecibo") ?? "", f.Decimal("Importe"), NumeroFactura(f),
+                (f.Texto("NombreDeudor") ?? "").Trim() is { Length: > 0 } deudor ? deudor : Cliente(f), f.Texto("ReferenciaMandato") ?? "",
                 f.Fecha("FechaFirmaMandato"), f.Texto("Iban") ?? "", f.Texto("IbanAnterior")), idRemesa);
         return new RemesaFichero(rem.Numero, idMensaje, ahora, rem.FechaCargo, acreedor, recibos);
     }

@@ -198,6 +198,33 @@ public sealed class RemesasSepaAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Con_titular_de_la_cuenta_el_recibo_y_el_fichero_van_a_su_nombre()
+    {
+        // terceros/roles 2026-12-26: el titular de la cuenta puede no ser el cliente; el recibo guarda su nombre y el fichero lo lleva como deudor.
+        await PrepararAsync();
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO Terceros (TipoPersona, Nombre, NombrePersona, Activo, Version) VALUES (?, ?, ?, ?, ?)", "FISICA", "Titular Inventada", "Titular", true, 0);
+            var titular = await s.UltimoIdAsync();
+            await s.EjecutarAsync("UPDATE Clientes SET IdTerceroTitularIban = ? WHERE IBAN = ?", titular, IbanDos);
+            return 0;
+        });
+        var repo = new RepositorioMandatosSepa(Bd);
+        Assert.True((await repo.CrearInicialesAsync("T01", await repo.ProponerInicialesAsync("T01"), _actor)).EsCorrecto);
+        var cargo = new DateTime(2026, 12, 4);
+        var ruta = Path.Combine(_carpeta, "titular.xml");
+        var r = await Servicio.GenerarAsync("T01", new PeticionRemesaSepa(null, _cuentaCobro, cargo, [_facturas["0001"], _facturas["0003"]]), ruta, _actor);
+        Assert.True(r.EsCorrecto, string.Join(" | ", r.Errores.Select(e => e.TextoOperador())));
+        Assert.Equal("Titular Inventada", await ValorAsync<string>("SELECT NombreDeudor FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0003"]));
+
+        XNamespace ns = FicheroPain008.EspacioNombres;
+        var recibos = XDocument.Load(ruta).Descendants(ns + "DrctDbtTxInf").ToList();
+        string Deudor(string factura) => recibos.Single(x => x.Descendants(ns + "Ustrd").Single().Value == factura).Element(ns + "Dbtr")!.Element(ns + "Nm")!.Value;
+        Assert.Equal("Titular Inventada", Deudor("Factura S0003"));
+        Assert.NotEqual("Titular Inventada", Deudor("Factura S0001"));
+    }
+
+    [Fact]
     public async Task Marcar_como_cobrada_la_quita_de_la_remesa_y_de_la_conciliacion_n43_y_se_deshace()
     {
         await PrepararAsync();

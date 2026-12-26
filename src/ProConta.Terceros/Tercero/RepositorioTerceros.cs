@@ -44,7 +44,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
 
     private const string Columnas =
         "IdTercero, TipoPersona, Nombre, RazonSocial, NIF, Telefono, Email, Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, Activo, FechaAlta, " +
-        "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal";
+        "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento";
 
     public Task<Tercero?> ObtenerAsync(int idTercero) => bd.EjecutarAsync(s => CargarAsync(s, idTercero));
 
@@ -69,6 +69,9 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             if (!validacion.EsCorrecto) return Resultado<Tercero>.Fallo(validacion.Errores);
 
             tercero.Nombre = tercero.NombreCalculado();
+            // La fecha de nacimiento es solo de los particulares (terceros/tercero 2026-12-26).
+            if (tercero.TipoPersona != TipoPersona.Fisica) tercero.FechaNacimiento = null;
+            else if (tercero.FechaNacimiento is { } fn) tercero.FechaNacimiento = fn.Date;
             // Sin zona fiscal elegida, la que proponen el NIF y el código postal (terceros/tercero/zona-fiscal).
             if (tercero.ZonaFiscal is null && ZonasFiscales.Proponer(tercero.Nif, tercero.TipoIdentificacion, tercero.Pais, tercero.CodigoPostal) is { } propuesta)
                 tercero.ZonaFiscal = propuesta.Zona;
@@ -80,9 +83,9 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
                 tercero.FechaAlta = ahora.Date;
                 await s.EjecutarAsync(
                     "INSERT INTO Terceros (TipoPersona, Nombre, RazonSocial, NIF, Telefono, Email, Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, Activo, FechaAlta, " +
-                    "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [tipo, .. Valores(tercero), tercero.Activo, tercero.FechaAlta, tercero.NombrePersona, tercero.PrimerApellido, tercero.SegundoApellido,
-                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, 1, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal)]);
+                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, 1, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento]);
                 tercero.IdTercero = await s.UltimoIdAsync();
                 await HistorialAsync(s, tercero.IdTercero, operacion, ahora, actor, "Tercero", tercero.IdTercero, "ALTA", "Nombre", null, tercero.Nombre);
             }
@@ -90,18 +93,17 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             {
                 await s.ActualizarConVersionAsync(
                     "UPDATE Terceros SET TipoPersona = ?, Nombre = ?, RazonSocial = ?, NIF = ?, Telefono = ?, Email = ?, Direccion = ?, CodigoPostal = ?, Poblacion = ?, Provincia = ?, Pais = ?, Notas = ?, Activo = ?, " +
-                    "NombrePersona = ?, PrimerApellido = ?, SegundoApellido = ?, NombreComercial = ?, TipoIdentificacion = ?, NotasInternas = ?, ZonaFiscal = ?, Version = Version + 1 WHERE IdTercero = ? AND Version = ?",
+                    "NombrePersona = ?, PrimerApellido = ?, SegundoApellido = ?, NombreComercial = ?, TipoIdentificacion = ?, NotasInternas = ?, ZonaFiscal = ?, FechaNacimiento = ?, Version = Version + 1 WHERE IdTercero = ? AND Version = ?",
                     $"Tercero {tercero.IdTercero} {tercero.Nombre}",
                     [tipo, .. Valores(tercero), tercero.Activo, tercero.NombrePersona, tercero.PrimerApellido, tercero.SegundoApellido,
-                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.IdTercero, tercero.Version]);
+                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento, tercero.IdTercero, tercero.Version]);
                 foreach (var (campo, antes, despues) in Diferencias(anterior!, tercero))
                     await HistorialAsync(s, tercero.IdTercero, operacion, ahora, actor, "Tercero", tercero.IdTercero, "MODIFICACION", campo, antes, despues);
             }
 
             await GuardarHijosAsync(s, tercero, anterior, operacion, ahora, actor);
             var h = new Historial(s, tercero.IdTercero, operacion, ahora, actor);
-            await GuardarRolesAsync(s, tercero, h);
-            var error = await GuardarEmpleadoAsync(s, tercero, h) ?? await GuardarSocioAsync(s, tercero, h) ?? await GuardarPerfilesAsync(s, tercero, h) ?? await GuardarRelacionesAsync(s, tercero, h) ?? await GuardarCuentasAsync(s, tercero, h);
+            var error = await GuardarRolesAsync(s, tercero, h) ?? await GuardarEmpleadoAsync(s, tercero, h) ?? await GuardarSocioAsync(s, tercero, h) ?? await GuardarPerfilesAsync(s, tercero, h) ?? await GuardarRelacionesAsync(s, tercero, h) ?? await GuardarCuentasAsync(s, tercero, h);
             if (error is not null) return Resultado<Tercero>.Fallo(error with { RegistroAfectado = error.RegistroAfectado ?? $"Tercero {tercero.Nombre}" });
             // El nombre comercial va en la descripción de las subcuentas de sus roles (contabilidad/cuenta-contable/buscar-por-nombre-comercial).
             if (anterior is not null) await DescripcionSubcuentas.ActualizarTerceroAsync(s, tercero.IdTercero, anterior.NombreComercial, tercero.NombreComercial);
@@ -171,7 +173,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             ("NombreComercial", a.NombreComercial, b.NombreComercial), ("NIF", a.Nif, b.Nif), ("TipoIdentificacion", a.TipoIdentificacion, b.TipoIdentificacion),
             ("Telefono", a.Telefono, b.Telefono), ("Email", a.Email, b.Email), ("Pais", a.Pais, b.Pais), ("CodigoPostal", a.CodigoPostal, b.CodigoPostal),
             ("Provincia", a.Provincia, b.Provincia), ("Poblacion", a.Poblacion, b.Poblacion), ("Direccion", a.Direccion, b.Direccion),
-            ("ZonaFiscal", ZonasFiscales.Texto(a.ZonaFiscal), ZonasFiscales.Texto(b.ZonaFiscal)),
+            ("ZonaFiscal", ZonasFiscales.Texto(a.ZonaFiscal), ZonasFiscales.Texto(b.ZonaFiscal)), ("FechaNacimiento", Fecha(a.FechaNacimiento), Fecha(b.FechaNacimiento)),
             ("Notas", a.Notas, b.Notas), ("NotasInternas", a.NotasInternas, b.NotasInternas), ("Activo", a.Activo.ToString(), b.Activo.ToString()),
         ];
         return campos.Where(c => !string.Equals(Vacio(c.Item2), Vacio(c.Item3), StringComparison.Ordinal));
@@ -192,27 +194,49 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
     }
 
     /// <summary>Roles: alta idempotente, activar o desactivar y sus datos propios. Un rol null en la ficha no se toca.</summary>
-    private static async Task GuardarRolesAsync(ISesionDatos s, Tercero t, Historial h)
+    private static async Task<Error?> GuardarRolesAsync(ISesionDatos s, Tercero t, Historial h)
     {
         if (t.Roles.Cliente is { } cliente)
         {
-            var db = await s.ConsultarPrimeroAsync("SELECT IdCliente, Activo, Notas, IBAN FROM Clientes WHERE IdTercero = ?",
-                f => new FilaRol(f.Entero("IdCliente"), f.Logico("Activo"), f.Texto("Notas"), Iban: f.Texto("IBAN")), t.IdTercero);
+            var db = await s.ConsultarPrimeroAsync("SELECT IdCliente, Activo, Notas, IBAN, IdTerceroTitularIban FROM Clientes WHERE IdTercero = ?",
+                f => new FilaRol(f.Entero("IdCliente"), f.Logico("Activo"), f.Texto("Notas"), Iban: f.Texto("IBAN"), Titular: f.EnteroNulo("IdTerceroTitularIban")), t.IdTercero);
             var iban = Nucleo.Identificacion.Ibanes.Normalizar(cliente.Iban);
+            // El titular de la cuenta (terceros/roles 2026-12-26): el propio cliente se guarda vacío; uno que no existe es un error.
+            if (cliente.IdTerceroTitularIban == t.IdTercero || cliente.IdTerceroTitularIban is <= 0) cliente.IdTerceroTitularIban = null;
+            if (cliente.IdTerceroTitularIban is int titular && cliente.IdTerceroTitularIban != db?.Titular
+                && Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Terceros WHERE IdTercero = ?", titular)) == 0)
+                return new Error("Tercero.TitularNoExiste", $"El titular de la cuenta del cliente ({cliente.NombreTitularIban ?? $"tercero {titular}"}) ya no existe.", null,
+                    "Lo han eliminado o fusionado con otra ficha mientras editabas.", "Elige otra vez el titular en Roles › Cliente (lupa junto a «Titular de la cuenta») o vacía el campo, y vuelve a guardar.");
             if (db is null && cliente.Activo)
             {
                 cliente.IdCliente = await ServicioRoles.AsegurarClienteAsync(s, t.IdTercero);
                 if (Vacio(cliente.Notas) is { } n) await s.EjecutarAsync("UPDATE Clientes SET Notas = ? WHERE IdCliente = ?", n, cliente.IdCliente);
                 if (iban is not null) await s.EjecutarAsync("UPDATE Clientes SET IBAN = ? WHERE IdCliente = ?", iban, cliente.IdCliente);
+                if (cliente.IdTerceroTitularIban is int tit)
+                {
+                    await s.EjecutarAsync("UPDATE Clientes SET IdTerceroTitularIban = ? WHERE IdCliente = ?", tit, cliente.IdCliente);
+                    await h.Anotar("Cliente", cliente.IdCliente.Value, "ALTA", "TitularIban", null, await NombreTerceroAsync(s, tit));
+                }
                 await h.Anotar("Cliente", cliente.IdCliente.Value, "ALTA", "IdCliente", null, cliente.IdCliente.ToString());
             }
             else if (db is not null)
             {
                 cliente.IdCliente = db.Id;
-                await s.EjecutarAsync("UPDATE Clientes SET Activo = ?, Notas = ?, IBAN = ? WHERE IdCliente = ?", cliente.Activo, Vacio(cliente.Notas), iban, db.Id);
-                await AnotarRolAsync(h, "Cliente", db, cliente.Activo, ("Notas", db.Notas, cliente.Notas), ("IBAN", db.Iban, iban));
+                await s.EjecutarAsync("UPDATE Clientes SET Activo = ?, Notas = ?, IBAN = ?, IdTerceroTitularIban = ? WHERE IdCliente = ?",
+                    cliente.Activo, Vacio(cliente.Notas), iban, cliente.IdTerceroTitularIban, db.Id);
+                await AnotarRolAsync(h, "Cliente", db, cliente.Activo, ("Notas", db.Notas, cliente.Notas), ("IBAN", db.Iban, iban),
+                    ("TitularIban", await NombreTerceroAsync(s, db.Titular), await NombreTerceroAsync(s, cliente.IdTerceroTitularIban)));
             }
         }
+        await GuardarRolesProveedorContactoAsync(s, t, h);
+        return null;
+    }
+
+    private static async Task<string?> NombreTerceroAsync(ISesionDatos s, int? id) =>
+        id is int v ? $"{v} {(await s.ConsultarPrimeroAsync("SELECT Nombre FROM Terceros WHERE IdTercero = ?", f => f.Texto("Nombre"), v))?.Trim()}".Trim() : null;
+
+    private static async Task GuardarRolesProveedorContactoAsync(ISesionDatos s, Tercero t, Historial h)
+    {
         if (t.Roles.Proveedor is { } proveedor)
         {
             var db = await s.ConsultarPrimeroAsync("SELECT IdProveedor, Activo, NotasProveedor, PeriodicidadFacturas FROM Proveedores WHERE IdTercero = ?",
@@ -257,7 +281,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
     }
 
     private sealed record FilaRol(int Id, bool Activo, string? Notas, string? Cargo = null, string? Departamento = null, string? Iban = null,
-        PeriodicidadFacturas? Periodicidad = null);
+        PeriodicidadFacturas? Periodicidad = null, int? Titular = null);
 
     /// <summary>Proveedores.PeriodicidadFacturas leída (null, automática; un valor desconocido también cuenta como automática).</summary>
     internal static PeriodicidadFacturas? Periodicidad(IFilaDatos f, string campo) =>
@@ -619,6 +643,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             NotasInternas = f.Texto("NotasInternas"),
             Version = f.Entero("Version"),
             ZonaFiscal = ZonasFiscales.Desde(f.Texto("ZonaFiscal")),
+            FechaNacimiento = f.FechaNula("FechaNacimiento"),
         }, idTercero);
         if (t is null) return null;
 
@@ -645,8 +670,11 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
                 ContactoLibre = f.EnteroNulo("IdContactoLibre") is int g && grupos.TryGetValue(g, out var grupo) ? grupo : null,
             }, idTercero));
 
-        t.Roles.Cliente = await s.ConsultarPrimeroAsync("SELECT IdCliente, Activo, Notas, IBAN FROM Clientes WHERE IdTercero = ?",
-            f => new RolCliente { IdCliente = f.Entero("IdCliente"), Activo = f.Logico("Activo"), Notas = f.Texto("Notas"), Iban = f.Texto("IBAN") }, idTercero);
+        t.Roles.Cliente = await s.ConsultarPrimeroAsync(
+            "SELECT c.IdCliente, c.Activo, c.Notas, c.IBAN, c.IdTerceroTitularIban, tt.Nombre AS NombreTitular FROM Clientes AS c LEFT JOIN Terceros AS tt ON c.IdTerceroTitularIban = tt.IdTercero " +
+            "WHERE c.IdTercero = ?",
+            f => new RolCliente { IdCliente = f.Entero("IdCliente"), Activo = f.Logico("Activo"), Notas = f.Texto("Notas"), Iban = f.Texto("IBAN"),
+                IdTerceroTitularIban = f.EnteroNulo("IdTerceroTitularIban"), NombreTitularIban = f.Texto("NombreTitular") }, idTercero);
         t.Roles.Proveedor = await s.ConsultarPrimeroAsync("SELECT IdProveedor, Activo, NotasProveedor, PeriodicidadFacturas FROM Proveedores WHERE IdTercero = ?",
             f => new RolProveedor { IdProveedor = f.Entero("IdProveedor"), Activo = f.Logico("Activo"), Notas = f.Texto("NotasProveedor"),
                 PeriodicidadFacturas = Periodicidad(f, "PeriodicidadFacturas") }, idTercero);

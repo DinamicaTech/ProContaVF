@@ -182,6 +182,7 @@ public static class CatalogoMigraciones
         MigracionesConciliacionN43.CuentasBancariasVirtuales,
         MigracionesContratos.BajaContratos,
         MigracionesPlataforma.RespuestaAutomatizaciones,
+        MigracionesTerceros.TitularIbanFechaNacimiento,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

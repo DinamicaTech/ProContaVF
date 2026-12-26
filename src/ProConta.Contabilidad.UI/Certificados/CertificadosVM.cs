@@ -554,7 +554,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             validas.Count(f => f.SinEmail),
             conEmail.Count(f => f.Fila.Estado is EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado),
             asunto, texto);
-        if (_dialogos.ConfirmarEnvio(datos, id => _ctx.AbrirFicha?.Invoke(id, "Contacto")) is not { } elegido || grupos.Count == 0) return;
+        if (_dialogos.ConfirmarEnvio(datos, id => _ctx.AbrirFicha?.Invoke(id, "Tercero")) is not { } elegido || grupos.Count == 0) return;
         Ocupado = true;
         try
         {

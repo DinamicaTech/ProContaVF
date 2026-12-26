@@ -64,7 +64,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("DomiciliosTercero", "IdTercero", "Terceros"), ("PerfilesTerceros", "IdTercero", "Terceros"), ("MapasOrigenTerceros", "IdTercero", "Terceros"),
         ("HistorialTerceros", "IdTercero", "Terceros"), ("RelacionesContactos", "IdTerceroOrganizacion", "Terceros"),
         ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"), ("Tareas", "IdTercero", "Terceros"),
-        ("CertificadosTerceros", "IdTercero", "Terceros"),
+        ("CertificadosTerceros", "IdTercero", "Terceros"), ("Clientes", "IdTerceroTitularIban", "Terceros"),
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
@@ -105,7 +105,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
     private sealed record FilaTercero(int Id, string Nombre, string? Tipo, string? NombrePersona, string? PrimerApellido, string? SegundoApellido,
         string? RazonSocial, string? NombreComercial, string? Nif, string? TipoIdentificacion, string? Telefono, string? Email, string? Direccion,
-        string? CodigoPostal, string? Poblacion, string? Provincia, string? Pais, string? Notas, string? NotasInternas, bool Activo, string? ZonaFiscal = null);
+        string? CodigoPostal, string? Poblacion, string? Provincia, string? Pais, string? Notas, string? NotasInternas, bool Activo, string? ZonaFiscal = null,
+        DateTime? FechaNacimiento = null);
 
     /// <summary>Texto clave en minúsculas, sin acentos y con los espacios seguidos reducidos a uno (como ReglasTextosClave.Plano de Compras).</summary>
     private static string TextoClavePlano(string? texto)
@@ -217,6 +218,16 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             usos.Add(new UsoTercero(texto, certificados));
             impedimentos.Add($"Tiene {texto} (retenciones, alquileres o 347) en Contabilidad › Certificados, que se han emitido con sus datos.");
             peso += certificados;
+        }
+        // Titular del IBAN de otro cliente (terceros/roles 2026-12-26): sus mandatos y recibos van a su nombre.
+        var titularDe = await N(s, "SELECT COUNT(*) FROM Clientes WHERE IdTerceroTitularIban = ? AND IdTercero <> ?", id, id);
+        if (titularDe > 0)
+        {
+            var texto = Plural(titularDe, "cliente del que es titular de la cuenta", "clientes de los que es titular de la cuenta");
+            usos.Add(new UsoTercero(texto, titularDe));
+            impedimentos.Add($"Es titular de la cuenta (IBAN) de {(titularDe == 1 ? "un cliente" : $"{titularDe} clientes")}: sus mandatos y recibos SEPA van a su nombre. " +
+                "Quítalo antes en «Titular de la cuenta» (Roles › Cliente de la ficha de ese cliente) o fusiónalo con su ficha buena.");
+            peso += titularDe;
         }
         var diag = new DiagnosticoTercero(id, t.Nombre, t.Nif, t.Activo, usos, impedimentos, peso);
         return (diag, roles, subcuentas);
@@ -432,6 +443,13 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         var hecho = new List<string>();
 
         await CompletarIdentidadAsync(s, b, r, operacion, ahora, actor);
+        // La fecha de nacimiento de la buena se respeta; si no tiene, toma la de la repetida (terceros/tercero 2026-12-26).
+        if (b.FechaNacimiento is null && r.FechaNacimiento is { } nacimiento)
+        {
+            await s.EjecutarAsync("UPDATE Terceros SET FechaNacimiento = ? WHERE IdTercero = ?", nacimiento.Date, buena);
+            await RepositorioTercerosAccess.HistorialAsync(s, buena, operacion, ahora, actor, "Tercero", buena, "MODIFICACION", "FechaNacimiento", null,
+                nacimiento.ToString("dd/MM/yyyy", Inv));
+        }
         await PasarDatosFichaAsync(s, b, r);
 
         // Cliente: si la buena no lo es, el rol pasa entero (código, subcuenta y todo lo suyo); si lo es, pasa lo que cuelga de él.
@@ -450,9 +468,11 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
                 await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'CLIENTE' AND IdDestino = ?", cb, cr);
                 await s.EjecutarAsync("UPDATE MapasIdentidadContaSol SET IdDestino = ? WHERE TipoEntidad = 'CLIENTE' AND IdDestino = ?", cb, cr);
                 await PasarCuentasRolAsync(s, "CuentasClientesSociedad", "IdCliente", "IdCuentaClienteSociedad", cb, cr, ClaseCliente, cambios);
-                var dc = await s.ConsultarPrimeroAsync("SELECT IBAN, Notas, Activo FROM Clientes WHERE IdCliente = ?", f => (Iban: f.Texto("IBAN"), Notas: f.Texto("Notas"), Activo: f.Logico("Activo")), cr);
+                var dc = await s.ConsultarPrimeroAsync("SELECT IBAN, Notas, Activo, IdTerceroTitularIban FROM Clientes WHERE IdCliente = ?",
+                    f => (Iban: f.Texto("IBAN"), Notas: f.Texto("Notas"), Activo: f.Logico("Activo"), Titular: f.EnteroNulo("IdTerceroTitularIban")), cr);
+                // El IBAN de la repetida pasa si la buena no tiene, con su titular (terceros/roles 2026-12-26).
                 if (!string.IsNullOrWhiteSpace(dc.Iban))
-                    await s.EjecutarAsync("UPDATE Clientes SET IBAN = ? WHERE IdCliente = ? AND (IBAN IS NULL OR IBAN = '')", dc.Iban.Trim(), cb);
+                    await s.EjecutarAsync("UPDATE Clientes SET IBAN = ?, IdTerceroTitularIban = ? WHERE IdCliente = ? AND (IBAN IS NULL OR IBAN = '')", dc.Iban.Trim(), dc.Titular, cb);
                 if (dc.Activo) await s.EjecutarAsync("UPDATE Clientes SET Activo = True WHERE IdCliente = ?", cb);
                 await UnirNotasAsync(s, "Clientes", "Notas", "IdCliente", cb, dc.Notas);
                 await s.EjecutarAsync("DELETE FROM Clientes WHERE IdCliente = ?", cr);
@@ -523,6 +543,9 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
         await s.EjecutarAsync("UPDATE CargosSociedad SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await PasarContratosAsync(s, buena, rep);
+        // Titular del IBAN de otros clientes (terceros/roles 2026-12-26): pasa a la buena; si queda titular de su propia cuenta, el campo se vacía.
+        await s.EjecutarAsync("UPDATE Clientes SET IdTerceroTitularIban = ? WHERE IdTerceroTitularIban = ?", buena, rep);
+        await s.EjecutarAsync("UPDATE Clientes SET IdTerceroTitularIban = NULL WHERE IdTerceroTitularIban = IdTercero");
         await s.EjecutarAsync("UPDATE Tareas SET IdTercero = ?, Version = Version + 1 WHERE IdTercero = ?", buena, rep);
         // Los certificados conservan el NIF y el nombre con que se generaron; solo cambia la ficha a la que están enlazados.
         await s.EjecutarAsync("UPDATE CertificadosTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
@@ -751,11 +774,11 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
 
     private static Task<FilaTercero?> LeerAsync(ISesionDatos s, int id) => s.ConsultarPrimeroAsync(
         "SELECT IdTercero, Nombre, TipoPersona, NombrePersona, PrimerApellido, SegundoApellido, RazonSocial, NombreComercial, NIF, TipoIdentificacion, Telefono, Email, " +
-        "Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, NotasInternas, Activo, ZonaFiscal FROM Terceros WHERE IdTercero = ?",
+        "Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, NotasInternas, Activo, ZonaFiscal, FechaNacimiento FROM Terceros WHERE IdTercero = ?",
         f => (FilaTercero?)new FilaTercero(f.Entero("IdTercero"), f.Texto("Nombre") ?? "", f.Texto("TipoPersona"), f.Texto("NombrePersona"), f.Texto("PrimerApellido"),
             f.Texto("SegundoApellido"), f.Texto("RazonSocial"), f.Texto("NombreComercial"), f.Texto("NIF"), f.Texto("TipoIdentificacion"), f.Texto("Telefono"),
             f.Texto("Email"), f.Texto("Direccion"), f.Texto("CodigoPostal"), f.Texto("Poblacion"), f.Texto("Provincia"), f.Texto("Pais"), f.Texto("Notas"),
-            f.Texto("NotasInternas"), f.Logico("Activo"), f.Texto("ZonaFiscal")),
+            f.Texto("NotasInternas"), f.Logico("Activo"), f.Texto("ZonaFiscal"), f.FechaNula("FechaNacimiento")),
         id);
 
     private static async Task<RolesTercero> RolesAsync(ISesionDatos s, int id) => new(

@@ -20,6 +20,7 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 - 2026-11-01 15:48 · Validado por el propietario (pantalla de Terceros y revisión 1).
 - 2026-11-01 15:48 · Los 59 «teléfonos» antiguos que son direcciones indicaban el inmueble alquilado; no se migran: eso se llevará con los contratos de activos.
 
+- 2026-12-26 13:15 · Tipo de relación habitual «Titular de la cuenta» (terceros/roles 2026-12-26): persona = titular del IBAN, organización = el cliente; la añade sola la ficha al elegir o crear el titular, si no hay ya una vigente igual.
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 7.1 RF-TER-07..11: datos de contacto, destinatarios, contactos libres, relaciones
 - 2026-10-28 12:28 · draft: Implementar contactos, resolución de destinatarios, contactos libres y relaciones.
@@ -27,6 +28,7 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 - 2026-11-01 10:46 · Derived from terceros/pantallas: guardar las relaciones con vigencia dentro de la ficha y elegir la otra parte con el buscador modal.
 - 2026-11-01 12:49 · De todas formas, la idea sería migrar los datos de forma que no haya que hacer revisión manual de cada ficha.
 - 2026-11-01 15:48 · Bueno, estos 59 'teléfonos' era una forma de indicar el inmueble que tienen alquilado. Ahora ya lo haremos mediante los contratos de activos, por lo que ya está bien lo que propones.
+- 2026-12-26 12:18 · Derived from terceros/roles: tipo de relación «Titular de la cuenta» entre el titular del IBAN y el cliente.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: datos de contacto, contactos libres y resolución de destinatarios, con pruebas. Pendiente: relaciones persona-organización con vigencia (RelacionesContactos, RF-TER-11), que llegarán con terceros/pantallas; la pastilla de destinatarios y el botón Enviar email son de pantalla.
