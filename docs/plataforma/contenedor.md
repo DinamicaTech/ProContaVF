@@ -70,6 +70,7 @@ Ctrl+G, cerrar una pestaña, cerrar todas y salir recogen antes el campo que se 
 - 2026-12-11 19:45 · Aviso de espera (usabilidad/splash-screen): `App.OnStartup` arranca el vigilante de esperas; el área de pestañas le dice la pantalla activa y la barra de estado (`Avisar`) le pasa su texto, que el aviso enseña si se pone durante una espera.
 - 2026-12-14 10:50 · Impuesto turístico (de facturacion/reservas/impuesto-turistico): opción «Impuesto turístico» en el menú Ventas, tras «Ventas por facturar», que comprueba el permiso MODELOS.IMPUESTO_TURISTICO antes de abrir la pantalla.
 - 2026-12-15 23:35 · Entrada «Tareas» de primer nivel en el menú lateral, justo después de Inicio, que abre una sola pestaña con las tareas de la sociedad de trabajo (tareas). Sin permiso propio: la ve todo operador.
+- 2026-12-26 12:35 · Cumplida la línea «Derived from contabilidad/procesos/cierre-mensual» del 2026-12-26 11:52: entrada «Cierre mensual» en Contabilidad › Procesos contables, justo antes de «Fin de trimestre», con el permiso propio PROCESOS.CIERRE_MENSUAL («Revisar el cierre mensual», área Contabilidad); sin grupos asignados lo tiene cualquier operador, porque solo guarda la revisión. Rama claude/project-thread-yd6o4g, hecho, pendiente de validar.
 
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 6 RF-UI-01, 04, 05, 07: contenedor, avisos técnicos discretos, ciclo de vida de fichas y rendimiento
