@@ -140,6 +140,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         VerTodasCommand = new ComandoDelegado(() => FiltroEstado = OpcionesEstado[0], () => _filtroEstado != OpcionesEstado[0]);
         Calendario = new CalendarioVentasVM(this, _s.Trabajo.Ejercicio);
         Planning = new PlanningVentasVM(this, _s.Trabajo.Ejercicio);
+        Cerraduras = new CerradurasVentasVM(this);
     }
 
     // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------
@@ -150,7 +151,13 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     /// <summary>Pestaña «Planning» (planilla-de-reservas/planning, entrega 2), con las mismas ventas que el listado.</summary>
     public PlanningVentasVM Planning { get; }
 
-    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning».</summary>
+    /// <summary>Pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras): las cerraduras Nuki, sus códigos y su registro. Solo se ve con Nuki.</summary>
+    public CerradurasVentasVM Cerraduras { get; }
+
+    /// <summary>Número de la pestaña «Cerraduras».</summary>
+    public const int PestanaCerraduras = 3;
+
+    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning»; 3, «Cerraduras».</summary>
     public int Pestana
     {
         get => _pestana;
@@ -161,16 +168,24 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             // la selección de la tabla. Al abrirlos se pregunta a la web de huéspedes qué tasas se han pagado (propietario 2026-12-26 13:40).
             if (EnCalendario) Calendario.AlMostrar();
             if (EnPlanning) Planning.AlMostrar();
-            if (EnVistaReservas) _ = ConsultarTasasWebAsync(forzar: false);
+            if (EnCalendario || EnPlanning) _ = ConsultarTasasWebAsync(forzar: false);
+            // En «Cerraduras» las acciones de las ventas no van sobre ninguna (sus códigos tienen su propio menú) y se lee el estado de Nuki.
+            if (EnCerraduras)
+            {
+                SeleccionarDesdeCalendario(null);
+                Cerraduras.AlMostrar();
+            }
+            else Cerraduras.AlOcultar();
             CommandManager.InvalidateRequerySuggested();
         }
     }
 
     internal bool EnCalendario => _pestana == 1;
     internal bool EnPlanning => _pestana == 2;
+    internal bool EnCerraduras => _pestana == PestanaCerraduras;
 
     /// <summary>En «Calendario» o «Planning»: las acciones del menú contextual van sobre la reserva elegida allí.</summary>
-    internal bool EnVistaReservas => EnCalendario || EnPlanning;
+    internal bool EnVistaReservas => EnCalendario || EnPlanning || EnCerraduras;
 
     // ---------- tasas pagadas en la web (planilla-de-reservas/planning) ----------
 
@@ -244,6 +259,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     // ---------- lo que usa el planning ----------
 
     internal ServicioVentas ServicioVentas => _ventas;
+    internal ModuloFacturacion Modulo => _modulo;
+    internal string IdSociedad => _s.Trabajo.IdSociedad;
     internal bool PuedeEditarVentas => _puedeEditar;
     internal bool PuedeEnviarEnlaces => _modulo.WebHuespedes is { PuedeEnviar: true };
     internal bool HayImpresionPlanilla => _modulo.HtmlAPdfApaisado is not null;

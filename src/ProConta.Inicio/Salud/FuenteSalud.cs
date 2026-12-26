@@ -222,4 +222,11 @@ public interface IFuenteSalud
 
     /// <summary>Las automatizaciones de la sociedad: acciones activas, estado del agente, fallos vivos y lo preparado (plataforma/automatizaciones).</summary>
     Task<SaludAutomatizaciones?> AutomatizacionesAsync(string idSociedad, CancellationToken c = default) => Task.FromResult<SaludAutomatizaciones?>(null);
+
+    /// <summary>
+    /// El último estado guardado de las cerraduras Nuki vinculadas y las reservas de mañana sin código (integraciones/nuki/gestion-cerraduras), sin llamar a
+    /// Nuki; null si no hay cerraduras vinculadas.
+    /// </summary>
+    Task<ProConta.Facturacion.Ventas.SaludCerradurasNuki?> CerradurasNukiAsync(string idSociedad, CancellationToken c = default) =>
+        Task.FromResult<ProConta.Facturacion.Ventas.SaludCerradurasNuki?>(null);
 }

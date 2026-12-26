@@ -485,4 +485,39 @@ public static class MigracionesVentas
             new("VentasPorFacturar", "IdAutorizacionNuki", "Id de la autorización de Nuki con el código de acceso de esta estancia; vacío, el código se apuntó a mano o ya se borró en Nuki; «?», Nuki aceptó el código pero aún no había dado su id (se busca al poner al día los códigos)."),
         ],
     };
+    /// <summary>
+    /// Estado de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras): el último estado leído de cada cerradura (cerrada o abierta, puerta, conexión,
+    /// batería de la cerradura y del teclado, firmware, ajustes y última actividad) y cuándo se leyó, para que Inicio avise sin llamar a Nuki. Solo añade.
+    /// </summary>
+    public static Migracion EstadoCerradurasNuki { get; } = new(
+        "20261226_1715_ESTADO_CERRADURAS_NUKI", 261226171,
+        "Nuki: último estado leído de cada cerradura (cerrada o abierta, puerta, conexión, baterías, firmware, ajustes y última actividad) y cuándo se leyó.",
+        "integraciones/nuki/gestion-cerraduras",
+        new AnadirColumna("CerradurasNuki", "EstadoCerradura", "LONG"),
+        new AnadirColumna("CerradurasNuki", "EstadoPuerta", "LONG"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "EnLinea", "YESNO", "No"),
+        new AnadirColumna("CerradurasNuki", "SinConexionDesde", "DATETIME"),
+        new AnadirColumna("CerradurasNuki", "Bateria", "LONG"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "BateriaCritica", "YESNO", "No"),
+        new AnadirColumnaObligatoria("CerradurasNuki", "TecladoBateriaCritica", "YESNO", "No"),
+        new AnadirColumna("CerradurasNuki", "Firmware", "TEXT(20)"),
+        new AnadirColumna("CerradurasNuki", "Ajustes", "TEXT(255)"),
+        new AnadirColumna("CerradurasNuki", "UltimaActividad", "TEXT(255)"),
+        new AnadirColumna("CerradurasNuki", "FechaEstado", "DATETIME"))
+    {
+        Descripciones =
+        [
+            new("CerradurasNuki", "EstadoCerradura", "Si la cerradura estaba cerrada o abierta en la última lectura, con el número de Nuki (state.state): 1 cerrada, 3 abierta, 5 pestillo abierto, 254 motor bloqueado; vacío, sin leer."),
+            new("CerradurasNuki", "EstadoPuerta", "Cómo estaba la puerta en la última lectura, con el número de Nuki (doorState): 2 cerrada, 3 abierta; 0 o 1, sin sensor de puerta; vacío, sin leer."),
+            new("CerradurasNuki", "EnLinea", "La cerradura estaba conectada a internet (wifi o Bridge) en la última lectura."),
+            new("CerradurasNuki", "SinConexionDesde", "Desde cuándo se lee sin conexión: la primera lectura en que no estaba en línea; vacío, conectada. Inicio avisa pasada una hora."),
+            new("CerradurasNuki", "Bateria", "Carga de la batería de la cerradura en la última lectura, en %; vacío si Nuki no la da. Por debajo del 25 % se avisa."),
+            new("CerradurasNuki", "BateriaCritica", "Nuki decía que la batería de la cerradura está a punto de acabarse."),
+            new("CerradurasNuki", "TecladoBateriaCritica", "Nuki decía que las pilas del teclado (Keypad) están a punto de acabarse."),
+            new("CerradurasNuki", "Firmware", "Versión del programa interno de la cerradura, como 4.3.8."),
+            new("CerradurasNuki", "Ajustes", "Lo que interesa de sus ajustes, en palabras (por ejemplo, «Cierre automático a los 3 min»)."),
+            new("CerradurasNuki", "UltimaActividad", "La última entrada de su registro: cuándo, qué (abrir, cerrar) y cómo o quién."),
+            new("CerradurasNuki", "FechaEstado", "Cuándo se leyó de Nuki este estado (al abrir la pestaña «Cerraduras», con «Actualizar de Nuki» o tras importar de Avaibook)."),
+        ],
+    };
 }

@@ -122,6 +122,11 @@ public sealed class ServicioNuki
     /// <summary>Si se puede enviar por Avaibook (la aplicación da el cliente del API).</summary>
     public bool PuedeEnviar => _avaibook is not null;
 
+    /// <summary>La gestión de las cerraduras (pestaña «Cerraduras», integraciones/nuki/gestion-cerraduras); null si el equipo no puede hablar con Nuki.</summary>
+    public ServicioCerradurasNuki? Cerraduras => _cerraduras ??= _nuki is null ? null : new ServicioCerradurasNuki(_bd, _nuki, _autorizador, _reloj, _esperar, _azar);
+
+    private ServicioCerradurasNuki? _cerraduras;
+
     // ---------- conexión y cerraduras ----------
 
     public Task<ConexionNuki?> ConexionAsync(string idSociedad) => _bd.EjecutarAsync(s => ConexionAsync(s, idSociedad));
@@ -221,6 +226,9 @@ public sealed class ServicioNuki
         if (hasta <= desde) hasta = desde.AddHours(1);
         return (desde, hasta, AUtc(desde), AUtc(hasta));
     }
+
+    /// <summary>Una hora UTC (la de la API de Nuki) en hora de Madrid.</summary>
+    public static DateTime AMadrid(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Madrid);
 
     /// <summary>Una hora de Madrid en UTC (lo que llega en una hora que no existe por el cambio de hora, se adelanta una hora).</summary>
     public static DateTime AUtc(DateTime madrid)
@@ -515,7 +523,11 @@ public sealed class ServicioNuki
         {
             texto = "No he podido poner al día los códigos de Nuki: " + (ex is ExcepcionDatos d ? d.Error.TextoOperador() : ex.Message) + " Se volverá a intentar en la próxima importación.";
         }
-        return texto is null ? importacion : importacion with { Informacion = [.. importacion.Informacion, texto] };
+        var informacion = importacion.Informacion.ToList();
+        if (texto is not null) informacion.Add(texto);
+        // El estado de las cerraduras y la hora de llegada desde el primer uso del código (integraciones/nuki/gestion-cerraduras); nunca rompe la importación.
+        if (Cerraduras is { } cerraduras && await cerraduras.TrasImportarAsync(idSociedad, cancelacion) is { } estado) informacion.Add(estado);
+        return informacion.Count == importacion.Informacion.Count ? importacion : importacion with { Informacion = informacion };
     }
 
     private static bool Igual(DateTime? a, DateTime b) => a is DateTime x && Math.Abs((x - b).TotalMinutes) < 1;

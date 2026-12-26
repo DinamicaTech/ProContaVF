@@ -316,6 +316,7 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.CompletarDescripcionSubcuentas => _acciones.CompletarDescripcionSubcuentas is { } completar ? () => _ = CompensarAsync(completar) : null,
         PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         PantallaSalud.Automatizaciones => _acciones.AbrirAutomatizaciones,
+        PantallaSalud.CerradurasNuki => _acciones.AbrirCerradurasNuki,
         _ => null,
     };
 

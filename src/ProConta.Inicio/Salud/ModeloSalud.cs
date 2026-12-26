@@ -28,7 +28,9 @@ public enum PantallaSalud { Ninguna, VentasPorFacturar, Ejercicios, LineasN43, B
     /// <summary>No abre una pantalla: pone el nombre comercial en la descripción vacía de las subcuentas de terceros (contabilidad/cuenta-contable/buscar-por-nombre-comercial).</summary>
     CompletarDescripcionSubcuentas,
     /// <summary>Configuración › Automatizaciones (plataforma/automatizaciones).</summary>
-    Automatizaciones }
+    Automatizaciones,
+    /// <summary>Ventas › Ventas por facturar, en la pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras).</summary>
+    CerradurasNuki }
 
 /// <summary>Dónde se resuelve: la pantalla, su nombre en el menú y, para el Mayor, las cuentas con las que se abre.</summary>
 public sealed record DestinoSalud(PantallaSalud Pantalla, string Nombre, IReadOnlyList<string>? Cuentas = null, string? Modelo = null, string? Periodo = null)

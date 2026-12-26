@@ -194,6 +194,13 @@ internal static class RepositorioVentas
         s.EjecutarAsync("UPDATE VentasPorFacturar SET HoraLlegada = ? WHERE IdVentaPorFacturar = ?", Recortar(hora, 5), id);
 
     /// <summary>
+    /// Apunta la hora de llegada que da el primer uso del código de Nuki (integraciones/nuki/gestion-cerraduras) solo si la reserva aún no tiene ninguna:
+    /// nunca pisa la escrita a mano. Devuelve cuántas filas ha cambiado (0 si ya tenía hora).
+    /// </summary>
+    public static Task<int> ProponerHoraLlegadaAsync(ISesionDatos s, int id, string hora) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET HoraLlegada = ? WHERE IdVentaPorFacturar = ? AND (HoraLlegada IS NULL OR HoraLlegada = '')", Recortar(hora, 5), id);
+
+    /// <summary>
     /// Guarda las notas internas en cualquier estado de la venta (no salen en la factura). Sube la versión para que una ficha abierta con las notas de
     /// antes no las pise al guardar: devuelve la versión nueva.
     /// </summary>

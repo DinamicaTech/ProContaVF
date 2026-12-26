@@ -1,0 +1,449 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaCerradurasVentas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             Background="White">
+  <!-- Pestaña «Cerraduras» de Ventas por facturar (integraciones/nuki/gestion-cerraduras; maqueta v2 del 26/12/2026).
+       Solo consulta y gestiona códigos: nunca abre ni cierra a distancia. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="Pastilla" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="7,1" />
+        <Setter Property="Margin" Value="0,1,4,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style x:Key="Texto.Pastilla" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style x:Key="Dato" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+        <Setter Property="Margin" Value="0,2,12,2" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+      </Style>
+      <Style x:Key="Valor" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,2,0,2" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Boton.Mas" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Content" Value="⋯" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="MinWidth" Value="0" />
+      </Style>
+
+      <!-- Menú de una cerradura (botón derecho sobre la tarjeta o «⋯») -->
+      <ContextMenu x:Key="MenuCerradura" x:Shared="False" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+        <MenuItem Header="{Binding Nombre}" IsEnabled="False" FontWeight="SemiBold" />
+        <Separator />
+        <MenuItem Header="Ver sus códigos" Command="{Binding Padre.VerCodigosCommand}" CommandParameter="{Binding}" ToolTip="Filtra la tabla de códigos por esta cerradura" />
+        <MenuItem Header="Ver su registro" Command="{Binding Padre.VerRegistroCommand}" CommandParameter="{Binding}" ToolTip="Filtra el registro de accesos por esta cerradura" />
+        <Separator />
+        <MenuItem Header="Desvincular del piso…" Command="{Binding Padre.DesvincularCommand}" CommandParameter="{Binding}" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Quita la relación con el piso: sus reservas dejan de recibir código en ella. Se vuelve a vincular en Integraciones › Nuki · Conexión" />
+      </ContextMenu>
+
+      <!-- Menú de un código (botón derecho sobre la fila o «⋯»): actúa sobre el código seleccionado, uno solo. -->
+      <ContextMenu x:Key="MenuCodigo" x:Shared="False" DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+        <MenuItem Header="{Binding Seleccionado.Nombre}" IsEnabled="False" FontWeight="SemiBold" />
+        <Separator />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarCodigoNuki}" Header="Copiar el código" Command="{Binding CopiarCodigoCommand}"
+                  ToolTip="{Binding AyudaCopiar}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem Header="Ver la reserva" Command="{Binding VerReservaCommand}" ToolTip="{Binding AyudaVerReserva}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CambiarFechasCodigoNuki}" Header="Cambiar fechas…" Command="{Binding CambiarFechasCommand}"
+                  ToolTip="{Binding AyudaCambiarFechas}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.ActivarCodigoNuki}" Header="{Binding TextoActivar}" Command="{Binding ActivarCommand}"
+                  ToolTip="{Binding AyudaActivar}" ToolTipService.ShowOnDisabled="True" />
+        <Separator />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarCodigoAcceso}" Header="Enviar el código al huésped…" Command="{Binding EnviarCodigoCommand}"
+                  ToolTip="{Binding AyudaEnviar}" ToolTipService.ShowOnDisabled="True" />
+        <Separator />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.BorrarCodigoNuki}" Header="Borrar en Nuki…" Command="{Binding BorrarCodigoCommand}"
+                  ToolTip="{Binding AyudaBorrar}" ToolTipService.ShowOnDisabled="True" />
+      </ContextMenu>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <UserControl.InputBindings>
+    <pc:Atajo Id="Pantalla.Actualizar" Command="{Binding ActualizarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.ActualizarNuki" Command="{Binding ActualizarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.NuevoCodigoNuki" Command="{Binding NuevoCodigoCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.BorrarCaducadosNuki" Command="{Binding BorrarCaducadosCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.CopiarCodigoNuki" Command="{Binding CopiarCodigoCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.CambiarFechasCodigoNuki" Command="{Binding CambiarFechasCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.ActivarCodigoNuki" Command="{Binding ActivarCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.EnviarCodigoAcceso" Command="{Binding EnviarCodigoCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.BorrarCodigoNuki" Command="{Binding BorrarCodigoCommand}" />
+  </UserControl.InputBindings>
+
+  <DockPanel>
+    <!-- Cabecera: título, «Estado de Nuki leído hace…» y los tres botones -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Actualizar de Nuki" Command="{Binding ActualizarCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaActualizar}" ToolTipService.ShowOnDisabled="True" />
+          <Button Content="Nuevo código…" Command="{Binding NuevoCodigoCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaNuevoCodigo}" ToolTipService.ShowOnDisabled="True" />
+          <Button Content="Borrar caducados" Command="{Binding BorrarCaducadosCommand}" ToolTip="{Binding AyudaBorrarCaducados}" ToolTipService.ShowOnDisabled="True" />
+        </StackPanel>
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+          <TextBlock Text="{Binding TextoLeido}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
+                     ToolTip="Cuándo se leyó de Nuki lo que se ve. Se vuelve a leer al abrir la pestaña, con «Actualizar de Nuki» y tras cada importación de Avaibook" />
+        </WrapPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Pie -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
+                 Text="Sin abrir ni cerrar a distancia: el programa solo consulta y gestiona códigos · Clic: seleccionar · Clic derecho o «⋯»: acciones · El primer uso del código de una reserva se apunta como su hora de llegada si está vacía" />
+    </Border>
+
+    <ScrollViewer x:Name="Desplazamiento" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+      <StackPanel Margin="14,10,14,14">
+        <pc:Nota Tipo="Error" Margin="0,0,0,10" Visibility="{Binding Error, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+        </pc:Nota>
+        <pc:Nota Tipo="Aviso" Margin="0,0,0,10" Visibility="{Binding Avisos, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding Avisos}" TextWrapping="Wrap" />
+        </pc:Nota>
+        <pc:Nota Tipo="Info" Margin="0,0,0,10" Visibility="{Binding AvisoVacio, Converter={StaticResource Visible}}">
+          <TextBlock Text="{Binding AvisoVacio}" TextWrapping="Wrap" />
+        </pc:Nota>
+
+        <!-- Tarjetas de las cerraduras vinculadas -->
+        <ItemsControl ItemsSource="{Binding Tarjetas}" Focusable="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border x:Name="Tarjeta" Width="470" Margin="0,0,12,12" Padding="14" CornerRadius="9" BorderThickness="1" BorderBrush="{StaticResource Pincel.Linea}" Background="White"
+                      ContextMenu="{StaticResource MenuCerradura}" MouseLeftButtonDown="Tarjeta_MouseDown" MouseRightButtonDown="Tarjeta_MouseDown"
+                      AutomationProperties.Name="{Binding Nombre}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <!-- Dibujo de la cerradura: anillo con el cerrojo (verde, cerrada; naranja y girado, abierta), luz de conexión y teclado -->
+                  <Grid Width="96" Height="118" Margin="0,0,24,10" VerticalAlignment="Top" ToolTip="{Binding AyudaEstado}">
+                    <Border CornerRadius="14">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                          <GradientStop Color="#22314F" Offset="0" />
+                          <GradientStop Color="#14213A" Offset="1" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                    </Border>
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Top" Margin="0,10,0,0" ToolTip="{Binding AyudaConexion}">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="#7CD9A3" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding EnLinea}" Value="False"><Setter Property="Fill" Value="#A9AEB9" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <Ellipse Width="58" Height="58" Stroke="#3A4A6A" StrokeThickness="4" />
+                    <Border Width="10" Height="34" CornerRadius="5" RenderTransformOrigin="0.5,0.5">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="#2E9E64" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Abierta}" Value="True">
+                              <Setter Property="Background" Value="#E07B39" />
+                              <Setter Property="RenderTransform"><Setter.Value><RotateTransform Angle="90" /></Setter.Value></Setter>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding SinLeer}" Value="True"><Setter Property="Background" Value="#6C7A96" /></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                    </Border>
+                    <Border Width="30" Height="44" CornerRadius="6" Background="#2B3A57" BorderBrush="White" BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Margin="0,0,-10,-8" ToolTip="{Binding AyudaTeclado}" Visibility="{Binding Datos.Teclado, Converter={StaticResource Visible}}">
+                      <UniformGrid Columns="2" Rows="3" Width="15" Height="24">
+                        <Ellipse Width="5" Height="5" Fill="#6C7A96" /><Ellipse Width="5" Height="5" Fill="#6C7A96" />
+                        <Ellipse Width="5" Height="5" Fill="#6C7A96" /><Ellipse Width="5" Height="5" Fill="#6C7A96" />
+                        <Ellipse Width="5" Height="5" Fill="#6C7A96" /><Ellipse Width="5" Height="5" Fill="#6C7A96" />
+                      </UniformGrid>
+                    </Border>
+                  </Grid>
+
+                  <StackPanel Grid.Column="1">
+                    <WrapPanel Orientation="Horizontal" Margin="0,0,0,6">
+                      <Border Width="10" Height="10" CornerRadius="3" Background="{Binding Color}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Nombre}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{Binding AyudaNombre}" />
+                      <Border ToolTip="{Binding AyudaEstado}">
+                        <Border.Style>
+                          <Style TargetType="Border" BasedOn="{StaticResource Pastilla}">
+                            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Abierta}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+                              <DataTrigger Binding="{Binding SinLeer}" Value="True"><Setter Property="Background" Value="#EEF0F3" /></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding TextoEstado}" Style="{StaticResource Texto.Pastilla}" />
+                      </Border>
+                      <Border ToolTip="{Binding AyudaConexion}">
+                        <Border.Style>
+                          <Style TargetType="Border" BasedOn="{StaticResource Pastilla}">
+                            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding EnLinea}" Value="False"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+                              <DataTrigger Binding="{Binding SinLeer}" Value="True"><Setter Property="Background" Value="#EEF0F3" /></DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding TextoConexion}" Style="{StaticResource Texto.Pastilla}" />
+                      </Border>
+                    </WrapPanel>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                      </Grid.RowDefinitions>
+                      <TextBlock Text="Puerta" Style="{StaticResource Dato}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Puerta}" Style="{StaticResource Valor}" ToolTip="Lo que dice el sensor de puerta de la cerradura, si lo tiene" />
+                      <TextBlock Grid.Row="1" Text="Batería" Style="{StaticResource Dato}" />
+                      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2" ToolTip="{Binding AyudaBateria}">
+                        <Border Width="32" Height="14" BorderThickness="1.5" CornerRadius="3" Padding="1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                Visibility="{Binding Datos.Bateria, Converter={StaticResource Visible}}">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="BorderBrush" Value="#646A78" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding BateriaBaja}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <Border Width="{Binding AnchoBateria}" HorizontalAlignment="Left" CornerRadius="1">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Setter Property="Background" Value="{StaticResource Pincel.Verde}" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding BateriaBaja}" Value="True"><Setter Property="Background" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                          </Border>
+                        </Border>
+                        <TextBlock Text="{Binding TextoBateria}" VerticalAlignment="Center">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding BateriaBaja}" Value="True">
+                                  <Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" />
+                                  <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </StackPanel>
+                      <TextBlock Grid.Row="2" Text="Teclado" Style="{StaticResource Dato}" />
+                      <Grid Grid.Row="2" Grid.Column="1" Margin="0,2" ToolTip="{Binding AyudaTeclado}" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding TextoTeclado}" Visibility="{Binding TecladoBajo, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+                        <Border Style="{StaticResource Pastilla}" Background="{StaticResource Pincel.RojoSuave}" Visibility="{Binding TecladoBajo, Converter={StaticResource Visible}}">
+                          <TextBlock Text="{Binding TextoTeclado}" Style="{StaticResource Texto.Pastilla}" Foreground="{StaticResource Pincel.Rojo}" />
+                        </Border>
+                      </Grid>
+                      <TextBlock Grid.Row="3" Text="Última actividad" Style="{StaticResource Dato}" />
+                      <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding UltimaActividad}" Style="{StaticResource Valor}" ToolTip="Lo último que cuenta el registro de la cerradura" />
+                      <TextBlock Grid.Row="4" Text="Ajustes" Style="{StaticResource Dato}" />
+                      <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Ajustes}" Style="{StaticResource Valor}" ToolTip="Cierre automático y versión del firmware, como los tiene la cerradura (se cambian en la aplicación de Nuki)" />
+                      <TextBlock Grid.Row="5" Text="Códigos" Style="{StaticResource Dato}" />
+                      <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding TextoAutorizaciones}" Style="{StaticResource Valor}" ToolTip="Cada cerradura guarda como mucho 200 autorizaciones: borra las caducadas para dejar sitio" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                      <Button Content="Ver sus códigos" Command="{Binding Padre.VerCodigosCommand}" CommandParameter="{Binding}" Margin="0,0,6,0" ToolTip="Filtra la tabla de códigos por esta cerradura" />
+                      <Button Style="{StaticResource Boton.Mas}" Click="Mas_Click" ToolTip="Más acciones de la cerradura" AutomationProperties.Name="Más acciones de la cerradura" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Seleccionada}" Value="True">
+                  <Setter TargetName="Tarjeta" Property="BorderBrush" Value="{StaticResource Pincel.Foco}" />
+                  <Setter TargetName="Tarjeta" Property="BorderThickness" Value="2" />
+                  <Setter TargetName="Tarjeta" Property="Padding" Value="13" />
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Códigos de acceso -->
+        <DockPanel x:Name="SeccionCodigos" Margin="0,6,0,6">
+          <Border DockPanel.Dock="Right" Style="{StaticResource Segmentado}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroCodigosNuki" Content="Vigentes y futuros" IsChecked="{Binding FiltroVigentes}"
+                           ToolTip="Los que valen ahora, los que valdrán más adelante y los que no tienen fin" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroCodigosNuki" Content="Caducados" IsChecked="{Binding FiltroCaducados}"
+                           ToolTip="Los que ya no valen: se pueden borrar con «Borrar caducados»" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroCodigosNuki" Content="Todos" IsChecked="{Binding FiltroTodos}" ToolTip="Todos los que tiene cada cerradura" />
+            </StackPanel>
+          </Border>
+          <ComboBox DockPanel.Dock="Right" Width="190" Margin="0,0,10,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesCerradura}" SelectedItem="{Binding CerraduraCodigos}"
+                    ToolTip="Los códigos de todas las cerraduras o de una sola" />
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Códigos de acceso" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding TextoContadores}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
+                       ToolTip="Autorizaciones que tiene cada cerradura de las 200 que admite (incluidas las de la aplicación y las caducadas)" />
+          </WrapPanel>
+        </DockPanel>
+        <pc:TablaProConta x:Name="TablaCodigos" ItemsSource="{Binding Codigos}" SelectedItem="{Binding Seleccionado}" ClavePreferencias="ventas-cerraduras-codigos" TituloExportacion="Códigos de Nuki"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                          HeadersVisibility="Column" MaxHeight="100000" VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                          PreviewMouseWheel="Tabla_PreviewMouseWheel" PreviewMouseRightButtonDown="Fila_RightDown" AutomationProperties.Name="Códigos de acceso">
+          <pc:TablaProConta.RowStyle>
+            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+              <Setter Property="ContextMenu" Value="{StaticResource MenuCodigo}" />
+              <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Caducado}" Value="True"><Setter Property="Foreground" Value="#8B909C" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </pc:TablaProConta.RowStyle>
+          <pc:TablaProConta.Columns>
+            <DataGridTemplateColumn Header="Cerradura" Width="130" pc:TablaProConta.Clave="Cerradura" pc:TablaProConta.RutaExportar="Cerradura">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource Pastilla}" HorizontalAlignment="Left" BorderBrush="{Binding Color}" BorderThickness="1">
+                    <TextBlock Text="{Binding Cerradura}" Style="{StaticResource Texto.Pastilla}" Foreground="{Binding Color}" />
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Nombre en Nuki" Binding="{Binding Nombre}" Width="160" pc:TablaProConta.Clave="Nombre" pc:TablaProConta.SiempreVisible="True"
+                                pc:TablaProConta.Ayuda="El nombre de la autorización en Nuki: el de la reserva si es suyo, o el que se le puso" />
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="100" pc:TablaProConta.Clave="Tipo"
+                                pc:TablaProConta.Ayuda="Código del teclado, aplicación de Nuki, llavero o tarjeta" />
+            <DataGridTemplateColumn Header="Código" Width="120" pc:TablaProConta.Clave="Codigo" pc:TablaProConta.RutaExportar="Codigo"
+                                    pc:TablaProConta.Ayuda="El código del teclado. Los que no son de ninguna reserva salen tapados: «ver» los enseña">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Orientation="Horizontal" ToolTip="{Binding AyudaCodigo}">
+                    <TextBlock Text="{Binding Codigo}" FontFamily="Consolas" VerticalAlignment="Center" />
+                    <Button Content="{Binding TextoVer}" Command="{Binding VerCodigoCommand}" ToolTip="{Binding AyudaVer}" Margin="6,0,0,0" Padding="5,0" MinWidth="0" FontSize="11"
+                            Visibility="{Binding Oculto, Converter={StaticResource Visible}}" />
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Válido desde" Width="130" pc:TablaProConta.Clave="Desde" pc:TablaProConta.RutaExportar="Desde">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Desde}" ToolTip="{Binding AyudaVigencia}" FontFamily="Consolas" VerticalAlignment="Center" /></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Hasta" Width="130" pc:TablaProConta.Clave="Hasta" pc:TablaProConta.RutaExportar="Hasta">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate><TextBlock Text="{Binding Hasta}" ToolTip="{Binding AyudaVigencia}" FontFamily="Consolas" VerticalAlignment="Center" /></DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Reserva" Width="170" pc:TablaProConta.Clave="Reserva" pc:TablaProConta.RutaExportar="Reserva"
+                                    pc:TablaProConta.Ayuda="La reserva de la que es el código (por el código de Nuki que tiene apuntado)">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Reserva}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SinReserva}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Estado" Width="110" pc:TablaProConta.Clave="Estado" pc:TablaProConta.RutaExportar="TextoEstado">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource Pastilla}" HorizontalAlignment="Left" Background="{Binding FondoEstado}" ToolTip="{Binding AyudaEstado}">
+                    <TextBlock Text="{Binding TextoEstado}" Style="{StaticResource Texto.Pastilla}" Foreground="{Binding TintaEstado}" />
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Último uso" Binding="{Binding UltimoUso}" Width="130" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="UltimoUso"
+                                pc:TablaProConta.Ayuda="La última vez que se usó, según Nuki" />
+            <DataGridTemplateColumn Header="" Width="44" CanUserResize="False" pc:TablaProConta.Clave="Acciones">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource Boton.Mas}" Click="MasCodigo_Click" ToolTip="Acciones del código" AutomationProperties.Name="Acciones del código" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+
+        <!-- Registro de accesos -->
+        <DockPanel x:Name="SeccionRegistro" Margin="0,16,0,6">
+          <Border DockPanel.Dock="Right" Style="{StaticResource Segmentado}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroRegistroNuki" Content="Todo" IsChecked="{Binding RegistroTodo}" ToolTip="Todo lo que cuenta cada cerradura" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroRegistroNuki" Content="Solo teclado" IsChecked="{Binding RegistroTeclado}" ToolTip="Solo lo hecho con un código del teclado" />
+              <RadioButton Style="{StaticResource Segmento}" GroupName="FiltroRegistroNuki" Content="Solo huéspedes" IsChecked="{Binding RegistroHuespedes}" ToolTip="Solo lo hecho con el código de una reserva" />
+            </StackPanel>
+          </Border>
+          <ComboBox DockPanel.Dock="Right" Width="190" Margin="0,0,10,0" VerticalAlignment="Center" ItemsSource="{Binding OpcionesCerradura}" SelectedItem="{Binding CerraduraRegistro}"
+                    ToolTip="El registro de todas las cerraduras o de una sola" />
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Registro de accesos" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="Lo que cuenta cada cerradura: quién ha abierto o cerrado, cuándo y cómo (los últimos 50 de cada una)" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+          </WrapPanel>
+        </DockPanel>
+        <pc:TablaProConta ItemsSource="{Binding Registro}" ClavePreferencias="ventas-cerraduras-registro" TituloExportacion="Registro de accesos de Nuki"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                          HeadersVisibility="Column" MaxHeight="100000" VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                          PreviewMouseWheel="Tabla_PreviewMouseWheel" AutomationProperties.Name="Registro de accesos">
+          <pc:TablaProConta.RowStyle>
+            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Fallido}" Value="True"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </pc:TablaProConta.RowStyle>
+          <pc:TablaProConta.Columns>
+            <DataGridTextColumn Header="Fecha y hora" Binding="{Binding Fecha}" Width="130" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="Fecha" pc:TablaProConta.SiempreVisible="True"
+                                pc:TablaProConta.Ayuda="Cuándo pasó, en hora de Madrid" />
+            <DataGridTemplateColumn Header="Cerradura" Width="130" pc:TablaProConta.Clave="Cerradura" pc:TablaProConta.RutaExportar="Cerradura">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{StaticResource Pastilla}" HorizontalAlignment="Left" BorderBrush="{Binding Color}" BorderThickness="1">
+                    <TextBlock Text="{Binding Cerradura}" Style="{StaticResource Texto.Pastilla}" Foreground="{Binding Color}" />
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Acción" Binding="{Binding Accion}" Width="150" pc:TablaProConta.Clave="Accion" pc:TablaProConta.Ayuda="Qué hizo la cerradura: abrir, cerrar, abrir el pestillo…" />
+            <DataGridTextColumn Header="Cómo" Binding="{Binding Como}" Width="150" pc:TablaProConta.Clave="Como" pc:TablaProConta.Ayuda="Con qué: el teclado, la aplicación, el botón, el cierre automático…" />
+            <DataGridTemplateColumn Header="Quién" Width="210" pc:TablaProConta.Clave="Quien" pc:TablaProConta.RutaExportar="Quien">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Quien}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Border Style="{StaticResource Pastilla}" Background="{StaticResource Pincel.AzulSuave}" Visibility="{Binding Llegada, Converter={StaticResource Visible}}"
+                            ToolTip="Primer uso del código de la reserva: se propone como su hora de llegada en el Planning (si está vacía)">
+                      <TextBlock Text="llegada" Style="{StaticResource Texto.Pastilla}" Foreground="{StaticResource Pincel.Azul}" />
+                    </Border>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Reserva" Binding="{Binding Reserva}" Width="*" MinWidth="140" pc:TablaProConta.Clave="Reserva" pc:TablaProConta.Ayuda="La reserva del código con que se abrió, si es de una" />
+          </pc:TablaProConta.Columns>
+        </pc:TablaProConta>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

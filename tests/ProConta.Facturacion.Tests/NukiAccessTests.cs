@@ -272,6 +272,10 @@ public sealed class NukiAccessTests : IDisposable
             return Task.FromResult(Resultado.Correcto());
         }
 
+        /// <summary>Sin registro de accesos: la puesta al día de las cerraduras tras importar (integraciones/nuki/gestion-cerraduras) no tiene nada que contar.</summary>
+        public Task<Resultado<IReadOnlyList<RegistroNuki>>> RegistroAsync(string token, string id, ConsultaRegistroNuki consulta, CancellationToken c = default) =>
+            Task.FromResult(Resultado<IReadOnlyList<RegistroNuki>>.Correcto([]));
+
         public Task<Resultado> BorrarAsync(string token, string id, string idAuth, CancellationToken c = default)
         {
             Borrados.Add(idAuth);
