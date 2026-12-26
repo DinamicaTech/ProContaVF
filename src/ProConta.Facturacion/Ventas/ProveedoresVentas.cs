@@ -14,7 +14,8 @@ namespace ProConta.Facturacion.Ventas;
 /// </summary>
 public static class ProveedoresVentas
 {
-    public static IEnumerable<IProveedorMantenimiento> Todos(IBaseDatos bd, ServicioVentas ventas, IClienteAvaibook avaibook) =>
+    /// <param name="nuki">Servicio de Nuki (integraciones/nuki); null, sin «Nuki · Conexión» ni «Nuki · Cerraduras».</param>
+    public static IEnumerable<IProveedorMantenimiento> Todos(IBaseDatos bd, ServicioVentas ventas, IClienteAvaibook avaibook, ServicioNuki? nuki = null) =>
     [
         new ProveedorOrigenesVenta(bd, ventas),
         new ProveedorReglasVenta(bd, ventas),
@@ -23,6 +24,7 @@ public static class ProveedoresVentas
         new ProveedorConexionWebHuespedes(bd),
         new ProveedorImpuestoTuristico(bd),
         new ProveedorTarifasImpuestoTuristico(bd),
+        .. nuki is null ? Array.Empty<IProveedorMantenimiento>() : [new ProveedorConexionNuki(bd, nuki), new ProveedorCerradurasNuki(bd, ventas)],
     ];
 
     internal static readonly IReadOnlyList<OpcionCampo> Causas =

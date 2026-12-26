@@ -123,6 +123,11 @@ public static class OrganizacionParametros
         {
             Hijas = [new("alojamientosavaibook", "Alojamientos", null, "Cada alojamiento de Avaibook con el activo de la empresa al que corresponden sus reservas.")],
         },
+        // Nuki (integraciones/nuki): token y horas del código, con las cerraduras de cada piso dentro.
+        new("conexionnuki", "Integraciones", "Nuki")
+        {
+            Hijas = [new("cerradurasnuki", "Cerraduras", null, "Cada cerradura de la cuenta de Nuki con el piso donde está: sus reservas reciben el código en ella.")],
+        },
         new("conexionaws", "Integraciones", "AWS"),
         new("conexioncotizaciones", "Integraciones", "Cotizaciones · EODHD"),
     ];
