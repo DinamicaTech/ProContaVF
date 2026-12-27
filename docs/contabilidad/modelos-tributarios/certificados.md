@@ -40,6 +40,7 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, validado
 - 2026-12-16 20:25 · Validado por el propietario («Validado», 20:25): el nodo deja de estar en borrador.
 - 2026-12-27 13:45 · Derived from integraciones/whatsapp (entrega 4): «Enviar por WhatsApp…» en el menú contextual, con un documento ya generado de un tercero con ficha y WhatsApp activo en la sociedad: manda el PDF guardado con una plantilla aprobada con cabecera «Documento» al móvil con la casilla WhatsApp del tercero. No anota la fecha de envío del certificado (esa sigue siendo la del correo); queda en el historial de WhatsApp del tercero.
 - 2026-12-27 14:29 · Derived from facturacion/contratos/certificado-empadronamiento (propietario 2026-12-27 14:09): tipo 7 «Empadronamiento», el certificado de alquiler para el empadronamiento de cada arrendatario de los contratos vigentes en el ejercicio (Clave = número del contrato), siempre definitivo y con la fecha del día, fuera de «Generar los pendientes»; lo genera Facturación (`IFuenteEmpadronamiento`) y se ve, envía y abre como los demás. Sin esquema nuevo. La descripción de CertificadosTerceros.Tipo en la BD sigue diciendo 1 a 6 hasta el próximo cambio de esquema.
+- 2026-12-27 20:44 · Nuevo borrador hijo certificados/firma-digital-pdf, que viene del laboratorio: firmar electrónicamente los certificados de retenciones y el de empadronamiento. Mientras no se programe sigue en vigor «sin firma electrónica».
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?
