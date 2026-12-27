@@ -155,6 +155,8 @@ public partial class VentanaPrincipal : Window
     private readonly Func<PestanaImportarContaSol> _crearImportacionContaSol;
     private PestanaImportarContaSol? _importacionContaSol;
     private readonly DispatcherTimer _borrarAviso;
+    private ProConta.WhatsApp.UI.ModuloWhatsApp? _whatsApp;
+    private DispatcherTimer? _recogerWhatsApp;
     private bool _saliendo;
 
     public VentanaPrincipal(ContextoAcceso contexto, UbicacionDatos ubicacion, int versionEsquema, IBaseDatos bd, InfoEntorno entorno)
@@ -219,6 +221,7 @@ public partial class VentanaPrincipal : Window
                 AbrirVentas = () => _facturacion!.AbrirVentasPendientes(),
                 // Avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras): abren la pestaña «Cerraduras».
                 AbrirCerradurasNuki = () => _facturacion!.AbrirCerradurasNuki(),
+                AbrirWhatsApp = () => _whatsApp?.AbrirPantalla(_area, ProConta.WhatsApp.UI.FiltroConversaciones.NoLeidas),
                 AbrirLineasN43 = () => _lineasN43!.Abrir(),
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),
@@ -556,6 +559,14 @@ public partial class VentanaPrincipal : Window
         _terceros.WhatsAppDisponible = whatsApp.DisponibleAsync;
         _terceros.WhatsAppEmbebido = whatsApp.CrearPanel;
         _terceros.EnviarWhatsApp = (id, nombre, movil) => whatsApp.EnviarAsync(id, nombre, movil);
+        // Recepción (integraciones/whatsapp E3): pantalla de WhatsApp en Correo, asignación con el buscador común de terceros y recogida cada dos
+        // minutos de los mensajes y estados que guarda el intermediario (sin borrarlos del bucket: también los ve otra copia de la BD).
+        whatsApp.ElegirTercero = etiqueta => selectorTerceros.Elegir(new PeticionTercero(etiqueta)) is { } tw
+            ? (tw.IdTercero, string.IsNullOrWhiteSpace(tw.Nif) ? tw.Nombre : $"{tw.Nombre} · {tw.Nif}") : null;
+        whatsApp.AbrirFichaTercero = id => _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.WhatsApp);
+        _whatsApp = whatsApp;
+        _recogerWhatsApp = new DispatcherTimer(TimeSpan.FromMinutes(2), DispatcherPriority.Background, async (_, _) => await whatsApp.RecogerEnSegundoPlanAsync(), Dispatcher);
+        _recogerWhatsApp.Start();
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.
         // Bancos (norma43 y norma43/bancos): cuentas, saldos y extractos Norma 43; los recibidos por correo usan el mismo motor.
         var importacionN43 = new ProConta.Norma43.Importacion.ServicioImportacionN43(bd);
@@ -1187,6 +1198,9 @@ public partial class VentanaPrincipal : Window
             new OpcionNavegacion("Correo", Icono("mail"), true, false, "Correo enviado por ProContaVF: estado de cada mensaje, contenido, adjuntos e intentos", abrirCorreo),
             new OpcionNavegacion("Correo enviado", null, true, false, "Registro común del correo enviado (facturas y demás), con reintentos y reenvíos en el menú contextual", abrirCorreo, EsHija: true),
             new OpcionNavegacion("Correo recibido", null, true, false, "Correo que llega a la cuenta del ejercicio: facturas de compra importadas, documentos en espera y remitentes no autorizados", new ComandoDelegado(() => _correo.AbrirRecibido()), EsHija: true),
+            new OpcionNavegacion("WhatsApp", null, true, false,
+                "Mensajes de WhatsApp de la sociedad agrupados por móvil, como en WhatsApp: leer, contestar dentro de las 24 h, enviar plantillas y asignar los móviles sin asignar a un tercero o a una reserva",
+                new ComandoDelegado(() => _whatsApp?.AbrirPantalla(_area)), EsHija: true),
             new OpcionNavegacion("Contabilidad", Icono("book"), true, false, "Contabilidad: Mayor, Diario, liquidación de IVA, modelos tributarios, procesos contables, fin de trimestre, fin de ejercicio y asientos manuales", abrirMayor),
             new OpcionNavegacion("Asiento manual", null, true, false,
                 "Asiento nuevo hecho a mano o desde una plantilla, con su vista previa; para corregir un apunte, ábrelo desde el Mayor con «Asistente de corrección…»",

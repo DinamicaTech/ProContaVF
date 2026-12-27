@@ -24,3 +24,4 @@ Una cuenta de correo por sociedad y ejercicio (por ejemplo dinamica2026@proconta
 - 2026-11-10 19:26 · answer: Q9 entregas → A: dos entregas, primero envío y pantallas y después recepción.
 - 2026-11-10 19:26 · Ok a MailKit y Mimekit.
 - 2026-11-10 19:26 · Ok a dejar fuera los puntos que indicas.
+- 2026-12-27 12:00 · Derived from integraciones/whatsapp: opción «WhatsApp» en el menú Correo, debajo de «Correo recibido», que abre la pantalla de mensajes de WhatsApp agrupados por móvil (la pantalla es de integraciones/whatsapp).

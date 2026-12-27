@@ -229,4 +229,7 @@ public interface IFuenteSalud
     /// </summary>
     Task<ProConta.Facturacion.Ventas.SaludCerradurasNuki?> CerradurasNukiAsync(string idSociedad, CancellationToken c = default) =>
         Task.FromResult<ProConta.Facturacion.Ventas.SaludCerradurasNuki?>(null);
+
+    /// <summary>Conversaciones de WhatsApp con mensajes sin leer (integraciones/whatsapp E3); null si la sociedad no tiene WhatsApp activo.</summary>
+    Task<IReadOnlyList<WhatsAppSinLeer>?> WhatsAppSinLeerAsync(string idSociedad, CancellationToken c = default) => Task.FromResult<IReadOnlyList<WhatsAppSinLeer>?>(null);
 }

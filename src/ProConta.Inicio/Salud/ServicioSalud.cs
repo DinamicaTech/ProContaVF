@@ -43,6 +43,8 @@ public sealed class ServicioSalud(IFuenteSalud fuente, IReadOnlyList<IRevisionSa
         new RevisionAutomatizaciones(),
         // Cerraduras Nuki: batería baja, sin conexión y reservas de mañana sin código, con el último estado guardado (integraciones/nuki/gestion-cerraduras).
         new RevisionCerradurasNuki(),
+        // WhatsApp recibidos sin leer (integraciones/whatsapp E3).
+        new RevisionWhatsAppSinLeer(),
     ];
 
     public const int LecturasSimultaneas = 4;
@@ -175,6 +177,7 @@ internal sealed class FuenteSaludCompartida(IFuenteSalud f) : IFuenteSalud
     public Task<ModelosInicio> ModelosAsync(string idSociedad, CancellationToken c = default) => f.ModelosAsync(idSociedad, c);
     public Task<SaludAutomatizaciones?> AutomatizacionesAsync(string idSociedad, CancellationToken c = default) => f.AutomatizacionesAsync(idSociedad, c);
     public Task<ProConta.Facturacion.Ventas.SaludCerradurasNuki?> CerradurasNukiAsync(string idSociedad, CancellationToken c = default) => f.CerradurasNukiAsync(idSociedad, c);
+    public Task<IReadOnlyList<WhatsAppSinLeer>?> WhatsAppSinLeerAsync(string idSociedad, CancellationToken c = default) => f.WhatsAppSinLeerAsync(idSociedad, c);
     public Task<ProConta.Norma43.PayPal.ResultadoCuadrePayPal?> CuadrePayPalAsync(string idSociedad, int ejercicio, CancellationToken c = default) => f.CuadrePayPalAsync(idSociedad, ejercicio, c);
     public Task<IReadOnlyDictionary<string, decimal>> CentimosPosterioresAsync(EjercicioSociedad ejercicio, DateTime corte, CancellationToken c = default) =>
         f.CentimosPosterioresAsync(ejercicio, corte, c);

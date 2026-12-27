@@ -35,4 +35,4 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: datos de contacto, contactos libres y resolución de destinatarios, con pruebas. Pendiente: relaciones persona-organización con vigencia (RelacionesContactos, RF-TER-11), que llegarán con terceros/pantallas; la pastilla de destinatarios y el botón Enviar email son de pantalla.
 - 2026-11-01 10:46 · Hecho: relaciones persona-organización con vigencia, con pruebas. Pendiente: el botón Enviar email, que llega con el correo.
-- 2026-12-27 10:30 · Hecha la casilla WhatsApp del teléfono (integraciones/whatsapp E2, rama claude/whatsapp-17983153491332, pendiente de validar). Pendiente: el canal preferido del tercero para los avisos, que llega con los avisos (E4).
+- 2026-12-27 10:30 · Hecha la casilla WhatsApp del teléfono (integraciones/whatsapp E2, PR #538, validada por el propietario el 2026-12-27 11:19). Pendiente: el canal preferido del tercero para los avisos, que llega con los avisos (E4).

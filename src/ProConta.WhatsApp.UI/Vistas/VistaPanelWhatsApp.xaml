@@ -6,62 +6,22 @@
              xmlns:v="clr-namespace:ProConta.WhatsApp.UI.Vistas">
   <!-- Pestaña WhatsApp del tercero (integraciones/whatsapp 2026-12-27 09:20): aspecto de WhatsApp, sin logotipos ni marcas de Meta. -->
   <UserControl.Resources>
-    <pc:VisibleSiConverter x:Key="Visible" />
-    <SolidColorBrush x:Key="WA.Fondo" Color="#EFEAE2" />
-    <SolidColorBrush x:Key="WA.Enviado" Color="#D9FDD3" />
-    <SolidColorBrush x:Key="WA.Recibido" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="WA.Texto" Color="#111B21" />
-    <SolidColorBrush x:Key="WA.Hora" Color="#667781" />
-    <SolidColorBrush x:Key="WA.Visto" Color="#8696A0" />
-    <SolidColorBrush x:Key="WA.Leido" Color="#53BDEB" />
-    <SolidColorBrush x:Key="WA.Fallido" Color="#EA0038" />
-    <SolidColorBrush x:Key="WA.Dia" Color="#54656F" />
-
-    <DataTemplate DataType="{x:Type ui:SeparadorDiaVM}">
-      <Border HorizontalAlignment="Center" Margin="0,10,0,6" Padding="12,5" CornerRadius="7" Background="{StaticResource WA.Recibido}">
-        <Border.Effect><DropShadowEffect BlurRadius="1.5" ShadowDepth="0.5" Opacity="0.13" /></Border.Effect>
-        <TextBlock Text="{Binding Texto}" FontSize="12.5" Foreground="{StaticResource WA.Dia}" />
-      </Border>
-    </DataTemplate>
-
-    <DataTemplate DataType="{x:Type ui:BurbujaVM}">
-      <Border x:Name="Burbuja" HorizontalAlignment="Left" MaxWidth="560" MinWidth="90" Margin="0,2,80,2" Padding="9,6,9,5" CornerRadius="8"
-              Background="{StaticResource WA.Recibido}" ToolTip="{Binding Ayuda}" ToolTipService.ShowDuration="20000">
-        <Border.Effect><DropShadowEffect BlurRadius="1.5" ShadowDepth="0.5" Opacity="0.13" /></Border.Effect>
-        <StackPanel>
-          <TextBlock Text="{Binding Etiqueta}" FontSize="11" Foreground="{StaticResource WA.Hora}" Margin="0,0,0,2"
-                     Visibility="{Binding Etiqueta, Converter={StaticResource Visible}}" />
-          <TextBlock v:TextoWhatsApp.Texto="{Binding Texto}" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource WA.Texto}" />
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,2,0,0">
-            <TextBlock Text="{Binding Hora}" FontSize="11" Foreground="{StaticResource WA.Hora}" VerticalAlignment="Bottom" />
-            <TextBlock x:Name="Marca" Text="{Binding Marca}" FontSize="12" Margin="4,0,0,0" FontWeight="SemiBold" Foreground="{StaticResource WA.Visto}" VerticalAlignment="Bottom" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-      <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Enviado}" Value="True">
-          <Setter TargetName="Burbuja" Property="HorizontalAlignment" Value="Right" />
-          <Setter TargetName="Burbuja" Property="Margin" Value="80,2,0,2" />
-          <Setter TargetName="Burbuja" Property="Background" Value="{StaticResource WA.Enviado}" />
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Leido}" Value="True">
-          <Setter TargetName="Marca" Property="Foreground" Value="{StaticResource WA.Leido}" />
-        </DataTrigger>
-        <DataTrigger Binding="{Binding Fallido}" Value="True">
-          <Setter TargetName="Marca" Property="Foreground" Value="{StaticResource WA.Fallido}" />
-        </DataTrigger>
-      </DataTemplate.Triggers>
-    </DataTemplate>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/ProConta.WhatsApp.UI;component/Vistas/EstilosWhatsApp.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <pc:VisibleSiConverter x:Key="Visible" />
+    </ResourceDictionary>
   </UserControl.Resources>
 
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <DockPanel Margin="12,10,12,8">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button Content="Enviar WhatsApp…" pc:Iconos.Icono="{StaticResource Icono.send}" Command="{Binding EnviarCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
                 ToolTip="Envía a este tercero un WhatsApp con una plantilla aprobada por Meta, a uno de sus móviles con la casilla WhatsApp" />
         <Button Content="Actualizar" pc:Iconos.Icono="{StaticResource Icono.refresh}" Command="{Binding ActualizarCommand}" Style="{StaticResource Boton.Pequeno}"
-                ToolTip="Recoge del intermediario de AWS los avisos de entregado y leído, y vuelve a leer los mensajes" />
+                ToolTip="Recoge del intermediario de AWS los mensajes nuevos y los avisos de entregado y leído, y vuelve a leer los mensajes" />
       </StackPanel>
       <TextBlock Text="{Binding TextoMoviles}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
     </DockPanel>
@@ -75,5 +35,6 @@
         </ScrollViewer>
       </pc:VistaEstado>
     </Border>
+    <v:VistaRedactorWhatsApp Grid.Row="3" DataContext="{Binding Redactor}" />
   </Grid>
 </UserControl>

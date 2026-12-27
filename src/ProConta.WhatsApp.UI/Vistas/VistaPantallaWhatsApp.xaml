@@ -1,0 +1,163 @@
+<UserControl x:Class="ProConta.WhatsApp.UI.Vistas.VistaPantallaWhatsApp"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:ui="clr-namespace:ProConta.WhatsApp.UI"
+             xmlns:v="clr-namespace:ProConta.WhatsApp.UI.Vistas">
+  <!-- Pantalla de WhatsApp (integraciones/whatsapp E3): lista de conversaciones a la izquierda y chat a la derecha, como WhatsApp en el escritorio. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/ProConta.WhatsApp.UI;component/Vistas/EstilosWhatsApp.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="WA.Chip" TargetType="RadioButton">
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="RadioButton">
+              <Border x:Name="Fondo" CornerRadius="14" Padding="12,4" Background="{StaticResource WA.Barra}">
+                <ContentPresenter x:Name="Texto" TextElement.Foreground="#54656F" TextElement.FontSize="13" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="Fondo" Property="Background" Value="#D9FDD3" />
+                  <Setter TargetName="Texto" Property="TextElement.Foreground" Value="#008069" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <DataTemplate x:Key="WA.Fila" DataType="{x:Type ui:FilaConversacionVM}">
+        <Grid Margin="0" Height="68" ToolTip="{Binding Ayuda}" Background="Transparent">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <Grid Width="46" Height="46" HorizontalAlignment="Center">
+            <Ellipse Fill="{StaticResource WA.Avatar}" />
+            <TextBlock Text="{Binding Iniciales}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="#54656F" />
+          </Grid>
+          <Border Grid.Column="1" BorderBrush="{StaticResource WA.Linea}" BorderThickness="0,0,0,1" Padding="0,0,14,0">
+            <Grid VerticalAlignment="Center">
+              <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <TextBlock Text="{Binding Nombre}" FontSize="15" Foreground="{StaticResource WA.Texto}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="Hora" Grid.Column="1" Text="{Binding Hora}" FontSize="12" Foreground="{StaticResource WA.Hora}" Margin="8,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Text="{Binding Resumen}" FontSize="13" Foreground="{StaticResource WA.Hora}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,3,0,0">
+                <Border CornerRadius="9" Background="#FFF4E5" Padding="6,0" Margin="0,0,4,0" Visibility="{Binding SinAsignar, Converter={StaticResource WA.Visible}}"
+                        ToolTip="Sin asignar: no se sabe de qué tercero o reserva es. Asígnala desde la cabecera del chat">
+                  <TextBlock Text="?" FontSize="12" FontWeight="SemiBold" Foreground="#B26A00" />
+                </Border>
+                <Border MinWidth="20" Height="20" CornerRadius="10" Background="{StaticResource WA.Insignia}" Padding="6,0"
+                        Visibility="{Binding HayNoVistos, Converter={StaticResource WA.Visible}}">
+                  <TextBlock Text="{Binding NoVistos}" FontSize="12" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding HayNoVistos}" Value="True">
+            <Setter TargetName="Hora" Property="Foreground" Value="#1FA855" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="380" MinWidth="280" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+
+    <!-- Conversaciones -->
+    <DockPanel Background="White">
+      <DockPanel DockPanel.Dock="Top" Margin="14,12,14,6">
+        <Button DockPanel.Dock="Right" Content="Actualizar" pc:Iconos.Icono="{StaticResource Icono.refresh}" Style="{StaticResource Boton.Pequeno}" Command="{Binding ActualizarCommand}"
+                ToolTip="Recoge ya del intermediario de AWS los mensajes nuevos y los avisos de entregado y leído (el programa lo hace solo cada dos minutos)" />
+        <TextBlock Text="Chats" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource WA.Texto}" VerticalAlignment="Center" />
+      </DockPanel>
+      <Border DockPanel.Dock="Top" Margin="14,4,14,8" CornerRadius="8" Background="{StaticResource WA.Barra}" Padding="10,6">
+        <DockPanel>
+          <Path DockPanel.Dock="Left" Style="{StaticResource Icono.Trazo12}" Data="{StaticResource Icono.search}" Stroke="#54656F" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" Background="Transparent" FontSize="14"
+                   ToolTip="Busca por nombre, perfil de WhatsApp, texto del último mensaje o número" />
+        </DockPanel>
+      </Border>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,0,14,8">
+        <RadioButton Style="{StaticResource WA.Chip}" Content="Todos" IsChecked="{Binding FiltroTodas}" ToolTip="Todas las conversaciones de la sociedad" />
+        <RadioButton Style="{StaticResource WA.Chip}" Content="{Binding TextoNoLeidas}" IsChecked="{Binding FiltroNoLeidas}" ToolTip="Solo las que tienen mensajes sin leer" />
+        <RadioButton Style="{StaticResource WA.Chip}" Content="{Binding TextoSinAsignar}" IsChecked="{Binding FiltroSinAsignar}"
+                     ToolTip="Móviles que no son de ningún tercero ni de ninguna reserva: asígnalos para que se vean en su ficha" />
+      </StackPanel>
+      <Border DockPanel.Dock="Top" Margin="14,0,14,8" Padding="10,6" CornerRadius="6" Background="#FFF4E5" Visibility="{Binding HayAviso, Converter={StaticResource WA.Visible}}">
+        <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" Foreground="{StaticResource Pincel.Texto2}" />
+      </Border>
+      <pc:VistaEstado Estado="{Binding Estado}" Titulo="Sin mensajes" Mensaje="{Binding MensajeEstado}">
+        <ListBox ItemsSource="{Binding Conversaciones}" SelectedItem="{Binding Seleccionada}" ItemTemplate="{StaticResource WA.Fila}" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Padding" Value="0" />
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Fondo" Background="White"><ContentPresenter /></Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fondo" Property="Background" Value="#F5F6F6" /></Trigger>
+                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Fondo" Property="Background" Value="{StaticResource WA.Seleccion}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+        </ListBox>
+      </pc:VistaEstado>
+    </DockPanel>
+
+    <GridSplitter Grid.Column="1" Width="1" Background="#D1D7DB" HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+    <!-- Chat -->
+    <Grid Grid.Column="2">
+      <Border Background="{StaticResource WA.Barra}" Visibility="{Binding HaySeleccionada, Converter={StaticResource WA.Visible}, ConverterParameter=invertir}">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+          <TextBlock Text="WhatsApp de la sociedad" FontSize="24" FontWeight="Light" Foreground="#41525D" HorizontalAlignment="Center" />
+          <TextBlock Text="Elige una conversación de la izquierda para leerla y contestar. Dentro de las 24 horas desde el último mensaje del cliente puedes escribirle texto libre; pasado ese plazo, solo con una plantilla aprobada."
+                     TextWrapping="Wrap" TextAlignment="Center" FontSize="14" Foreground="{StaticResource WA.Hora}" Margin="0,12,0,0" />
+        </StackPanel>
+      </Border>
+      <Grid Visibility="{Binding HaySeleccionada, Converter={StaticResource WA.Visible}}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Border Background="{StaticResource WA.Barra}" Padding="14,8" BorderBrush="#D1D7DB" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <Grid Width="40" Height="40" DockPanel.Dock="Left" Margin="0,0,12,0">
+              <Ellipse Fill="{StaticResource WA.Avatar}" />
+              <TextBlock Text="{Binding InicialesChat}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Foreground="#54656F" />
+            </Grid>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Content="Abrir ficha" pc:Iconos.Icono="{StaticResource Icono.user}" Style="{StaticResource Boton.Pequeno}" Command="{Binding AbrirFichaCommand}" Margin="0,0,6,0"
+                      Visibility="{Binding EsTercero, Converter={StaticResource WA.Visible}}" ToolTip="Abre la ficha del tercero en su pestaña WhatsApp" />
+              <Button Content="Asignar a tercero…" pc:Iconos.Icono="{StaticResource Icono.user}" Style="{StaticResource Boton.Pequeno}" Command="{Binding AsignarTerceroCommand}" Margin="0,0,6,0"
+                      ToolTip="Asigna todos los mensajes de este móvil a un tercero: se verán en la pestaña WhatsApp de su ficha y los nuevos irán a él" />
+              <Button Content="Asignar a reserva…" pc:Iconos.Icono="{StaticResource Icono.cal}" Style="{StaticResource Boton.Pequeno}" Command="{Binding AsignarReservaCommand}" Margin="0,0,6,0"
+                      ToolTip="Asigna todos los mensajes de este móvil a una reserva (un huésped sin ficha de tercero); los nuevos irán a ella" />
+              <Button Content="Quitar" pc:Iconos.Icono="{StaticResource Icono.x}" Style="{StaticResource Boton.Pequeno}" Command="{Binding QuitarAsignacionCommand}"
+                      ToolTip="Deja la conversación sin asignar" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding NombreChat}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource WA.Texto}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding AsignacionChat}" FontSize="12.5" Foreground="{StaticResource WA.Hora}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Background="{StaticResource WA.Fondo}">
+          <ScrollViewer x:Name="Desplazamiento" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="50,6,50,12">
+            <ItemsControl ItemsSource="{Binding Elementos}" Focusable="False" />
+          </ScrollViewer>
+        </Border>
+        <v:VistaRedactorWhatsApp Grid.Row="2" DataContext="{Binding Redactor}" />
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

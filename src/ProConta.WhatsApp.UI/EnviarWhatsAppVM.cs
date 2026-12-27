@@ -46,7 +46,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     private bool _enviando;
     private string? _error;
 
-    internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil)
+    internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int? idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil)
     {
         _modulo = modulo;
         _plantillas = plantillas;
@@ -60,7 +60,8 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         RehacerOpciones();
     }
 
-    public int IdTercero { get; }
+    /// <summary>El tercero al que se escribe; null si es un móvil sin tercero (desde la pantalla de WhatsApp).</summary>
+    public int? IdTercero { get; }
     public string Nombre { get; }
     public string TituloVentana => $"Enviar WhatsApp a {Nombre}";
     public IReadOnlyList<MovilWhatsApp> Moviles { get; }
@@ -163,7 +164,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
             if (r.EsCorrecto) { Enviado?.Invoke(this, EventArgs.Empty); return; }
             var apuntado = r.Errores[0].Codigo is "WhatsApp.ErrorMeta" or "WhatsApp.SinConexion" or "WhatsApp.SinIdMensaje";
             if (apuntado) await _modulo.RefrescarAsync(IdTercero);
-            _modulo.Dialogos.MostrarErrores("No se ha enviado el WhatsApp", r.Errores, apuntado ? "Queda apuntado como fallido en la pestaña WhatsApp del tercero." : null);
+            _modulo.Dialogos.MostrarErrores("No se ha enviado el WhatsApp", r.Errores, apuntado ? "Queda apuntado como fallido en la conversación." : null);
         }
         finally { Enviando = false; }
     }

@@ -378,4 +378,44 @@ public static class MigracionesPlataforma
             new("DatosContacto", "WhatsApp", "Móvil con WhatsApp cuyo titular ha aceptado recibir mensajes de la sociedad por WhatsApp; la casilla la marca el operador."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 3 (integraciones/whatsapp 2026-12-27): mensajes recibidos recogidos del intermediario de AWS, con la reserva a la que se
+    /// asignan, si ya se han visto, el nombre de perfil del cliente y la clave del fichero en el bucket; y la fecha de la última recogida de cada
+    /// conexión. Solo añade; los mensajes ya enviados quedan como vistos.
+    /// </summary>
+    public static Migracion RecepcionWhatsApp { get; } = new(
+        "20261227_1130_RECEPCION_WHATSAPP", 261227113,
+        "WhatsApp: mensajes recibidos, asignación a reservas, no leídos y última recogida del intermediario.",
+        "integraciones/whatsapp",
+        new AnadirColumna("MensajesWhatsApp", "IdVentaPorFacturar", "LONG CONSTRAINT FK_MensajesWhatsApp_Reserva REFERENCES VentasPorFacturar (IdVentaPorFacturar)"),
+        new AnadirColumnaObligatoria("MensajesWhatsApp", "Visto", "YESNO", "True"),
+        // Access añade un sí/no nuevo a No en las filas que ya hay: los mensajes de antes (los enviados de la entrega 2) se marcan como vistos.
+        new PasoDatos("Marcar como vistos los mensajes de WhatsApp anteriores a la recepción",
+            "UPDATE MensajesWhatsApp SET Visto = True WHERE Visto = False AND ClaveAlmacen IS NULL",
+            async (s, _) => !s.LeerEsquema().ExisteColumna("MensajesWhatsApp", "ClaveAlmacen")
+                ? Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM MensajesWhatsApp WHERE Visto = False") ?? 0) == 0
+                : Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM MensajesWhatsApp WHERE Visto = False AND ClaveAlmacen IS NULL") ?? 0) == 0,
+            async (s, _) => await s.EjecutarAsync(s.LeerEsquema().ExisteColumna("MensajesWhatsApp", "ClaveAlmacen")
+                ? "UPDATE MensajesWhatsApp SET Visto = True WHERE Visto = False AND ClaveAlmacen IS NULL"
+                : "UPDATE MensajesWhatsApp SET Visto = True WHERE Visto = False")),
+        new AnadirColumna("MensajesWhatsApp", "FechaVisto", "DATETIME"),
+        new AnadirColumna("MensajesWhatsApp", "NombrePerfil", "TEXT(255)"),
+        new AnadirColumna("MensajesWhatsApp", "ClaveAlmacen", "TEXT(255)"),
+        new AnadirColumna("MensajesWhatsApp", "Fichero", "TEXT(255)"),
+        new CrearIndice("MensajesWhatsApp", "IX_MensajesWhatsApp_Clave", "CREATE INDEX IX_MensajesWhatsApp_Clave ON MensajesWhatsApp (ClaveAlmacen)"),
+        new CrearIndice("MensajesWhatsApp", "IX_MensajesWhatsApp_Visto", "CREATE INDEX IX_MensajesWhatsApp_Visto ON MensajesWhatsApp (IdSociedad, Visto)"),
+        new AnadirColumna("ConexionesWhatsApp", "UltimaRecogida", "DATETIME"))
+    {
+        Descripciones =
+        [
+            new("MensajesWhatsApp", "IdVentaPorFacturar", "Reserva a la que se asigna el mensaje (por el móvil del titular o a mano desde «Sin asignar»); vacía si es de un tercero o no se ha asignado."),
+            new("MensajesWhatsApp", "Visto", "El operador ya ha visto el mensaje recibido; los enviados nacen vistos. Los no vistos salen en el aviso de Inicio y en negrita en la pantalla de WhatsApp."),
+            new("MensajesWhatsApp", "FechaVisto", "Cuándo se abrió la conversación con el mensaje recibido."),
+            new("MensajesWhatsApp", "NombrePerfil", "Nombre que el cliente tiene puesto en su perfil de WhatsApp, tal como lo manda Meta."),
+            new("MensajesWhatsApp", "ClaveAlmacen", "Fichero JSON del mensaje recibido en el bucket del intermediario: con ella no se recoge dos veces."),
+            new("MensajesWhatsApp", "Fichero", "Fichero adjunto del mensaje recibido (documento, imagen, audio o vídeo) en el bucket del intermediario."),
+            new("ConexionesWhatsApp", "UltimaRecogida", "Cuándo se recogieron por última vez los mensajes recibidos del intermediario."),
+        ],
+    };
 }

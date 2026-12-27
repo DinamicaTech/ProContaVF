@@ -1,3 +1,4 @@
+using System.IO;
 using ProConta.Datos.Persistencia;
 using System.Windows;
 using ProConta.Nucleo.Resultados;
@@ -14,6 +15,12 @@ public interface IDialogosWhatsApp : IDialogosBase
 {
     /// <summary>La ventana «Enviar WhatsApp…»; true si se ha enviado.</summary>
     bool Enviar(EnviarWhatsAppVM envio);
+
+    /// <summary>Elegir una reserva para asignarle una conversación; null si se cancela.</summary>
+    ReservaWhatsApp? ElegirReserva(string titulo, IReadOnlyList<ReservaWhatsApp> reservas);
+
+    /// <summary>Abre un fichero con el programa que tenga asociado Windows.</summary>
+    void AbrirFichero(string ruta);
 }
 
 /// <summary>
@@ -24,6 +31,17 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
 {
     private readonly List<WeakReference<PanelWhatsAppVM>> _paneles = [];
     private (bool Disponible, DateTime Cuando)? _disponible;
+
+    /// <summary>Elegir un tercero con el buscador común («Buscar tercero»): su id y el nombre a enseñar; null si se cancela.</summary>
+    public Func<string, (int Id, string Nombre)?>? ElegirTercero { get; set; }
+
+    /// <summary>Abre la ficha del tercero (en su pestaña WhatsApp).</summary>
+    public Action<int>? AbrirFichaTercero { get; set; }
+
+    /// <summary>Han llegado mensajes o se ha visto una conversación: la pantalla de WhatsApp y el aviso de Inicio se vuelven a leer.</summary>
+    public event EventHandler? Cambiado;
+
+    internal void AvisarCambio() => Cambiado?.Invoke(this, EventArgs.Empty);
 
     internal ContextoWhatsApp Contexto => contexto;
     internal IDialogosWhatsApp Dialogos => dialogos;
@@ -37,6 +55,28 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
         catch { si = false; }
         _disponible = (si, DateTime.Now);
         return si;
+    }
+
+    private PantallaWhatsAppVM? _pantalla;
+
+    /// <summary>Abre (o activa) la pantalla de WhatsApp, con la conversación de ese móvil elegida si se da; recoge del intermediario al abrir.</summary>
+    public void AbrirPantalla(ProConta.UI.Base.Contenedor.IAnfitrionPestanas anfitrion, FiltroConversaciones? filtro = null)
+    {
+        if (_pantalla is null)
+        {
+            _pantalla = new PantallaWhatsAppVM(this, () => _pantalla = null);
+            anfitrion.Abrir(_pantalla);
+        }
+        else anfitrion.Activar(_pantalla);
+        if (filtro is { } f) _pantalla.Filtro = f;
+        _ = _pantalla.CargarAsync(recoger: true);
+    }
+
+    /// <summary>Mensajes sin leer de la sociedad (para el aviso de Inicio y el menú); 0 si falla.</summary>
+    public async Task<int> NoVistosAsync()
+    {
+        try { return await contexto.Servicio.NoVistosAsync(contexto.IdSociedad); }
+        catch { return 0; }
     }
 
     /// <summary>La pestaña WhatsApp de un tercero.</summary>
@@ -91,9 +131,94 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
         return true;
     }
 
-    /// <summary>Vuelve a leer las pestañas abiertas de ese tercero.</summary>
-    internal async Task RefrescarAsync(int idTercero)
+    /// <summary>
+    /// «Enviar plantilla…» a un móvil desde la pantalla de WhatsApp (de un tercero, de una reserva o sin asignar): no hace falta la casilla WhatsApp
+    /// porque es el móvil que ha escrito.
+    /// </summary>
+    public async Task<bool> EnviarAMovilAsync(string movil, string nombre, int? idTercero)
     {
+        try
+        {
+            var plantillas = await contexto.Servicio.PlantillasAsync(contexto.IdSociedad);
+            if (plantillas.Count == 0)
+            {
+                var leidas = await contexto.Servicio.ActualizarPlantillasAsync(contexto.IdSociedad);
+                if (!leidas.EsCorrecto) { dialogos.MostrarErrores("Enviar WhatsApp", leidas.Errores, "No hay plantillas guardadas y no he podido leerlas de Meta."); return false; }
+                plantillas = leidas.Valor;
+            }
+            var vm = new EnviarWhatsAppVM(this, idTercero, nombre, [new MovilWhatsApp(movil, ConversacionWhatsApp.MovilVisible(movil), null)], plantillas, movil);
+            if (!dialogos.Enviar(vm)) return false;
+            contexto.Avisar($"WhatsApp enviado a {ConversacionWhatsApp.MovilVisible(movil)} ({vm.PlantillaElegida?.Nombre}).");
+            await RefrescarAsync(idTercero);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            dialogos.MostrarErrores("Enviar WhatsApp", [ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorInesperado", "No he podido preparar el envío del WhatsApp.",
+                "Ha fallado la lectura de las plantillas guardadas.", "Vuelve a pulsar «Enviar plantilla…»; si sigue, copia este mensaje para consultarlo.")]);
+            return false;
+        }
+    }
+
+    /// <summary>Descarga del intermediario el fichero de un mensaje recibido a una carpeta temporal y lo abre.</summary>
+    internal void AbrirFichero(MensajeWhatsApp m) => _ = AbrirFicheroAsync(m);
+
+    private async Task AbrirFicheroAsync(MensajeWhatsApp m)
+    {
+        if (m.Fichero is not { Length: > 0 } clave) return;
+        try
+        {
+            var r = await contexto.Servicio.DescargarFicheroAsync(contexto.IdSociedad, clave);
+            if (!r.EsCorrecto) { dialogos.MostrarErrores("Abrir el fichero de WhatsApp", r.Errores); return; }
+            var nombre = NombreFichero(m, clave);
+            var carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF", "WhatsApp");
+            Directory.CreateDirectory(carpeta);
+            var ruta = Path.Combine(carpeta, nombre);
+            await File.WriteAllBytesAsync(ruta, r.Valor);
+            dialogos.AbrirFichero(ruta);
+        }
+        catch (Exception ex)
+        {
+            dialogos.MostrarErrores("Abrir el fichero de WhatsApp", [ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorFichero", "No he podido abrir el fichero que ha mandado el cliente.",
+                "Ha fallado la descarga o no hay programa para abrirlo.", "Vuelve a pulsar «Abrir»; si sigue, copia este mensaje para consultarlo.")]);
+        }
+    }
+
+    /// <summary>El nombre del documento si lo trae («[Documento] factura.pdf»); si no, el del fichero del bucket.</summary>
+    internal static string NombreFichero(MensajeWhatsApp m, string clave)
+    {
+        var nombre = m.Texto.StartsWith("[Documento] ", StringComparison.Ordinal) ? m.Texto["[Documento] ".Length..].Split('\n')[0].Trim() : Path.GetFileName(clave);
+        foreach (var c in Path.GetInvalidFileNameChars()) nombre = nombre.Replace(c, '_');
+        if (string.IsNullOrWhiteSpace(Path.GetExtension(nombre)) && Path.GetExtension(clave) is { Length: > 0 } ext) nombre += ext;
+        return $"{m.Fecha:yyyyMMdd-HHmmss}-{nombre}";
+    }
+
+    /// <summary>Recoge del intermediario mensajes y estados sin decir nada si falla (lo hace el reloj de la ventana); true si ha llegado algo.</summary>
+    public async Task<bool> RecogerEnSegundoPlanAsync()
+    {
+        try
+        {
+            if (!await DisponibleAsync()) return false;
+            var r = await contexto.Servicio.RecogerAsync(contexto.IdSociedad);
+            if (!r.EsCorrecto || r.Valor.Nuevos + r.Valor.Estados == 0) return false;
+            if (r.Valor.Nuevos > 0) contexto.Avisar(r.Valor.Nuevos == 1 ? "Ha llegado un WhatsApp nuevo." : $"Han llegado {r.Valor.Nuevos} WhatsApp nuevos.");
+            AvisarCambio();
+            List<PanelWhatsAppVM> vivos;
+            lock (_paneles) vivos = _paneles.Select(w => w.TryGetTarget(out var p) ? p : null).OfType<PanelWhatsAppVM>().ToList();
+            foreach (var p in vivos) await p.CargarAsync(conEstados: false);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Vuelve a leer las pestañas abiertas de ese tercero y la pantalla de WhatsApp.</summary>
+    internal async Task RefrescarAsync(int? idTercero)
+    {
+        AvisarCambio();
+        if (idTercero is null) return;
         List<PanelWhatsAppVM> vivos;
         lock (_paneles)
         {

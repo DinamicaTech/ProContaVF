@@ -46,6 +46,29 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
     public Task<ProConta.Facturacion.Ventas.SaludCerradurasNuki?> CerradurasNukiAsync(string idSociedad, CancellationToken c = default) =>
         ProConta.Facturacion.Ventas.ServicioCerradurasNuki.SaludAsync(bd, idSociedad, DateTime.Now, c);
 
+    /// <summary>
+    /// Conversaciones con mensajes recibidos sin ver, de la que tiene el más reciente a la más antigua. Null sin la conexión de WhatsApp activa o
+    /// en una BD anterior a la recepción (esquema 144).
+    /// </summary>
+    public Task<IReadOnlyList<WhatsAppSinLeer>?> WhatsAppSinLeerAsync(string idSociedad, CancellationToken c = default) =>
+        bd.EjecutarAsync<IReadOnlyList<WhatsAppSinLeer>?>(async s =>
+        {
+            var esquema = s.LeerEsquema();
+            if (!esquema.ExisteTabla("ConexionesWhatsApp") || !esquema.ExisteColumna("MensajesWhatsApp", "Visto")) return null;
+            if (await s.EscalarAsync("SELECT COUNT(*) FROM ConexionesWhatsApp WHERE IdSociedad = ? AND Activa = True", idSociedad) is not { } n || Convert.ToInt32(n, CultureInfo.InvariantCulture) == 0)
+                return null;
+            var filas = await s.ConsultarAsync(
+                "SELECT m.Movil, m.IdTercero, m.IdVentaPorFacturar, m.NombrePerfil, m.FechaMensaje, t.Nombre AS NombreTercero, v.Titular " +
+                "FROM (MensajesWhatsApp AS m LEFT JOIN Terceros AS t ON t.IdTercero = m.IdTercero) LEFT JOIN VentasPorFacturar AS v ON v.IdVentaPorFacturar = m.IdVentaPorFacturar " +
+                "WHERE m.IdSociedad = ? AND m.Visto = False AND m.Sentido = 'Recibido' ORDER BY m.FechaMensaje DESC",
+                f => (Movil: f.Texto("Movil") ?? "", Tercero: f.Texto("NombreTercero"), Titular: f.Texto("Titular"), Perfil: f.Texto("NombrePerfil"),
+                    Asignado: f.EnteroNulo("IdTercero") is not null || f.EnteroNulo("IdVentaPorFacturar") is not null), idSociedad);
+            return filas.GroupBy(x => x.Movil)
+                .Select(g => new WhatsAppSinLeer(g.Select(x => x.Tercero ?? x.Titular).FirstOrDefault(x => x is not null) ?? g.Select(x => x.Perfil).FirstOrDefault(x => x is not null) ?? "+" + g.Key,
+                    g.Count(), !g.Any(x => x.Asignado)))
+                .ToList();
+        }, c);
+
     public Task<(ProConta.Facturacion.Ventas.SemestreTuristico Semestre, int SinPersonas)> ImpuestoTuristicoSinPersonasAsync(string idSociedad, DateTime hoy, CancellationToken c = default) =>
         new ProConta.Facturacion.Ventas.ServicioImpuestoTuristico(bd, reloj: new RelojFijoSalud(hoy)).SinPersonasAsync(idSociedad);
 
