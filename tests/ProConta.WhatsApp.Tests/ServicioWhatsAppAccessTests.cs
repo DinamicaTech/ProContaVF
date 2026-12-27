@@ -30,6 +30,8 @@ public sealed class ServicioWhatsAppAccessTests : IDisposable
 
         public Task<string> LeerAsync(string bucket, string clave, CancellationToken ct = default) => Task.FromResult(Ficheros[clave]);
 
+        public Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default) => Task.FromResult(System.Text.Encoding.UTF8.GetBytes(Ficheros[clave]));
+
         public Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default)
         {
             Borrados.AddRange(claves);
@@ -126,6 +128,119 @@ public sealed class ServicioWhatsAppAccessTests : IDisposable
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1798358460).LocalDateTime, m.FechaEstado);
         Assert.Equal(2, almacen.Borrados.Count);
         Assert.Contains("estados/1000001/2026/12/wamid.OTRO-read.json", almacen.Ficheros.Keys);
+    }
+
+    private static string Entrante(string id, string de, long segundos, string mensaje, string? perfil = "Ana P.", string? fichero = null) =>
+        "{\"recibido\":\"2026-12-27T10:00:00Z\",\"metadata\":{\"phone_number_id\":\"1000001\"},\"contacts\":[{\"profile\":{\"name\":\"" + perfil + "\"},\"wa_id\":\"" + de + "\"}]," +
+        "\"message\":{\"from\":\"" + de + "\",\"id\":\"" + id + "\",\"timestamp\":\"" + segundos + "\"," + mensaje.Replace('\'', '"') + "}" +
+        (fichero is null ? "" : ",\"fichero\":\"" + fichero + "\"") + "}";
+
+    private (ServicioWhatsApp Servicio, AlmacenFalso Almacen, MetaFalsa Meta) Servicio(Datos.Persistencia.IBaseDatos bd, DateTime ahora)
+    {
+        var almacen = new AlmacenFalso();
+        var meta = new MetaFalsa((_, _) => (HttpStatusCode.OK, """{"messages":[{"id":"wamid.RESPUESTA"}]}"""));
+        return (new ServicioWhatsApp(bd, new ClienteWhatsApp(new HttpClient(meta)),
+            _ => Task.FromResult<CredencialesAwsWhatsApp?>(new CredencialesAwsWhatsApp("eu-west-1", "clave-de-prueba", "secreto-de-prueba")), (_, _) => almacen, () => ahora), almacen, meta);
+    }
+
+    private static async Task<int> ReservaAsync(Datos.Persistencia.IBaseDatos bd, DateTime entrada, string telefono, string titular)
+    {
+        await bd.EjecutarAsync(async s =>
+        {
+            if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM OrigenesVenta WHERE IdSociedad = ?", Sociedad)) == 0)
+                await s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, EsDirecta, Activo) VALUES (?, 'AIRBNB', 'Airbnb', False, True)", Sociedad);
+            var origen = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
+            await s.EjecutarAsync(
+                "INSERT INTO VentasPorFacturar (IdSociedad, IdOrigenVenta, FechaReferencia, FechaFin, Cantidad, Importe, Anulada, FacturadaFuera, Fuente, Referencia, Titular, TelefonoTitular, FechaAlta, Version) " +
+                "VALUES (?, ?, ?, ?, 2, 300, False, False, 'AVAIBOOK', ?, ?, ?, ?, 0)",
+                Sociedad, origen, entrada, entrada.AddDays(2), $"HM{entrada:MMdd}", titular, telefono, new DateTime(2026, 12, 1));
+            return 0;
+        });
+        return Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT MAX(IdVentaPorFacturar) FROM VentasPorFacturar")));
+    }
+
+    [Fact]
+    public async Task Recoge_los_mensajes_recibidos_y_los_asigna_por_el_numero()
+    {
+        var (bd, id) = await PrepararAsync();
+        var ahora = new DateTime(2026, 12, 27, 12, 0, 0);
+        var reserva = await ReservaAsync(bd, new DateTime(2026, 12, 28), "+44 7700 900123", "John Sample");
+        var (servicio, almacen, _) = Servicio(bd, ahora);
+        var t = new DateTimeOffset(new DateTime(2026, 12, 27, 11, 0, 0)).ToUnixTimeSeconds();
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.A.json"] = Entrante("wamid.A", "34600000001", t, "'type':'text','text':{'body':'Hola, ¿me mandáis la factura?'}");
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.B.json"] = Entrante("wamid.B", "447700900123", t + 60, "'type':'text','text':{'body':'What time is check-in?'}", "John");
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.C.json"] = Entrante("wamid.C", "34611111111", t + 120,
+            "'type':'document','document':{'id':'9','mime_type':'application/pdf','filename':'dni.pdf','caption':'Mi DNI'}", "Desconocido",
+            "entrantes/1000001/2026/12/wamid.C.pdf");
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.C.pdf"] = "%PDF";
+        almacen.Ficheros["entrantes/9999999/2026/12/wamid.Z.json"] = Entrante("wamid.Z", "34600000001", t, "'type':'text','text':{'body':'De otro número'}");
+
+        var r = await servicio.RecogerAsync(Sociedad);
+        Assert.True(r.EsCorrecto, r.Errores.FirstOrDefault()?.Mensaje);
+        Assert.Equal(3, r.Valor.Nuevos);
+        Assert.Empty(almacen.Borrados);
+
+        var delTercero = Assert.Single(await servicio.MensajesDeTerceroAsync(Sociedad, id));
+        Assert.Equal("Hola, ¿me mandáis la factura?", delTercero.Texto);
+        Assert.False(delTercero.Enviado);
+        Assert.False(delTercero.Visto);
+        Assert.Equal("Ana P.", delTercero.NombrePerfil);
+
+        var conversaciones = await servicio.ConversacionesAsync(Sociedad);
+        Assert.Equal(3, conversaciones.Count);
+        Assert.Equal("34611111111", conversaciones[0].Movil);
+        Assert.True(conversaciones[0].SinAsignar);
+        Assert.Equal("Desconocido", conversaciones[0].Nombre);
+        Assert.Equal("[Documento] dni.pdf\nMi DNI", conversaciones[0].UltimoTexto);
+        var huesped = conversaciones.Single(c => c.Movil == "447700900123");
+        Assert.Equal(reserva, huesped.IdReserva);
+        Assert.Equal("John Sample", huesped.Nombre);
+        Assert.Equal(3, await servicio.NoVistosAsync(Sociedad));
+
+        // Una segunda recogida no repite nada.
+        Assert.Equal(0, (await servicio.RecogerAsync(Sociedad)).Valor.Nuevos);
+
+        // El documento se descarga del bucket.
+        var doc = (await servicio.MensajesDeMovilAsync(Sociedad, "34611111111")).Single();
+        Assert.Equal("%PDF", System.Text.Encoding.UTF8.GetString((await servicio.DescargarFicheroAsync(Sociedad, doc.Fichero!)).Valor));
+
+        // Asignado a mano, el siguiente mensaje de ese móvil va al mismo tercero.
+        await servicio.AsignarAsync(Sociedad, "34611111111", id, null);
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.D.json"] = Entrante("wamid.D", "34611111111", t + 300, "'type':'text','text':{'body':'¿Lo tenéis?'}");
+        Assert.Equal(1, (await servicio.RecogerAsync(Sociedad)).Valor.Nuevos);
+        Assert.Equal(3, (await servicio.MensajesDeTerceroAsync(Sociedad, id)).Count);
+
+        await servicio.MarcarVistosAsync(Sociedad, "34611111111");
+        Assert.Equal(2, await servicio.NoVistosAsync(Sociedad));
+    }
+
+    [Fact]
+    public async Task El_texto_libre_solo_sale_dentro_de_las_24_horas()
+    {
+        var (bd, id) = await PrepararAsync();
+        var t = new DateTime(2026, 12, 27, 9, 0, 0);
+        var (servicio, almacen, meta) = Servicio(bd, t.AddHours(25));
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.A.json"] = Entrante("wamid.A", "34600000001", new DateTimeOffset(t).ToUnixTimeSeconds(),
+            "'type':'text','text':{'body':'Hola'}");
+        Assert.True((await servicio.RecogerAsync(Sociedad)).EsCorrecto);
+
+        var tarde = await servicio.EnviarTextoAsync(Sociedad, "34600000001", "Buenos días", "Pruebas");
+        Assert.Equal("WhatsApp.VentanaCerrada", tarde.Errores[0].Codigo);
+        Assert.Empty(meta.Peticiones);
+
+        var (aTiempo, _, meta2) = Servicio(bd, t.AddHours(2));
+        var r = await aTiempo.EnviarTextoAsync(Sociedad, "34600000001", "Buenos días, ahora te la mando.", "Pruebas");
+        Assert.True(r.EsCorrecto, r.Errores.FirstOrDefault()?.Mensaje);
+        var cuerpo = meta2.Peticiones[0].Cuerpo!;
+        Assert.Contains("\"type\":\"text\"", cuerpo);
+        Assert.Contains("Buenos días, ahora te la mando.", System.Text.RegularExpressions.Regex.Unescape(cuerpo));
+        var enviados = (await servicio.MensajesDeTerceroAsync(Sociedad, id)).Where(m => m.Enviado).ToList();
+        Assert.Equal("wamid.RESPUESTA", Assert.Single(enviados).IdMeta);
+        Assert.True(enviados[0].Visto);
+        var conversacion = Assert.Single(await servicio.ConversacionesAsync(Sociedad));
+        Assert.Equal("Buenos días, ahora te la mando.", conversacion.UltimoTexto);
+        Assert.True(conversacion.UltimoEnviado);
+        Assert.Equal(0, conversacion.NoVistos - 1);
     }
 
     [Fact]

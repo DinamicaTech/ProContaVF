@@ -14,6 +14,7 @@ public interface IAlmacenWhatsApp
 {
     Task<IReadOnlyList<string>> ListarAsync(string bucket, string prefijo, CancellationToken ct = default);
     Task<string> LeerAsync(string bucket, string clave, CancellationToken ct = default);
+    Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default);
     Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default);
 }
 
@@ -47,6 +48,15 @@ public sealed class AlmacenWhatsAppS3(CredencialesAwsWhatsApp credenciales, stri
         return await lector.ReadToEndAsync(ct);
     }
 
+    public async Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default)
+    {
+        using var s3 = Cliente();
+        using var r = await s3.GetObjectAsync(bucket, clave, ct);
+        using var copia = new MemoryStream();
+        await r.ResponseStream.CopyToAsync(copia, ct);
+        return copia.ToArray();
+    }
+
     public async Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default)
     {
         using var s3 = Cliente();
@@ -69,7 +79,7 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     Func<CredencialesAwsWhatsApp, string, IAlmacenWhatsApp>? almacen = null, Func<DateTime>? reloj = null)
 {
     private const string Titulo = "WhatsApp";
-    private DateTime Ahora => (reloj ?? (() => DateTime.Now))();
+    public DateTime Ahora => (reloj ?? (() => DateTime.Now))();
 
     public Task<ConexionWhatsApp?> ConexionAsync(string idSociedad) => bd.EjecutarAsync(s => RepositorioWhatsApp.ConexionAsync(s, idSociedad));
 
@@ -79,6 +89,30 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
 
     public Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeTerceroAsync(string idSociedad, int idTercero) =>
         bd.EjecutarAsync(s => RepositorioWhatsApp.MensajesDeTerceroAsync(s, idSociedad, idTercero));
+
+    public Task<IReadOnlyList<ConversacionWhatsApp>> ConversacionesAsync(string idSociedad) =>
+        bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.ConversacionesAsync(s, idSociedad));
+
+    public Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeMovilAsync(string idSociedad, string movil) =>
+        bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.MensajesDeMovilAsync(s, idSociedad, movil));
+
+    public Task<DateTime?> UltimoRecibidoAsync(string idSociedad, string movil) =>
+        bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.UltimoRecibidoAsync(s, idSociedad, movil));
+
+    public Task<int> NoVistosAsync(string idSociedad) => bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.NoVistosAsync(s, idSociedad));
+
+    public Task MarcarVistosAsync(string idSociedad, string movil) =>
+        bd.EnTransaccionAsync(async s => { await RepositorioRecepcionWhatsApp.MarcarVistosAsync(s, idSociedad, movil, Ahora); return true; });
+
+    /// <summary>Asigna la conversación de un móvil a un tercero o a una reserva (o la deja sin asignar si los dos son null).</summary>
+    public Task AsignarAsync(string idSociedad, string movil, int? idTercero, int? idReserva) =>
+        bd.EnTransaccionAsync(async s => { await RepositorioRecepcionWhatsApp.AsignarAsync(s, idSociedad, movil, idTercero, idTercero is null ? idReserva : null); return true; });
+
+    /// <summary>Reservas con entrada desde dos meses antes hasta dos meses después de hoy (las que se ofrecen al asignar a mano).</summary>
+    public Task<IReadOnlyList<ReservaWhatsApp>> ReservasCercanasAsync(string idSociedad) =>
+        bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.ReservasEntreAsync(s, idSociedad, Ahora.Date.AddMonths(-2), Ahora.Date.AddMonths(2)));
+
+    public Task<ReservaWhatsApp?> ReservaAsync(int id) => bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.ReservaAsync(s, id));
 
     /// <summary>Lee de Meta todas las plantillas de la cuenta y sustituye las guardadas. Devuelve cuántas hay aprobadas.</summary>
     public async Task<Resultado<IReadOnlyList<PlantillaWhatsApp>>> ActualizarPlantillasAsync(string idSociedad, CancellationToken ct = default)
@@ -121,6 +155,12 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         var mensaje = new MensajeWhatsApp(0, idTercero, destino, true, "Plantilla", plantilla.Nombre, plantilla.Idioma, texto,
             envio.EsCorrecto ? envio.Valor : null, envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido,
             envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora, envio.EsCorrecto ? null : ahora, operador);
+        if (idTercero is null)
+        {
+            // Desde la pantalla de WhatsApp, a un móvil sin tercero: va con la conversación (su reserva o su tercero, si ya está asignada).
+            var asignaciones = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.AsignacionesAsync(s, idSociedad));
+            if (asignaciones.TryGetValue(destino, out var a)) mensaje = mensaje with { IdTercero = a.IdTercero, IdReserva = a.IdTercero is null ? a.IdReserva : null };
+        }
         var id = await bd.EnTransaccionAsync(s => RepositorioWhatsApp.InsertarAsync(s, idSociedad, mensaje, valores));
         return envio.EsCorrecto ? Resultado<MensajeWhatsApp>.Correcto(mensaje with { Id = id }) : Resultado<MensajeWhatsApp>.Fallo(envio.Errores);
     }
@@ -131,16 +171,10 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     /// </summary>
     public async Task<Resultado<ResultadoEstados>> ActualizarEstadosAsync(string idSociedad, CancellationToken ct = default)
     {
-        var c = await ConexionAsync(idSociedad);
-        if (c is null || !c.Activa || string.IsNullOrWhiteSpace(c.IdNumero)) return Resultado<ResultadoEstados>.Correcto(new ResultadoEstados(0, 0));
-        if (!c.TieneIntermediario)
-            return Resultado<ResultadoEstados>.Fallo(new Error("WhatsApp.SinIntermediario", "No puedo saber si los WhatsApp han llegado: el intermediario de AWS no está instalado.", Titulo,
-                "Los avisos de entregado y leído los recibe el intermediario.", "Instálalo con «Instalar o actualizar en AWS» en Configuración › Parámetros y tablas › Integraciones › «WhatsApp»."));
-        if (credencialesAws is null || await credencialesAws(idSociedad) is not { } credenciales)
-            return Resultado<ResultadoEstados>.Fallo(new Error("WhatsApp.SinClavesAws", "No puedo leer los avisos de entrega: faltan las claves de AWS de la sociedad.", Titulo,
-                "Los avisos están en el bucket del intermediario, en AWS.", "Revisa las claves en Configuración › Parámetros y tablas › Integraciones › «AWS»."));
+        var (c, s3, sinAlmacen) = await AlmacenAsync(idSociedad, "saber si los WhatsApp han llegado");
+        if (sinAlmacen is not null) return Resultado<ResultadoEstados>.Fallo(sinAlmacen);
+        if (c is null || s3 is null) return Resultado<ResultadoEstados>.Correcto(new ResultadoEstados(0, 0));
         var bucket = c.BucketAws!;
-        var s3 = (almacen ?? ((k, r) => new AlmacenWhatsAppS3(k, r)))(credenciales, c.RegionAws!);
         try
         {
             var claves = await s3.ListarAsync(bucket, $"estados/{c.IdNumero!.Trim()}/", ct);
@@ -162,19 +196,145 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
             if (aplicados.Count > 0) await s3.BorrarAsync(bucket, aplicados, ct);
             return Resultado<ResultadoEstados>.Correcto(new ResultadoEstados(avisos.Count, actualizados));
         }
-        catch (AmazonServiceException e)
+        catch (Exception e) when (ErrorAws(e, "los avisos de entrega") is { } error)
         {
-            var permiso = e.StatusCode == System.Net.HttpStatusCode.Forbidden || e.ErrorCode is "AccessDenied";
-            return Resultado<ResultadoEstados>.Fallo(new Error("WhatsApp.BucketNoAccesible", "No he podido leer los avisos de entrega del bucket del intermediario.", Titulo,
-                permiso ? "El usuario de AWS del programa no tiene permiso sobre el bucket." : "AWS ha devuelto un error.",
-                permiso ? "Añade la política ProContaWhatsApp que se explica en la pestaña «Intermediario en AWS» de la ficha de WhatsApp."
-                        : "Vuelve a probar en un momento; si sigue, copia este mensaje para consultarlo.", e.Message));
+            return Resultado<ResultadoEstados>.Fallo(error);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or AmazonClientException)
+    }
+
+    /// <summary>
+    /// La conexión y el bucket del intermediario. Sin conexión activa con número devuelve (null, null, null): no hay nada que recoger y no es un
+    /// error. Sin intermediario o sin claves de AWS, el error que lo explica.
+    /// </summary>
+    private async Task<(ConexionWhatsApp? Conexion, IAlmacenWhatsApp? Almacen, Error? Error)> AlmacenAsync(string idSociedad, string para)
+    {
+        var c = await ConexionAsync(idSociedad);
+        if (c is null || !c.Activa || string.IsNullOrWhiteSpace(c.IdNumero)) return (null, null, null);
+        if (!c.TieneIntermediario)
+            return (c, null, new Error("WhatsApp.SinIntermediario", $"No puedo {para}: el intermediario de AWS no está instalado.", Titulo,
+                "Los mensajes del cliente y los avisos de entregado y leído los recibe el intermediario.",
+                "Instálalo con «Instalar o actualizar en AWS» en Configuración › Parámetros y tablas › Integraciones › «WhatsApp»."));
+        if (credencialesAws is null || await credencialesAws(idSociedad) is not { } credenciales)
+            return (c, null, new Error("WhatsApp.SinClavesAws", $"No puedo {para}: faltan las claves de AWS de la sociedad.", Titulo,
+                "Los mensajes y los avisos están en el bucket del intermediario, en AWS.", "Revisa las claves en Configuración › Parámetros y tablas › Integraciones › «AWS»."));
+        return (c, (almacen ?? ((k, r) => new AlmacenWhatsAppS3(k, r)))(credenciales, c.RegionAws!), null);
+    }
+
+    private static Error? ErrorAws(Exception e, string que) => e switch
+    {
+        AmazonServiceException a when a.StatusCode == System.Net.HttpStatusCode.Forbidden || a.ErrorCode is "AccessDenied" =>
+            new Error("WhatsApp.BucketNoAccesible", $"No he podido leer {que} del bucket del intermediario.", Titulo, "El usuario de AWS del programa no tiene permiso sobre el bucket.",
+                "Añade la política ProContaWhatsApp que se explica en la pestaña «Intermediario en AWS» de la ficha de WhatsApp.", a.Message),
+        AmazonServiceException a => new Error("WhatsApp.BucketNoAccesible", $"No he podido leer {que} del bucket del intermediario.", Titulo, "AWS ha devuelto un error.",
+            "Vuelve a probar en un momento; si sigue, copia este mensaje para consultarlo.", a.Message),
+        HttpRequestException or TaskCanceledException or AmazonClientException =>
+            new Error("WhatsApp.SinConexionAws", $"No he podido llegar a AWS para leer {que}.", Titulo, "No hay conexión a internet o AWS no contesta.",
+                "Comprueba la conexión y vuelve a pulsar «Actualizar».", e.Message),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Recoge del intermediario los mensajes nuevos del cliente (entrantes/ de los meses desde la última recogida) y los avisos de estado. Cada
+    /// mensaje se asigna por el número (<see cref="AsignadorWhatsApp"/>) y nace sin ver. Los mensajes no se borran del bucket, para que otra copia
+    /// de la BD también los vea; el bucket los borra solo a los 90 días. No se recoge dos veces el mismo fichero ni el mismo mensaje.
+    /// </summary>
+    public async Task<Resultado<ResultadoRecogida>> RecogerAsync(string idSociedad, CancellationToken ct = default)
+    {
+        var (c, s3, sinAlmacen) = await AlmacenAsync(idSociedad, "recoger los WhatsApp recibidos");
+        if (sinAlmacen is not null) return Resultado<ResultadoRecogida>.Fallo(sinAlmacen);
+        if (c is null || s3 is null) return Resultado<ResultadoRecogida>.Correcto(new ResultadoRecogida(0, 0));
+        var bucket = c.BucketAws!;
+        var ahora = Ahora;
+        try
         {
-            return Resultado<ResultadoEstados>.Fallo(new Error("WhatsApp.SinConexionAws", "No he podido llegar a AWS para leer los avisos de entrega.", Titulo,
-                "No hay conexión a internet o AWS no contesta.", "Comprueba la conexión y vuelve a pulsar «Actualizar».", e.Message));
+            var ultima = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.UltimaRecogidaAsync(s, idSociedad));
+            var desde = (ultima?.AddDays(-2) ?? ahora.AddDays(-90)).Date;
+            var ya = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.ClavesRecogidasAsync(s, idSociedad, desde.AddDays(-40)));
+            var nuevas = new List<(string Clave, MensajeEntrante Mensaje)>();
+            for (var mes = new DateTime(desde.Year, desde.Month, 1); mes <= ahora; mes = mes.AddMonths(1))
+            {
+                var claves = await s3.ListarAsync(bucket, $"entrantes/{c.IdNumero!.Trim()}/{mes:yyyy}/{mes:MM}/", ct);
+                foreach (var clave in claves.Where(k => k.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !ya.Contains(k)))
+                    if (RepositorioRecepcionWhatsApp.Leer(await s3.LeerAsync(bucket, clave, ct)) is { } m) nuevas.Add((clave, m));
+            }
+            var insertados = await bd.EnTransaccionAsync(async s =>
+            {
+                var n = 0;
+                if (nuevas.Count > 0)
+                {
+                    var previas = await RepositorioRecepcionWhatsApp.AsignacionesAsync(s, idSociedad);
+                    var telefonos = await RepositorioRecepcionWhatsApp.TelefonosAsync(s);
+                    var reservas = await RepositorioRecepcionWhatsApp.ReservasConTelefonoAsync(s, idSociedad);
+                    foreach (var (clave, m) in nuevas.OrderBy(x => x.Mensaje.Fecha))
+                    {
+                        if (await RepositorioWhatsApp.MensajePorIdMetaAsync(s, idSociedad, m.IdMeta) is not null) continue;
+                        var (idTercero, idReserva) = AsignadorWhatsApp.Asignar(m.Movil, m.Fecha, previas, telefonos, reservas);
+                        await RepositorioWhatsApp.InsertarAsync(s, idSociedad, new MensajeWhatsApp(0, idTercero, m.Movil, false, m.Tipo, null, null, m.Texto, m.IdMeta,
+                            EstadoMensajeWhatsApp.Recibido, null, m.Fecha, null, null)
+                        { IdReserva = idReserva, Visto = false, NombrePerfil = m.NombrePerfil, Fichero = m.Fichero, ClaveAlmacen = clave }, null);
+                        if (idTercero is not null || idReserva is not null) previas[m.Movil] = (idTercero, idReserva);
+                        n++;
+                    }
+                }
+                await RepositorioRecepcionWhatsApp.FijarUltimaRecogidaAsync(s, idSociedad, ahora);
+                return n;
+            });
+            var estados = await ActualizarEstadosAsync(idSociedad, ct);
+            if (!estados.EsCorrecto) return Resultado<ResultadoRecogida>.Fallo(estados.Errores);
+            return Resultado<ResultadoRecogida>.Correcto(new ResultadoRecogida(insertados, estados.Valor.Actualizados));
         }
+        catch (Exception e) when (ErrorAws(e, "los WhatsApp recibidos") is { } error)
+        {
+            return Resultado<ResultadoRecogida>.Fallo(error);
+        }
+    }
+
+    /// <summary>Descarga del bucket el fichero adjunto de un mensaje recibido.</summary>
+    public async Task<Resultado<byte[]>> DescargarFicheroAsync(string idSociedad, string clave, CancellationToken ct = default)
+    {
+        var (c, s3, sinAlmacen) = await AlmacenAsync(idSociedad, "abrir el fichero");
+        if (sinAlmacen is not null) return Resultado<byte[]>.Fallo(sinAlmacen);
+        if (c is null || s3 is null) return Resultado<byte[]>.Fallo(RepositorioWhatsApp.MotivoSinEnvio(c)!);
+        try
+        {
+            return Resultado<byte[]>.Correcto(await s3.DescargarAsync(c.BucketAws!, clave, ct));
+        }
+        catch (Exception e) when (ErrorAws(e, "el fichero") is { } error)
+        {
+            return Resultado<byte[]>.Fallo(error.Codigo == "WhatsApp.BucketNoAccesible" && e is AmazonS3Exception { StatusCode: System.Net.HttpStatusCode.NotFound }
+                ? new Error("WhatsApp.FicheroBorrado", "El fichero ya no está en el bucket del intermediario.", Titulo,
+                    "El intermediario borra los ficheros a los 90 días, o no se pudo descargar de Meta al recibirlo.", "Pide al cliente que te lo vuelva a mandar.")
+                : error);
+        }
+    }
+
+    /// <summary>
+    /// Envía un texto libre a un móvil si está abierta la ventana de 24 horas desde el último mensaje del cliente, y lo apunta en el historial
+    /// (también si Meta lo rechaza, como fallido). Se asigna como el resto de la conversación.
+    /// </summary>
+    public async Task<Resultado<MensajeWhatsApp>> EnviarTextoAsync(string idSociedad, string movil, string texto, string operador, CancellationToken ct = default)
+    {
+        var c = await ConexionAsync(idSociedad);
+        if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<MensajeWhatsApp>.Fallo(motivo);
+        texto = (texto ?? "").Trim();
+        if (texto.Length == 0)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.TextoVacio", "Escribe el mensaje antes de enviarlo.", Titulo, "El mensaje está vacío.", "Escribe el texto en la caja de abajo."));
+        if (texto.Length > 4096)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.TextoLargo", $"El mensaje tiene {texto.Length} caracteres y WhatsApp admite 4096.", Titulo,
+                "Meta rechaza los textos de más de 4096 caracteres.", "Acórtalo o pártelo en dos mensajes."));
+        var ultimo = await UltimoRecibidoAsync(idSociedad, movil);
+        if (Ventana24h.Restante(ultimo, Ahora) is null)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.VentanaCerrada", Ventana24h.Texto(ultimo, Ahora), Titulo,
+                "WhatsApp solo deja escribir texto libre hasta 24 horas después del último mensaje del cliente.", "Pulsa «Enviar plantilla…» y elige una plantilla aprobada."));
+        var asignacion = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.AsignacionesAsync(s, idSociedad));
+        asignacion.TryGetValue(movil, out var a);
+        var envio = await cliente.EnviarTextoAsync(c!.IdNumero!, c.Token!, movil, texto, ct);
+        var ahora = Ahora;
+        var mensaje = new MensajeWhatsApp(0, a.IdTercero, movil, true, "Texto", null, null, texto, envio.EsCorrecto ? envio.Valor : null,
+            envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido, envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora,
+            envio.EsCorrecto ? null : ahora, operador) { IdReserva = a.IdTercero is null ? a.IdReserva : null };
+        var id = await bd.EnTransaccionAsync(s => RepositorioWhatsApp.InsertarAsync(s, idSociedad, mensaje, null));
+        return envio.EsCorrecto ? Resultado<MensajeWhatsApp>.Correcto(mensaje with { Id = id }) : Resultado<MensajeWhatsApp>.Fallo(envio.Errores);
     }
 
     /// <summary>Lee un aviso de estado guardado por el intermediario ({"status":{"id","status","timestamp","errors"}}); null si no se entiende.</summary>

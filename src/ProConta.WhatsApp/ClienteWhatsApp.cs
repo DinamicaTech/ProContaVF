@@ -79,6 +79,25 @@ public sealed class ClienteWhatsApp(HttpClient http)
         return p;
     }
 
+    /// <summary>Mensaje de texto libre (solo dentro de las 24 horas desde el último mensaje del cliente), sin vista previa de enlaces.</summary>
+    internal static HttpRequestMessage PeticionTexto(string idNumero, string token, string movil, string texto)
+    {
+        var cuerpo = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = movil,
+            ["type"] = "text",
+            ["text"] = new Dictionary<string, object> { ["preview_url"] = false, ["body"] = texto },
+        });
+        var p = new HttpRequestMessage(HttpMethod.Post, $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idNumero.Trim())}/messages")
+        {
+            Content = new StringContent(cuerpo, Encoding.UTF8, "application/json"),
+        };
+        p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        return p;
+    }
+
     internal static Uri UrlVerificacion(string urlWebhook, string tokenVerificacion, string reto) =>
         new($"{urlWebhook.TrimEnd('/')}/?hub.mode=subscribe&hub.verify_token={Uri.EscapeDataString(tokenVerificacion)}&hub.challenge={Uri.EscapeDataString(reto)}");
 
@@ -140,6 +159,17 @@ public sealed class ClienteWhatsApp(HttpClient http)
         IReadOnlyDictionary<string, string> valores, CancellationToken ct = default)
     {
         var (ok, cuerpo, error) = await EnviarAsync(PeticionPlantilla(idNumero, token, movil, plantilla, valores), "enviar el WhatsApp", ct);
+        if (!ok) return Resultado<string>.Fallo(error!);
+        return IdMensaje(cuerpo) is { } id
+            ? Resultado<string>.Correcto(id)
+            : Resultado<string>.Fallo(new Error("WhatsApp.SinIdMensaje", "Meta ha aceptado el mensaje, pero no ha dado su identificador.", Titulo,
+                "Puede ser un cambio en la respuesta de Meta.", "Comprueba con el cliente si le ha llegado antes de volver a enviarlo.", cuerpo));
+    }
+
+    /// <summary>Envía un texto libre y devuelve el id del mensaje (wamid).</summary>
+    public async Task<Resultado<string>> EnviarTextoAsync(string idNumero, string token, string movil, string texto, CancellationToken ct = default)
+    {
+        var (ok, cuerpo, error) = await EnviarAsync(PeticionTexto(idNumero, token, movil, texto), "enviar el WhatsApp", ct);
         if (!ok) return Resultado<string>.Fallo(error!);
         return IdMensaje(cuerpo) is { } id
             ? Resultado<string>.Correcto(id)

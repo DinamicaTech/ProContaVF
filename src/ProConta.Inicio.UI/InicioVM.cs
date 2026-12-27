@@ -27,6 +27,7 @@ public sealed record AccionesInicio(
     public Action? AbrirVentas { get; init; }
     /// <summary>Ventas › Ventas por facturar en la pestaña «Cerraduras», desde los avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras).</summary>
     public Action? AbrirCerradurasNuki { get; init; }
+    public Action? AbrirWhatsApp { get; init; }
     public Action? AbrirLineasN43 { get; init; }
     public Action? AbrirFacturasCompra { get; init; }
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>

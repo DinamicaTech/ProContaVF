@@ -189,6 +189,7 @@ public static class CatalogoMigraciones
         MigracionesCierreMensual.CierreMensual,
         MigracionesPlataforma.ConexionesWhatsApp,
         MigracionesPlataforma.MensajesWhatsApp,
+        MigracionesPlataforma.RecepcionWhatsApp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Windows.Input;
 using ProConta.Datos.Persistencia;
 using ProConta.UI.Base.Comandos;
@@ -7,52 +6,6 @@ using ProConta.UI.Base.Controles;
 using ProConta.UI.Base.Modelos;
 
 namespace ProConta.WhatsApp.UI;
-
-/// <summary>Separador de día entre burbujas («Hoy», «Ayer», «lunes», «12/11/2026»), como en WhatsApp.</summary>
-public sealed record SeparadorDiaVM(string Texto);
-
-/// <summary>Una burbuja del historial: enviadas a la derecha en verde claro y recibidas a la izquierda en blanco, con la hora y las marcas.</summary>
-public sealed class BurbujaVM(MensajeWhatsApp m)
-{
-    public MensajeWhatsApp Mensaje { get; } = m;
-    public bool Enviado => Mensaje.Enviado;
-    public string Texto => Mensaje.Texto;
-    public string Hora => Mensaje.Fecha.ToString("HH:mm", CultureInfo.InvariantCulture);
-    public bool Fallido => Mensaje.Estado == EstadoMensajeWhatsApp.Fallido;
-    public bool Leido => Mensaje.Estado == EstadoMensajeWhatsApp.Leido;
-
-    /// <summary>Un visto (enviado), dos (entregado o leído; azules si leído) o «!» si ha fallado; nada en los recibidos.</summary>
-    public string Marca => !Enviado ? "" : Mensaje.Estado switch
-    {
-        EstadoMensajeWhatsApp.Enviado => "✓",
-        EstadoMensajeWhatsApp.Entregado or EstadoMensajeWhatsApp.Leido => "✓✓",
-        EstadoMensajeWhatsApp.Fallido => "!",
-        _ => "",
-    };
-
-    public string? Etiqueta => Mensaje.Plantilla is { Length: > 0 } p ? $"Plantilla {p}" : null;
-
-    public string Ayuda
-    {
-        get
-        {
-            var estado = Mensaje.Estado switch
-            {
-                EstadoMensajeWhatsApp.Enviado => "Enviado: Meta lo ha aceptado; aún no consta que haya llegado al móvil",
-                EstadoMensajeWhatsApp.Entregado => "Entregado en el móvil del cliente",
-                EstadoMensajeWhatsApp.Leido => "Leído por el cliente",
-                EstadoMensajeWhatsApp.Fallido => "No se ha entregado",
-                _ => "Recibido",
-            };
-            var partes = new List<string> { $"{estado}{(Mensaje.FechaEstado is { } f && Mensaje.Estado != EstadoMensajeWhatsApp.Enviado ? $" ({RepositorioWhatsApp.Fecha(f)})" : "")}." };
-            partes.Add($"{(Enviado ? "Enviado" : "Recibido")} el {RepositorioWhatsApp.Fecha(Mensaje.Fecha)} {(Enviado ? "a" : "desde")} +{Mensaje.Movil}" +
-                       (Mensaje.Operador is { Length: > 0 } o && Enviado ? $" por {o}" : "") + ".");
-            if (Mensaje.Plantilla is { Length: > 0 } p) partes.Add($"Plantilla {p} ({PlantillaWhatsApp.TextoIdioma(Mensaje.Idioma ?? "")}).");
-            if (Mensaje.Error is { Length: > 0 } e) partes.Add(e);
-            return string.Join("\n", partes);
-        }
-    }
-}
 
 /// <summary>
 /// Pestaña WhatsApp de la ficha del tercero (integraciones/whatsapp E2): sus mensajes en la sociedad de trabajo con el aspecto de WhatsApp, sus
@@ -75,7 +28,12 @@ public sealed class PanelWhatsAppVM : ModeloVista
         Nombre = nombre;
         EnviarCommand = new ComandoDelegado(() => _ = _modulo.EnviarAsync(IdTercero, Nombre, null), () => !_cargando);
         ActualizarCommand = new ComandoDelegado(() => _ = CargarAsync(conEstados: true), () => !_cargando);
+        Redactor = new RedactorWhatsAppVM(modulo, () => _modulo.RefrescarAsync(IdTercero),
+            () => _ = _modulo.EnviarAsync(IdTercero, Nombre, Redactor?.Movil));
     }
+
+    /// <summary>La caja de texto libre: escribe al móvil desde el que el tercero mandó su último mensaje, mientras dure la ventana de 24 h.</summary>
+    public RedactorWhatsAppVM Redactor { get; }
 
     public int IdTercero { get; }
     public string Nombre { get; }
@@ -105,7 +63,7 @@ public sealed class PanelWhatsAppVM : ModeloVista
             var servicio = _modulo.Contexto.Servicio;
             if (conEstados)
             {
-                var r = await servicio.ActualizarEstadosAsync(_modulo.Contexto.IdSociedad);
+                var r = await servicio.RecogerAsync(_modulo.Contexto.IdSociedad);
                 Aviso = r.EsCorrecto ? null : r.Errores[0].Mensaje + (r.Errores[0].AccionCorrectora is { } a ? " " + a : "");
             }
             var moviles = await servicio.MovilesAsync(IdTercero);
@@ -117,7 +75,10 @@ public sealed class PanelWhatsAppVM : ModeloVista
                 ? "Ningún móvil tiene la casilla WhatsApp: márcala en la pestaña Tercero si el titular ha aceptado recibir WhatsApp."
                 : (moviles.Count == 1 ? "Móvil con WhatsApp: " : "Móviles con WhatsApp: ") + string.Join(", ", moviles.Select(m => m.Descripcion));
             Elementos.Clear();
-            foreach (var e in ConSeparadores(mensajes, DateTime.Today)) Elementos.Add(e);
+            foreach (var e in HistorialWhatsApp.ConSeparadores(mensajes, DateTime.Today, _modulo.AbrirFichero)) Elementos.Add(e);
+            var ultimo = mensajes.Where(m => !m.Enviado).MaxBy(m => m.Fecha);
+            Redactor.Fijar(ultimo?.Movil, ultimo?.Fecha);
+            if (conEstados && ultimo is not null) await servicio.MarcarVistosAsync(_modulo.Contexto.IdSociedad, ultimo.Movil);
             MensajeEstado = moviles.Count == 0
                 ? "Todavía no hay mensajes. Para escribirle, marca la casilla WhatsApp de su móvil en la pestaña Tercero y pulsa «Enviar WhatsApp…»."
                 : "Todavía no hay mensajes con este tercero. Pulsa «Enviar WhatsApp…» para mandarle una plantilla.";
@@ -138,29 +99,7 @@ public sealed class PanelWhatsAppVM : ModeloVista
         }
     }
 
-    /// <summary>Las burbujas con un separador delante de cada día.</summary>
-    internal static IReadOnlyList<object> ConSeparadores(IReadOnlyList<MensajeWhatsApp> mensajes, DateTime hoy)
-    {
-        var lista = new List<object>();
-        DateTime? dia = null;
-        foreach (var m in mensajes.OrderBy(m => m.Fecha).ThenBy(m => m.Id))
-        {
-            if (dia != m.Fecha.Date)
-            {
-                dia = m.Fecha.Date;
-                lista.Add(new SeparadorDiaVM(TextoDia(m.Fecha.Date, hoy)));
-            }
-            lista.Add(new BurbujaVM(m));
-        }
-        return lista;
-    }
+    internal static IReadOnlyList<object> ConSeparadores(IReadOnlyList<MensajeWhatsApp> mensajes, DateTime hoy) => HistorialWhatsApp.ConSeparadores(mensajes, hoy);
 
-    internal static string TextoDia(DateTime dia, DateTime hoy)
-    {
-        var es = CultureInfo.GetCultureInfo("es-ES");
-        if (dia == hoy.Date) return "Hoy";
-        if (dia == hoy.Date.AddDays(-1)) return "Ayer";
-        if (dia > hoy.Date.AddDays(-7) && dia < hoy.Date) { var n = es.DateTimeFormat.GetDayName(dia.DayOfWeek); return char.ToUpper(n[0], es) + n[1..]; }
-        return dia.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-    }
+    internal static string TextoDia(DateTime dia, DateTime hoy) => HistorialWhatsApp.TextoDia(dia, hoy);
 }

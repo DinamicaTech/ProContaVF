@@ -11,7 +11,23 @@ public enum EstadoMensajeWhatsApp { Enviado, Entregado, Leido, Fallido, Recibido
 
 /// <summary>Un mensaje del historial (tabla MensajesWhatsApp).</summary>
 public sealed record MensajeWhatsApp(int Id, int? IdTercero, string Movil, bool Enviado, string Tipo, string? Plantilla, string? Idioma, string Texto,
-    string? IdMeta, EstadoMensajeWhatsApp Estado, string? Error, DateTime Fecha, DateTime? FechaEstado, string? Operador);
+    string? IdMeta, EstadoMensajeWhatsApp Estado, string? Error, DateTime Fecha, DateTime? FechaEstado, string? Operador)
+{
+    /// <summary>Reserva a la que está asignado (E3); null si es de un tercero o está sin asignar.</summary>
+    public int? IdReserva { get; init; }
+
+    /// <summary>El operador ya lo ha visto (los enviados, siempre).</summary>
+    public bool Visto { get; init; } = true;
+
+    /// <summary>Nombre del perfil de WhatsApp del cliente (los recibidos).</summary>
+    public string? NombrePerfil { get; init; }
+
+    /// <summary>Fichero adjunto en el bucket del intermediario (los recibidos con documento, imagen, audio o vídeo).</summary>
+    public string? Fichero { get; init; }
+
+    /// <summary>Clave del JSON del mensaje recibido en el bucket.</summary>
+    public string? ClaveAlmacen { get; init; }
+}
 
 /// <summary>Un móvil del tercero con la casilla WhatsApp marcada, ya en el formato de Meta.</summary>
 public sealed record MovilWhatsApp(string Movil, string Valor, string? Etiqueta)
@@ -92,21 +108,26 @@ public static class RepositorioWhatsApp
     public static async Task<int> InsertarAsync(ISesionDatos s, string idSociedad, MensajeWhatsApp m, IReadOnlyDictionary<string, string>? parametros)
     {
         await s.EjecutarAsync(
-            "INSERT INTO MensajesWhatsApp (IdSociedad, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Parametros, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO MensajesWhatsApp (IdSociedad, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Parametros, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador, " +
+            "IdVentaPorFacturar, Visto, FechaVisto, NombrePerfil, ClaveAlmacen, Fichero) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             idSociedad, m.IdTercero, m.Movil, m.Enviado ? "Enviado" : "Recibido", m.Tipo, m.Plantilla, m.Idioma,
             parametros is null ? null : JsonSerializer.Serialize(parametros), m.Texto, m.IdMeta, m.Estado.ToString(), m.Error, m.Fecha, m.FechaEstado,
-            Recortar(m.Operador, 100));
+            Recortar(m.Operador, 100), m.IdReserva, m.Visto, m.Visto ? m.Fecha : null, Recortar(m.NombrePerfil, 255), Recortar(m.ClaveAlmacen, 255), Recortar(m.Fichero, 255));
         return await s.UltimoIdAsync();
     }
 
-    private const string Columnas =
-        "IdMensajeWhatsApp, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador";
+    internal const string Columnas =
+        "IdMensajeWhatsApp, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador, " +
+        "IdVentaPorFacturar, Visto, NombrePerfil, Fichero, ClaveAlmacen";
 
-    private static MensajeWhatsApp Leer(IFilaDatos f) => new(f.Entero("IdMensajeWhatsApp"), f.EnteroNulo("IdTercero"), f.Texto("Movil") ?? "",
+    internal static MensajeWhatsApp Leer(IFilaDatos f) => new(f.Entero("IdMensajeWhatsApp"), f.EnteroNulo("IdTercero"), f.Texto("Movil") ?? "",
         !string.Equals(f.Texto("Sentido"), "Recibido", StringComparison.OrdinalIgnoreCase), f.Texto("Tipo") ?? "", f.Texto("Plantilla"), f.Texto("IdiomaPlantilla"),
         f.Texto("Texto") ?? "", f.Texto("IdMeta"), Enum.TryParse<EstadoMensajeWhatsApp>(f.Texto("Estado"), out var e) ? e : EstadoMensajeWhatsApp.Enviado,
-        f.Texto("Error"), f.Fecha("FechaMensaje"), f.FechaNula("FechaEstado"), f.Texto("Operador"));
+        f.Texto("Error"), f.Fecha("FechaMensaje"), f.FechaNula("FechaEstado"), f.Texto("Operador"))
+    {
+        IdReserva = f.EnteroNulo("IdVentaPorFacturar"), Visto = f.Logico("Visto"), NombrePerfil = f.Texto("NombrePerfil"), Fichero = f.Texto("Fichero"),
+        ClaveAlmacen = f.Texto("ClaveAlmacen"),
+    };
 
     /// <summary>Mensajes del tercero en la sociedad, del más antiguo al más reciente.</summary>
     public static Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeTerceroAsync(ISesionDatos s, string idSociedad, int idTercero) =>
@@ -132,7 +153,7 @@ public static class RepositorioWhatsApp
         EstadoMensajeWhatsApp.Enviado => 1, EstadoMensajeWhatsApp.Entregado => 2, EstadoMensajeWhatsApp.Leido => 3, _ => 0,
     };
 
-    private static string? Recortar(string? texto, int largo) => texto is null ? null : texto.Length <= largo ? texto : texto[..largo];
+    internal static string? Recortar(string? texto, int largo) => texto is null ? null : texto.Length <= largo ? texto : texto[..largo];
 
     public static string Fecha(DateTime d) => d.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 }

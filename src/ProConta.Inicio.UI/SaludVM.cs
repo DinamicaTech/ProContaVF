@@ -324,6 +324,7 @@ public sealed class SaludVM : ModeloVista
         PantallaSalud.ImpuestoTuristico => _acciones.AbrirImpuestoTuristico is { } it ? () => it(d.Periodo) : null,
         PantallaSalud.Automatizaciones => _acciones.AbrirAutomatizaciones,
         PantallaSalud.CerradurasNuki => _acciones.AbrirCerradurasNuki,
+        PantallaSalud.WhatsApp => _acciones.AbrirWhatsApp,
         _ => null,
     };
 

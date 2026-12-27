@@ -29,6 +29,8 @@ public sealed class VistasTests
         public int MostrarErrores(string titulo, IReadOnlyList<Error> errores, string? explicacion = null, params OpcionMensaje[] opciones) => 0;
         public int Preguntar(string titulo, string mensaje, IReadOnlyList<string>? detalles, params OpcionMensaje[] opciones) => 0;
         public bool Enviar(EnviarWhatsAppVM envio) => false;
+        public ReservaWhatsApp? ElegirReserva(string titulo, IReadOnlyList<ReservaWhatsApp> reservas) => null;
+        public void AbrirFichero(string ruta) { }
     }
 
     [Fact]
