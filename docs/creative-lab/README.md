@@ -26,3 +26,4 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-12-26 10:55 · Nueva idea creative-lab/cierre-mensual-guiado: lista de comprobación por mes que guía el cierre mensual; a debatir si basta con la salud de Inicio y una tarea repetida.
 - 2026-12-26 11:52 · La idea creative-lab/cierre-mensual-guiado sale del laboratorio como borrador contabilidad/procesos/cierre-mensual.
 - 2026-12-26 21:05 · La idea «Integración con Whatsapp» (creative-lab/integracion-con-whatsapp) sale del laboratorio para ejecutarse: ahora es integraciones/whatsapp.
+- 2026-12-27 15:12 · Nueva idea creative-lab/web-de-reservas-de-pisos-turisticos: web propia de reserva directa de los pisos turísticos, enlazada con Avaibook para no perder Airbnb ni Booking; a debatir frente al motor de reservas de Avaibook, que tiene coste anual.
