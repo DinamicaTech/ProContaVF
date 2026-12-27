@@ -329,8 +329,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña ----------
 
-    public string Titulo => "Ventas por facturar";
-    public string Ayuda => $"Ventas por facturar de {_s.RazonSocial}";
+    public string Titulo => "Avaibook";
+    public string Ayuda => $"Avaibook: reservas y ventas por facturar de {_s.RazonSocial}";
     public string Icono => "doc";
     public bool TieneCambios => FichaCambiada;
     public bool GuardadoFallido { get; private set; }
@@ -1361,15 +1361,15 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                               (pendientes == 0 ? "" : $" {Formatos.Plural(pendientes, "ha quedado numerada y pendiente de la AEAT", "han quedado numeradas y pendientes de la AEAT")}: reinténtalo con «Enviar pendientes a VeriFactu» en Facturas.") +
                               (res.SinIncidencias ? "" : " Lo demás necesita revisión; lo creado ya está guardado.");
             if (_modulo.Dialogos.Preguntar(titulo, explicacion, [.. lineas, .. res.Incidencias.Select(i => "⚠ " + i)],
-                    new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Ventas por facturar", Cancelar: true),
+                    new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Avaibook", Cancelar: true),
                     new OpcionMensaje("Ver las facturas creadas", "Abre Facturas con solo estas facturas, para revisarlas, validarlas o enviarlas", Principal: true)) == 1)
-                _modulo.VerFacturasCreadas($"Creadas desde Ventas por facturar: {Formatos.Plural(res.Facturas.Count, "factura", "facturas")}", res.Facturas.Select(f => f.IdFactura).ToHashSet());
+                _modulo.VerFacturasCreadas($"Creadas desde Avaibook: {Formatos.Plural(res.Facturas.Count, "factura", "facturas")}", res.Facturas.Select(f => f.IdFactura).ToHashSet());
         }
         catch (Exception ex)
         {
             _modulo.Dialogos.MostrarErrores("No se ha podido facturar", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Ventas.FacturacionFallida", "Ha fallado la facturación de ventas.",
                 "Ha fallado algo inesperado a mitad del proceso; lo que ya se hubiera creado está guardado.",
-                "Actualiza la lista de Ventas por facturar y vuelve a «Facturar todo» con las que sigan pendientes; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
+                "Actualiza la lista de Ventas › Avaibook y vuelve a «Facturar todo» con las que sigan pendientes; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
     }
 

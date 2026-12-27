@@ -47,7 +47,7 @@
                   ToolTip="{pc:Tecla VentasPorFacturar.Nueva, Texto='Da de alta a mano una venta para facturarla después (una reserva directa, un servicio…)'}" />
         </StackPanel>
         <WrapPanel Orientation="Horizontal">
-          <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+          <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
           <Grid Width="320" VerticalAlignment="Center">
             <TextBox x:Name="CajaBusqueda" Text="{Binding Texto, UpdateSourceTrigger=PropertyChanged, Delay=200}" Padding="28,0,6,0"
                      ToolTip="{pc:Tecla Pantalla.Buscar, Texto='Busca en origen, cliente, activo, concepto, referencia, descripción, huésped, notas y factura'}" AutomationProperties.Name="Buscar ventas" />
@@ -114,9 +114,9 @@
             <MenuItem Header="Actualizar" Command="{Binding RefrescarCommand}" InputGestureText="{pc:Tecla Pantalla.Actualizar}" ToolTip="Vuelve a leer las ventas" />
           </ContextMenu>
         </pc:VistaEstado.ContextMenu>
-        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="facturacion.ventas" TituloExportacion="Ventas por facturar"
+        <pc:TablaProConta x:Name="Tabla" ItemsSource="{Binding Filas}" SelectedItem="{Binding Activa}" ClavePreferencias="facturacion.ventas" TituloExportacion="Avaibook"
                           IsReadOnly="True" SelectionMode="Extended" SelectionChanged="Tabla_SelectionChanged" PreviewMouseRightButtonDown="Tabla_PreviewMouseRightButtonDown"
-                          AutomationProperties.Name="Ventas por facturar">
+                          AutomationProperties.Name="Reservas y ventas de Avaibook">
           <pc:TablaProConta.Columns>
             <DataGridTextColumn Header="Entrada" Binding="{Binding TextoFecha}" SortMemberPath="Fecha" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="fecha" pc:TablaProConta.SiempreVisible="True" />
             <DataGridTextColumn Header="Salida" Binding="{Binding Salida}" Width="96" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="salida" />

@@ -1223,7 +1223,7 @@ public partial class VentanaPrincipal : Window
                 "Recibos domiciliados SEPA: prepara la remesa con las facturas SEPA pendientes de cobro y las devueltas, genera el fichero XML para la banca electrónica y sigue cada remesa hasta que se carga",
                 new ComandoDelegado(() => _facturacion.AbrirRemesasSepa()), EsHija: true),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
-            new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
+            new OpcionNavegacion("Avaibook", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
             new OpcionNavegacion("Compensar comisiones", null, true, false,
                 "Facturas de comisión de las plataformas (Airbnb, Booking…) frente a las facturas de venta de sus reservas: propone el cruce, compensa la 410 contra la 430 con un apunte por factura de venta y lo deshace",
                 new ComandoDelegado(() => _compras.AbrirCompensacionComisiones()), EsHija: true),

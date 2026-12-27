@@ -211,7 +211,7 @@ public static class ControlesGestoria
                 var criterio = NombresGestoria.Literal(nombre);
                 c.Add(new($"Ingresos de «{nombre}» en el {t}T frente al {t - 1}T", este, antes, ReglaControl.CaidaIngresos, EstadoControl.Revisar,
                     este > 0m ? "La actividad sigue facturando." :
-                    $"{Imp(antes)} en el {t - 1}T y nada en el {t}T. Si faltan facturas por contabilizar (Ventas › Facturas o Ventas por facturar), la prorrata real cambiará; si la actividad ha parado, no hay nada que hacer.",
+                    $"{Imp(antes)} en el {t - 1}T y nada en el {t}T. Si faltan facturas por contabilizar (Ventas › Facturas o Ventas › Avaibook), la prorrata real cambiará; si la actividad ha parado, no hay nada que hacer.",
                     $"SUMIFS({NombresGestoria.IvaBase},{NombresGestoria.IvaSentido},{N}{TextosIva.Repercutido}{N},{NombresGestoria.IvaActividad},{criterio},{NombresGestoria.IvaTrim},{t})",
                     $"SUMIFS({NombresGestoria.IvaBase},{NombresGestoria.IvaSentido},{N}{TextosIva.Repercutido}{N},{NombresGestoria.IvaActividad},{criterio},{NombresGestoria.IvaTrim},{t - 1})"));
             }

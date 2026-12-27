@@ -100,7 +100,7 @@
                     ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Pregunta a la web de huéspedes qué tasas están pagadas y vuelve a leer las ventas'}" />
           </StackPanel>
           <WrapPanel Orientation="Horizontal">
-            <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
             <ComboBox Width="200" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesPiso}" SelectedItem="{Binding Filtros.FiltroPiso}"
                       ToolTip="Todos los pisos, un bloque por piso, o solo uno (el mismo filtro que el calendario)" />
             <ComboBox Width="170" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesOrigen}" SelectedItem="{Binding Filtros.FiltroOrigen}"

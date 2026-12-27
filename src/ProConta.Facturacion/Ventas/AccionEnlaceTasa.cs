@@ -168,7 +168,7 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
 
     private static ResultadoAccion FalloImportacion(Pendiente p) => ResultadoAccion.Fallido(new FalloAccion(
         p.Resumen + ".", p.Detalle.Count > 1 && p.Detalle[1].Length > 0 ? p.Detalle[1] : p.Detalle.FirstOrDefault() ?? "",
-        p.Detalle.Count > 2 && p.Detalle[2].Length > 0 ? p.Detalle[2] : "Prueba «Importar de Avaibook…» en Ventas por facturar para ver el detalle."));
+        p.Detalle.Count > 2 && p.Detalle[2].Length > 0 ? p.Detalle[2] : "Prueba «Importar de Avaibook…» en Ventas › Avaibook para ver el detalle."));
 
     /// <summary>«Venta 12 · CARRER CADIZ 3 · 22/12–01/01 · Denys»: lo que sale en el historial y en el correo.</summary>
     /// <summary>Una reserva en el aviso: la línea, personas, noches e importe, y el mensaje tal como se enviará (o por qué no se ha podido preparar).</summary>

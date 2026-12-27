@@ -14,7 +14,8 @@ public sealed partial class DialogosFacturacion
     /// </summary>
     public bool MostrarMensajesReserva(MensajesReservaVM vm)
     {
-        var d = new DialogoProConta { Title = vm.Titulo, Owner = Propietario, Width = 760, Height = 720, SizeToContent = SizeToContent.Manual, Redimensionable = true };
+        var d = new DialogoProConta { Title = vm.Titulo, Owner = Propietario, Width = 1000, Height = 760, SizeToContent = SizeToContent.Manual, Redimensionable = true };
+        var burbujas = new List<Border>();
         var raiz = new DockPanel();
         var cabecera = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         cabecera.Children.Add(new TextBlock { Text = vm.Resumen, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
@@ -30,7 +31,7 @@ public sealed partial class DialogosFacturacion
             var burbuja = new Border
             {
                 HorizontalAlignment = l.DelHuesped ? HorizontalAlignment.Left : HorizontalAlignment.Right,
-                MaxWidth = 540, Margin = l.DelHuesped ? new Thickness(0, 3, 80, 3) : new Thickness(80, 3, 0, 3), Padding = new Thickness(10, 6, 10, 6), CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(0, 3, 0, 3), Padding = new Thickness(10, 6, 10, 6), CornerRadius = new CornerRadius(8),
                 Background = (Brush)d.FindResource(l.EsWhatsApp ? "Pincel.HaberSuave" : l.DelHuesped ? "Pincel.Fondo" : "Pincel.AzulSuave"),
                 BorderBrush = (Brush)d.FindResource("Pincel.Linea"), BorderThickness = new Thickness(1),
             };
@@ -41,9 +42,12 @@ public sealed partial class DialogosFacturacion
                 Padding = new Thickness(0), Height = double.NaN, MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Top, AcceptsReturn = true,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             burbuja.Child = contenido;
+            burbujas.Add(burbuja);
             lista.Children.Add(burbuja);
         }
-        var desplazar = new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var desplazar = new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        // Ancho máximo de cada burbuja: el 75 % de la ventana de mensajes, también al redimensionarla o maximizarla (propietario 2026-12-27 20:41).
+        desplazar.SizeChanged += (_, _) => { var maximo = Math.Max(120, lista.ActualWidth * 0.75); foreach (var b in burbujas) b.MaxWidth = maximo; };
         raiz.Children.Add(desplazar);
         d.Content = raiz;
         var cerrar = new Button { Content = "Cerrar", IsCancel = true, ToolTip = "Cierra el historial" };

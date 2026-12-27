@@ -30,12 +30,12 @@ public sealed class RevisionVentasAntesCambioIva(IReadOnlyList<CambioTipoIva>? c
         var enVigor = hoy >= d;
         var borrador = v.EnBorrador > 0 ? $" ({v.EnBorrador} con la factura en borrador sin validar)" : "";
         var explicacion = (enVigor ? $"Desde el {Fecha(d)} {cambio.Que} lleva un {cambio.TipoNuevo} de IVA y aún quedan" : $"Desde el {Fecha(d)} {cambio.Que} lleva un {cambio.TipoNuevo} de IVA. Quedan") +
-                          $" {N(v.Total, "venta", "ventas")} con entrada anterior a esa fecha en Ventas por facturar{borrador}, por {Imp(v.Importe)} con IVA.";
+                          $" {N(v.Total, "venta", "ventas")} con entrada anterior a esa fecha en Ventas › Avaibook{borrador}, por {Imp(v.Importe)} con IVA.";
         return new ElementoSalud($"ventas-cambio-iva-{d:yyyyMMdd}", TipoSalud.Tarea, GravedadSalud.Grave, $"Facturar las ventas pendientes antes del {d.Day}/{d.Month}", explicacion,
-            d.AddDays(-1), new DestinoSalud(PantallaSalud.VentasPorFacturar, "Ventas › Ventas por facturar"), "facturacion/reservas",
+            d.AddDays(-1), new DestinoSalud(PantallaSalud.VentasPorFacturar, "Ventas › Avaibook"), "facturacion/reservas",
             $"Hay ventas por facturar sin anular ni facturadas fuera, sin factura o con la factura en borrador, cuya fecha de entrada es anterior al {Fecha(d)}, " +
             $"día en que cambia el tipo de IVA de {cambio.Que} ({cambio.Origen}). Se ve desde 90 días antes del cambio.",
-            "Factura esas ventas en Ventas por facturar (o anula las que no procedan) y valida las facturas que estén en borrador. La tarea desaparece sola cuando no queda ninguna.")
+            "Factura esas ventas en Ventas › Avaibook (o anula las que no procedan) y valida las facturas que estén en borrador. La tarea desaparece sola cuando no queda ninguna.")
         { Cantidad = v.Total, Importe = v.Importe };
     }
 }

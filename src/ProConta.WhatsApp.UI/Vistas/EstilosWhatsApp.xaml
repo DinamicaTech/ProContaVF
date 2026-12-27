@@ -5,6 +5,7 @@
                     xmlns:v="clr-namespace:ProConta.WhatsApp.UI.Vistas">
   <!-- Aspecto de WhatsApp (integraciones/whatsapp 2026-12-27 09:20), común a la pestaña del tercero y a la pantalla de WhatsApp. Sin logotipos ni marcas de Meta. -->
   <pc:VisibleSiConverter x:Key="WA.Visible" />
+  <v:FraccionAnchoConverter x:Key="WA.Fraccion" />
   <SolidColorBrush x:Key="WA.Fondo" Color="#EFEAE2" />
   <SolidColorBrush x:Key="WA.Enviado" Color="#D9FDD3" />
   <SolidColorBrush x:Key="WA.Recibido" Color="#FFFFFF" />
@@ -29,7 +30,9 @@
   </DataTemplate>
 
   <DataTemplate DataType="{x:Type ui:BurbujaVM}">
-    <Border x:Name="Burbuja" HorizontalAlignment="Left" MaxWidth="560" MinWidth="90" Margin="0,2,80,2" Padding="9,6,9,5" CornerRadius="8"
+    <!-- Ancho máximo: el 75 % de la conversación, que crece con la ventana (propietario 2026-12-27 20:41). -->
+    <Border x:Name="Burbuja" HorizontalAlignment="Left" MinWidth="90" Margin="0,2,0,2" Padding="9,6,9,5" CornerRadius="8"
+            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource WA.Fraccion}, ConverterParameter=0.75}"
             Background="{StaticResource WA.Recibido}" ToolTip="{Binding Ayuda}" ToolTipService.ShowDuration="20000">
       <Border.Effect><DropShadowEffect BlurRadius="1.5" ShadowDepth="0.5" Opacity="0.13" /></Border.Effect>
       <StackPanel>
@@ -48,7 +51,6 @@
     <DataTemplate.Triggers>
       <DataTrigger Binding="{Binding Enviado}" Value="True">
         <Setter TargetName="Burbuja" Property="HorizontalAlignment" Value="Right" />
-        <Setter TargetName="Burbuja" Property="Margin" Value="80,2,0,2" />
         <Setter TargetName="Burbuja" Property="Background" Value="{StaticResource WA.Enviado}" />
       </DataTrigger>
       <DataTrigger Binding="{Binding Leido}" Value="True">

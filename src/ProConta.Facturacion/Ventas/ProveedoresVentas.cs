@@ -391,7 +391,7 @@ public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
 
     public override IReadOnlyList<CampoMantenimiento> Campos =>
     [
-        new("Activa", "Conexión activa", TipoCampo.Logico) { Ayuda = "Desactivada, Ventas por facturar no ofrece copiar ni enviar el enlace de cobro." },
+        new("Activa", "Conexión activa", TipoCampo.Logico) { Ayuda = "Desactivada, Ventas › Avaibook no ofrece copiar ni enviar el enlace de cobro." },
         new("Direccion", "Dirección de la web") { Obligatorio = true, Longitud = 255, Ancho = "l", Sinonimos = ["url", "subdominio", "worker"], Explicacion = ComoConfigurar,
             Ayuda = "Dirección https de la web de huéspedes, por ejemplo https://tasa.dinamica.tech/. Haz clic en la etiqueta para ver cómo se monta." },
         new("Clave", "Clave de los enlaces", TipoCampo.Secreto) { Longitud = 200, Ancho = "l", Sinonimos = ["clave", "secreto", "CLAVE_ENLACES", "firma"], Explicacion = ComoConfigurar,

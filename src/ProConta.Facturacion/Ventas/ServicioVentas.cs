@@ -199,10 +199,10 @@ public sealed partial class ServicioVentas
                     return await RepositorioVentas.InsertarAsync(s, v);
                 }
                 var actual = await RepositorioVentas.CargarAsync(s, v.IdVentaPorFacturar)
-                    ?? throw new ConflictoConcurrenciaException(new Error("Ventas.NoExiste", "La venta ya no existe: otro operador la ha borrado.", v.Rotulo, null, "Actualiza la lista de Ventas por facturar; si hay que registrarla, dala de alta de nuevo."));
+                    ?? throw new ConflictoConcurrenciaException(new Error("Ventas.NoExiste", "La venta ya no existe: otro operador la ha borrado.", v.Rotulo, null, "Actualiza la lista de Ventas › Avaibook; si hay que registrarla, dala de alta de nuevo."));
                 if (!actual.EsEditable)
                     throw new ConflictoConcurrenciaException(new Error("Ventas.NoEditable", $"La venta está {VentaPorFacturar.TextoEstado(actual.Estado).ToLowerInvariant()} y ya no se edita.", v.Rotulo,
-                        "Otro operador la ha facturado o anulado mientras la tenías abierta.", "Actualiza la lista de Ventas por facturar; si está en un borrador y hay que cambiarla, borra antes ese borrador (vuelve a pendiente)."));
+                        "Otro operador la ha facturado o anulado mientras la tenías abierta.", "Actualiza la lista de Ventas › Avaibook; si está en un borrador y hay que cambiarla, borra antes ese borrador (vuelve a pendiente)."));
                 await RepositorioVentas.ActualizarAsync(s, v);
                 return v.IdVentaPorFacturar;
             });
@@ -893,7 +893,7 @@ public sealed partial class ServicioVentas
                     var id = await RepositorioFacturas.InsertarAsync(s, f);
                     foreach (var v in g.Ventas)
                         if (!await RepositorioVentas.EnlazarFacturaAsync(s, v.IdVentaPorFacturar, v.Version, id, ahora))
-                            throw new ConflictoConcurrenciaException(new Error("Ventas.Conflicto", $"{v.Rotulo} ha cambiado o ya está facturada.", v.Rotulo, "Otro operador la ha cambiado o facturado a la vez; no se ha creado la factura de su grupo.", "Actualiza la lista de Ventas por facturar y vuelve a «Facturar todo» si sigue pendiente."));
+                            throw new ConflictoConcurrenciaException(new Error("Ventas.Conflicto", $"{v.Rotulo} ha cambiado o ya está facturada.", v.Rotulo, "Otro operador la ha cambiado o facturado a la vez; no se ha creado la factura de su grupo.", "Actualiza la lista de Ventas › Avaibook y vuelve a «Facturar todo» si sigue pendiente."));
                     return id;
                 });
                 var rotulo = FacturaVenta.RotuloBorrador(idFactura);

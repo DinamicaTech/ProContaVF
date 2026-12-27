@@ -433,7 +433,7 @@ public sealed partial class CompensacionComision(IBaseDatos bd, IMotorAsientos m
         var ctx = d.Contexto;
         var plataforma = await bd.EjecutarAsync(s => PlataformaAsync(s, ctx.IdSociedad, d.IdProveedor ?? 0));
         if (plataforma is not { } p) return Fallo("Compensacion.NoPlataforma", $"El proveedor de la {Minuscula(d.Rotulo)} ya no es una plataforma.", d.Rotulo,
-            "No es el acreedor de ninguna regla de venta activa.", "Revisa la regla de venta en Ventas › Ventas por facturar.");
+            "No es el acreedor de ninguna regla de venta activa.", "Revisa la regla de venta en Ventas › Avaibook.");
         var cuenta = await bd.EjecutarAsync(s => Cuenta430Async(s, ctx, p.IdCliente));
         var plataformaLeida = await bd.EjecutarAsync(s => LeerPlataformaAsync(s, ctx, d.IdProveedor ?? 0, p.Nombre));
         if (cuenta is not { } c430 || plataformaLeida is null)
