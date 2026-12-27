@@ -66,6 +66,8 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
         NuevoCommand = new ComandoDelegado(() => _modulo.NuevoContrato(), () => _puedeEditar);
         AbrirCommand = new ComandoDelegado(() => { if (Ambito.Count == 1) _modulo.AbrirContrato(Ambito[0].Id); }, () => Ambito.Count == 1);
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(), () => _puedeEditar && Ambito.Count > 0);
+        CertificadoEmpadronamientoCommand = new ComandoDelegado(() => { if (Ambito.Count == 1) _modulo.CertificadoEmpadronamientoContrato(Ambito[0].Id); },
+            () => _puedeEditar && Ambito.Count == 1 && Ambito[0].Datos.IdContratoOrigen is null && Ambito[0].Datos.Estado != EstadosContrato.Baja);
         VerProgramadaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFacturaProgramada: int p }]) _modulo.AbrirProgramada(p); },
             () => Ambito is [{ Datos.IdFacturaProgramada: not null }]);
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Count > 0);
@@ -147,6 +149,8 @@ public sealed class ListadoContratosVM : ModeloVista, IPestanaTrabajo
     public ICommand AbrirCommand { get; }
     public ICommand GenerarCommand { get; }
     public ICommand VerProgramadaCommand { get; }
+    /// <summary>«Certificado de empadronamiento…» (facturacion/contratos/certificado-empadronamiento): solo con un contrato de alta que no esté de baja.</summary>
+    public ICommand CertificadoEmpadronamientoCommand { get; }
     public ICommand EliminarCommand { get; }
     public ICommand DarDeBajaCommand { get; }
     public ICommand RefrescarCommand { get; }

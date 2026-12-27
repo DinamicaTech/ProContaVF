@@ -36,14 +36,11 @@ public sealed partial class ServicioContratos
         if (HtmlAPdf is null)
             return Resultado<CertificadoGenerado>.Fallo(new Error("Contratos.SinMotorPdf", "No puedo generar el PDF en este equipo.", c.Rotulo, "Falta el motor de PDF.", "Cierra y vuelve a abrir el programa."));
 
-        var tipo = (await BibliotecaAsync()).Tipos.FirstOrDefault(t => t.Id == c.IdTipoContrato);
-        var datos = await DatosAsync(c, tipo ?? throw new InvalidOperationException($"El tipo de contrato {c.IdTipoContrato} no existe."), contexto.IdSociedadEjercicio);
-        if (datos.Activo is not { } activo)
+        if (await DatosCertificadoAsync(c, contexto) is not { } certificado)
             return Resultado<CertificadoGenerado>.Fallo(new Error("Contratos.CertificadoSinInmueble", $"No encuentro el inmueble de {c.Rotulo}.", c.Rotulo, "Se ha eliminado el activo.", "Elige otro inmueble en la ficha del contrato."));
-        var arrendatarios = c.Arrendatarios.Select(p => datos.Tercero(p.IdTercero)).OfType<TerceroContrato>().ToList();
-        var hoy = _reloj.Ahora.Date;
-        var certificado = new DatosCertificadoEmpadronamiento(datos.Sociedad, activo, arrendatarios, c.FechaFirma, c.FechaInicio, c.FechaVencimiento,
-            string.IsNullOrWhiteSpace(c.LugarFirma) ? activo.Municipio ?? "" : c.LugarFirma.Trim(), hoy, c.Rotulo);
+        var activo = certificado.Activo;
+        var arrendatarios = certificado.Arrendatarios.ToList();
+        var hoy = certificado.Fecha;
         if (CertificadoEmpadronamiento.Faltan(certificado) is { Count: > 0 } faltan)
             return Resultado<CertificadoGenerado>.Fallo(new Error("Contratos.CertificadoIncompleto",
                 $"Al certificado de {c.Rotulo} le {(faltan.Count == 1 ? "falta" : "faltan")} {string.Join(", ", faltan)}.", c.Rotulo,
@@ -80,6 +77,55 @@ public sealed partial class ServicioContratos
         }
     }
 
+    /// <summary>Los datos del certificado de un contrato con la fecha de hoy; null si el contrato no tiene inmueble.</summary>
+    private async Task<DatosCertificadoEmpadronamiento?> DatosCertificadoAsync(ContratoAlquiler c, ContextoSociedadEjercicio contexto)
+    {
+        var tipo = (await BibliotecaAsync()).Tipos.FirstOrDefault(t => t.Id == c.IdTipoContrato)
+            ?? throw new InvalidOperationException($"El tipo de contrato {c.IdTipoContrato} ya no existe.");
+        var datos = await DatosAsync(c, tipo, contexto.IdSociedadEjercicio);
+        if (datos.Activo is not { } activo) return null;
+        var arrendatarios = c.Arrendatarios.Select(p => datos.Tercero(p.IdTercero)).OfType<TerceroContrato>().ToList();
+        return new DatosCertificadoEmpadronamiento(datos.Sociedad, activo, arrendatarios, c.FechaFirma, c.FechaInicio, c.FechaVencimiento,
+            string.IsNullOrWhiteSpace(c.LugarFirma) ? activo.Municipio ?? "" : c.LugarFirma.Trim(), _reloj.Ahora.Date, c.Rotulo);
+    }
+
+    /// <summary>El HTML del certificado de un contrato tal como saldría hoy (la vista previa de Contabilidad › Certificados), aunque le falten datos.</summary>
+    public async Task<string> HtmlCertificadoEmpadronamientoAsync(int id, ContextoSociedadEjercicio contexto)
+    {
+        var c = await CargarAsync(id) ?? throw new InvalidOperationException($"El contrato {ContratoAlquiler.RotuloDe(id)} ya no existe.");
+        var d = await DatosCertificadoAsync(c, contexto) ?? throw new InvalidOperationException($"{c.Rotulo} no tiene inmueble: elígelo en la ficha del contrato.");
+        return CertificadoEmpadronamiento.Html(d);
+    }
+
+    /// <summary>
+    /// Los arrendatarios de los contratos de alta de la sociedad vigentes en algún momento del ejercicio y que no están de baja, con su inmueble y la
+    /// renta: las filas del tipo «Empadronamiento» de Contabilidad › Certificados.
+    /// </summary>
+    public async Task<IReadOnlyList<ProConta.Contabilidad.Certificados.ArrendatarioEmpadronamiento>> ArrendatariosEmpadronamientoAsync(ContextoSociedadEjercicio contexto)
+    {
+        var desde = new DateTime(contexto.Ejercicio, 1, 1);
+        var hasta = new DateTime(contexto.Ejercicio, 12, 31);
+        var r = new List<ProConta.Contabilidad.Certificados.ArrendatarioEmpadronamiento>();
+        foreach (var resumen in await ListarAsync(contexto.IdSociedad))
+        {
+            if (resumen.IdContratoOrigen is not null || resumen.Estado == EstadosContrato.Baja || resumen.FechaInicio is not { } inicio || inicio.Date > hasta) continue;
+            if (resumen.FechaVencimiento is { } fin && fin.Date < desde) continue;
+            if (await CargarAsync(resumen.Id) is not { IdActivo: not null, EsBaja: false, EstaDeBaja: false } c) continue;
+            var personas = await _bd.EjecutarAsync<IReadOnlyList<(int Id, string Nombre, string Nif)>>(async s =>
+            {
+                var l = new List<(int, string, string)>();
+                foreach (var p in c.Arrendatarios)
+                    if (await s.ConsultarPrimeroAsync("SELECT Nombre, NIF FROM Terceros WHERE IdTercero = ?",
+                        f => ((f.Texto("Nombre") ?? "").Trim(), (f.Texto("NIF") ?? "").Trim()), p.IdTercero) is var (n, nif) && n is not null)
+                        l.Add((p.IdTercero, n, nif));
+                return l;
+            });
+            foreach (var p in personas)
+                r.Add(new(c.Id, c.Rotulo, string.IsNullOrWhiteSpace(resumen.Activo) ? "sin inmueble" : resumen.Activo.Trim(), p.Id, p.Nombre, p.Nif, c.Renta ?? 0m));
+        }
+        return r;
+    }
+
     /// <summary>Arrendatarios del contrato con su nombre (para elegir a quién mandar el contrato o el certificado por WhatsApp).</summary>
     public Task<IReadOnlyList<(int IdTercero, string Nombre)>> ArrendatariosAsync(ContratoAlquiler c) => _bd.EjecutarAsync<IReadOnlyList<(int, string)>>(async s =>
     {
@@ -88,4 +134,22 @@ public sealed partial class ServicioContratos
             if (await s.EscalarAsync("SELECT Nombre FROM Terceros WHERE IdTercero = ?", p.IdTercero) is string n) r.Add((p.IdTercero, n.Trim()));
         return r;
     });
+}
+
+/// <summary>
+/// Los certificados de empadronamiento para Contabilidad › Certificados (tipo 7): lista los arrendatarios de los contratos vigentes, enseña la
+/// vista previa y genera el PDF con el servicio de contratos (el mismo que el botón de la ficha del contrato).
+/// </summary>
+public sealed class FuenteEmpadronamientoContratos(ServicioContratos contratos) : ProConta.Contabilidad.Certificados.IFuenteEmpadronamiento
+{
+    public Task<IReadOnlyList<ProConta.Contabilidad.Certificados.ArrendatarioEmpadronamiento>> ArrendatariosAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default) =>
+        contratos.ArrendatariosEmpadronamientoAsync(ctx);
+
+    public Task<string> HtmlAsync(int idContrato, ContextoSociedadEjercicio ctx) => contratos.HtmlCertificadoEmpadronamientoAsync(idContrato, ctx);
+
+    public async Task<Resultado<(int IdDocumento, string Ruta)>> GenerarAsync(int idContrato, ContextoSociedadEjercicio ctx, Actor actor)
+    {
+        var r = await contratos.GenerarCertificadoEmpadronamientoAsync(idContrato, actor, ctx);
+        return r.EsCorrecto ? Resultado<(int, string)>.Correcto((r.Valor.IdDocumento, r.Valor.Ruta)) : Resultado<(int, string)>.Fallo(r.Errores);
+    }
 }

@@ -294,6 +294,61 @@ public sealed class CertificadosAccessTests : IDisposable
         Assert.Contains(System.Net.WebUtility.HtmlEncode(cal.Nota347!), html);
     }
 
+    private sealed class FuenteFalsa(IBaseDatos bd, IReadOnlyList<ArrendatarioEmpadronamiento> arrendatarios) : IFuenteEmpadronamiento
+    {
+        public int Generados { get; private set; }
+
+        public Task<IReadOnlyList<ArrendatarioEmpadronamiento>> ArrendatariosAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default) => Task.FromResult(arrendatarios);
+
+        public Task<string> HtmlAsync(int idContrato, ContextoSociedadEjercicio ctx) => Task.FromResult($"<html>certificado del contrato {idContrato}</html>");
+
+        public async Task<Nucleo.Resultados.Resultado<(int IdDocumento, string Ruta)>> GenerarAsync(int idContrato, ContextoSociedadEjercicio ctx, Actor actor)
+        {
+            Generados++;
+            var g = await new ProConta.Documentos.ServicioDocumentos(bd, actor.Nombre).GuardarAsync(new ProConta.Documentos.SolicitudDocumento(ctx.IdSociedad, "CERTIFICADO",
+                "Certificado de empadronamiento", "Contratos", $"Certificado empadronamiento {idContrato:0000}.pdf", new DateTime(2026, 12, 27), 2026, "CONTRATO", [],
+                VersionSiMismoNombre: true), Encoding.UTF8.GetBytes("%PDF-1.4 sintetico"));
+            return Nucleo.Resultados.Resultado<(int, string)>.Correcto((g.Valor.IdDocumento, g.Valor.RutaCompleta));
+        }
+    }
+
+    /// <summary>
+    /// Certificado de empadronamiento (tipo 7, propietario 2026-12-27 14:09): una fila por arrendatario de cada contrato vigente, siempre definitivo,
+    /// fuera de «Generar los pendientes»; generarlo desde una fila lo deja generado para todos los arrendatarios del contrato con el mismo documento.
+    /// </summary>
+    [Fact]
+    public async Task ElCertificadoDeEmpadronamientoSaleDefinitivoPorArrendatarioYNoEsPendiente()
+    {
+        await SociedadAsync();
+        var ana = await DatosSinteticos.TerceroPersonaAsync(Bd, "Ana", "Inquilina");
+        var luis = await DatosSinteticos.TerceroPersonaAsync(Bd, "Luis", "Inquilino");
+        var fuente = new FuenteFalsa(Bd,
+        [
+            new(4, "C-0004", "Piso sintético", ana, "Ana Inquilina", "00000000T", 800m),
+            new(4, "C-0004", "Piso sintético", luis, "Luis Inquilino", "00000001R", 800m),
+        ]);
+        var s = new ServicioCertificados(Bd, new ServicioTgvi(Bd, new ClienteTgviHttp(), null, new RelojFijo(new DateTime(2026, 12, 27))), new RelojFijo(new DateTime(2026, 12, 27)))
+        {
+            Empadronamiento = fuente,
+        };
+        var lista = await s.ListarAsync(_ctx);
+        var filas = lista.Filas.Where(f => f.Tipo == TipoCertificado.Empadronamiento).ToList();
+        Assert.Equal(2, filas.Count);
+        Assert.All(filas, f => Assert.Equal("4", f.Calculado.Clave));
+        Assert.Equal("C-0004 · Piso sintético", filas[0].Calculado.Detalle);
+        Assert.True(lista.Tipos[TipoCertificado.Empadronamiento].SaleDefinitivo);
+        Assert.DoesNotContain(lista.Pendientes, f => f.Tipo == TipoCertificado.Empadronamiento);
+        Assert.Contains("contrato 4", await s.HtmlAsync(_ctx, filas[0].Calculado, true));
+
+        var g = await s.GenerarAsync(_ctx, lista, filas[0], Pdf, _actor);
+        Assert.True(g.EsCorrecto, g.Error?.TextoOperador());
+        Assert.True(g.Valor.Definitivo);
+        Assert.Equal(1, fuente.Generados);
+        var despues = (await s.ListarAsync(_ctx)).Filas.Where(f => f.Tipo == TipoCertificado.Empadronamiento).ToList();
+        Assert.All(despues, f => Assert.Equal(EstadoCertificado.Definitivo, f.Estado));
+        Assert.Single(despues.Select(f => f.IdDocumento).Distinct());
+    }
+
     private async Task SociedadAsync()
     {
         await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética");

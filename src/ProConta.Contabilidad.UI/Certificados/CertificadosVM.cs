@@ -90,7 +90,7 @@ public sealed class FilaCertificadoVM(FilaCertificado fila, DestinoCertificados?
     public string TipoCorto => $"{(byte)Fila.Tipo} · " + Fila.Tipo switch
     {
         TipoCertificado.Trabajo => "Trabajo", TipoCertificado.Profesionales => "Profesionales", TipoCertificado.Dividendos => "Dividendos",
-        TipoCertificado.Alquileres => "Alquileres", TipoCertificado.Inquilinos => "Inquilinos", _ => "347",
+        TipoCertificado.Alquileres => "Alquileres", TipoCertificado.Inquilinos => "Inquilinos", TipoCertificado.Empadronamiento => "Empadronamiento", _ => "347",
     };
     public string AyudaTipo => Calculado.Definicion.Nombre;
     public string Tercero => Calculado.Nombre;
@@ -172,7 +172,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         _ctx = ctx;
         _dialogos = dialogos;
         _alCerrar = alCerrar;
-        Tipos.Add(new TipoCertificadoVM(null, "∑", "Todos", "Los seis tipos del ejercicio"));
+        Tipos.Add(new TipoCertificadoVM(null, "∑", "Todos", "Todos los tipos del ejercicio"));
         foreach (var d in DefinicionCertificado.Todas) Tipos.Add(new TipoCertificadoVM(d.Tipo, ((byte)d.Tipo).ToString(System.Globalization.CultureInfo.InvariantCulture), d.Nombre, d.Descripcion));
         _tipo = Tipos[0];
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(), () => !_ocupado);
@@ -254,6 +254,9 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         TipoCertificado.Operaciones347 => "Sirve para contrastar los importes con cada cliente o proveedor antes de presentar el 347: el correo les pide que confirmen o indiquen su cifra.",
         TipoCertificado.Inquilinos => "No es un certificado: es la relación de las facturas de alquiler con retención emitidas al inquilino en el año, con la retenida en cada una; " +
             "las que no llevan retención no entran. Recoge lo facturado, no lo cobrado. Solo entran las actividades marcadas para ello en Catálogos › Actividades (IVA)" + ActividadesMarcadas + ".",
+        TipoCertificado.Empadronamiento => "Certificado de alquiler para que el arrendatario se empadrone en la vivienda: una fila por arrendatario de cada contrato vigente en el año. " +
+            "Sale con todos los arrendatarios del contrato y la fecha del día; generarlo desde una fila lo deja generado para todos. No entra en «Generar los pendientes». " +
+            "También se saca desde la ficha del contrato (Ventas › Contratos).",
         _ => "",
     };
     public bool HayExplicacion => Explicacion.Length > 0;
@@ -430,8 +433,10 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             [
                 new("Enviar por WhatsApp…",
                     uno is null ? "Solo con uno seleccionado" : uno.Calculado.IdTercero is null ? "Este NIF no tiene ficha de tercero"
+                        : uno.Fila.Tipo == TipoCertificado.Empadronamiento && !uno.Fila.Generado ? "Lo genera con la fecha de hoy y lo manda al móvil con la casilla WhatsApp del arrendatario"
                         : !uno.Fila.Generado ? "Genéralo antes (Generar)" : "Manda el PDF al móvil con la casilla WhatsApp del tercero",
-                    uno is { Fila.Generado: true, Calculado.IdTercero: not null }, new ComandoDelegado(() => _ = EnviarWhatsAppAsync(uno!))),
+                    uno is { Calculado.IdTercero: not null, Fila.YaNoSale: false } && (uno.Fila.Generado || uno.Fila.Tipo == TipoCertificado.Empadronamiento),
+                    new ComandoDelegado(() => _ = EnviarWhatsAppAsync(uno!))),
             ]),
             new("", null, false, null, Separador: true),
             new("Ver de dónde salen los importes", uno is null ? "Solo con uno seleccionado" : null, uno is not null, new ComandoDelegado(() => Origen(uno!))),
@@ -547,7 +552,8 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         var conEmail = validas.Where(f => !f.SinEmail).ToList();
         var grupos = conEmail.GroupBy(f => f.Calculado.IdTercero!.Value).ToList();
         var solo347 = conEmail.Count > 0 && conEmail.All(f => f.Fila.Tipo == TipoCertificado.Operaciones347);
-        var (asunto, texto) = ServicioCertificados.Plantilla(solo347, _ctx.Trabajo.Ejercicio, _ctx.RazonSocial);
+        var soloEmpadronamiento = conEmail.Count > 0 && conEmail.All(f => f.Fila.Tipo == TipoCertificado.Empadronamiento);
+        var (asunto, texto) = soloEmpadronamiento ? ServicioCertificados.PlantillaEmpadronamiento(_ctx.RazonSocial) : ServicioCertificados.Plantilla(solo347, _ctx.Trabajo.Ejercicio, _ctx.RazonSocial);
         string Como(FilaCertificadoVM f) => (f.Fila.Estado switch
         {
             EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado => lista.Tipos[f.Fila.Tipo].SaleDefinitivo ? "Se genera ahora (definitivo)" : "Se genera ahora (borrador)",
@@ -594,7 +600,16 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
     /// <summary>«Enviar por WhatsApp…»: el PDF guardado del documento, en la cabecera de una plantilla con documento (integraciones/whatsapp E4).</summary>
     public async Task EnviarWhatsAppAsync(FilaCertificadoVM fila)
     {
-        if (_ctx.WhatsApp is null || fila.Fila.IdDocumento is not int doc || fila.Calculado.IdTercero is not int idTercero) return;
+        if (_ctx.WhatsApp is null || fila.Calculado.IdTercero is not int idTercero) return;
+        int? generado = null;
+        if (fila.Fila.Tipo == TipoCertificado.Empadronamiento && (!fila.Fila.Generado || fila.Fila.Estado == EstadoCertificado.Desactualizado) && _lista is not null && _ctx.HtmlAPdf is not null)
+        {
+            // El de empadronamiento se genera al pedirlo, con la fecha del día.
+            var g = await _ctx.Servicio.GenerarAsync(_ctx.Trabajo, _lista, fila.Fila, _ctx.HtmlAPdf, _ctx.Actor);
+            if (!g.EsCorrecto) { _dialogos.MostrarErrores("No he podido generar el certificado de empadronamiento", g.Errores); return; }
+            generado = g.Valor.IdDocumento;
+        }
+        if ((generado ?? fila.Fila.IdDocumento) is not int doc) return;
         var documento = fila.Calculado.Definicion.Documento;
         var ruta = await _ctx.Servicio.RutaAsync(doc);
         if (ruta is null || !File.Exists(ruta))
@@ -605,7 +620,10 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         }
         var ejercicio = _ctx.Trabajo.Ejercicio.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var enviado = await _ctx.WhatsApp.EnviarDocumentoAsync(new ProConta.UI.Base.Envios.DocumentoEnvio(idTercero, fila.Tercero, ruta, Path.GetFileName(ruta),
-            $"el {documento.ToLower(System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} de {ejercicio}", "Certificado", fila.Fila.IdCertificadoTercero)
+            fila.Fila.Tipo == TipoCertificado.Empadronamiento ? "el certificado de empadronamiento"
+                : $"el {documento.ToLower(System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} de {ejercicio}",
+            fila.Fila.Tipo == TipoCertificado.Empadronamiento ? "CertificadoEmpadronamiento" : "Certificado",
+            fila.Fila.Tipo == TipoCertificado.Empadronamiento ? int.Parse(fila.Calculado.Clave, System.Globalization.CultureInfo.InvariantCulture) : fila.Fila.IdCertificadoTercero)
         {
             IdDocumento = doc,
             Sugerencias = new Dictionary<string, string>
@@ -615,6 +633,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             },
         });
         if (enviado) _ctx.Avisar($"{documento} de {fila.Tercero} enviado por WhatsApp.");
+        if (generado is not null) await CargarAsync();
     }
 
     /// <summary>«Ver de dónde salen los importes»: de qué registro del modelo (o de qué facturas) sale, con el botón para abrirlo.</summary>

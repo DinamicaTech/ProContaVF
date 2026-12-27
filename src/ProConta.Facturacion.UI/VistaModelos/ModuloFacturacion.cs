@@ -342,6 +342,22 @@ public sealed class ModuloFacturacion
         _ = ficha.CargarAsync(id);
     }
 
+    /// <summary>«Certificado de empadronamiento…» del listado de Contratos: abre la ficha del contrato y su menú del certificado.</summary>
+    public async void CertificadoEmpadronamientoContrato(int id)
+    {
+        if (Contratos is null) return;
+        var ficha = _fichasContrato.FirstOrDefault(f => f.Id == id);
+        if (ficha is null)
+        {
+            ficha = new FichaContratoVM(this, Contratos);
+            _fichasContrato.Add(ficha);
+            _anfitrion.Abrir(ficha);
+            await ficha.CargarAsync(id);
+        }
+        else _anfitrion.Activar(ficha);
+        await ficha.CertificadoEmpadronamientoAsync();
+    }
+
     /// <summary>Abre el acuerdo de baja de un contrato: el que ya tenga o uno nuevo sin guardar (facturacion/contratos/baja-de-contrato).</summary>
     public async void DarDeBajaContrato(int idContrato)
     {

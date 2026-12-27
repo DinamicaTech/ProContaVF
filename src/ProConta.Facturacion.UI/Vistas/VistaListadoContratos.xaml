@@ -59,6 +59,8 @@
           <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" InputGestureText="{pc:Tecla Pantalla.AbrirSeleccion}" ToolTip="Abre la ficha del contrato (solo con uno seleccionado)" />
           <MenuItem Header="{Binding TextoGenerar}" Command="{Binding GenerarCommand}" InputGestureText="{pc:Tecla Contratos.Generar}"
                     ToolTip="Genera el documento en PDF de los seleccionados con los datos actuales y lo guarda en Documentos; si faltan datos, sale con la marca «BORRADOR»" />
+          <MenuItem Header="Certificado de empadronamiento…" Command="{Binding CertificadoEmpadronamientoCommand}"
+                    ToolTip="Certificado de alquiler para que los arrendatarios se empadronen en la vivienda: generarlo y abrirlo, o mandarlo por correo o por WhatsApp (solo con un contrato vigente)" />
           <MenuItem Header="Ver su factura programada" Command="{Binding VerProgramadaCommand}" InputGestureText="{pc:Tecla Contratos.VerProgramada}"
                     ToolTip="Abre la factura programada que se creó con el contrato (solo con uno seleccionado)" />
           <MenuItem Header="{Binding TextoDarDeBaja}" Command="{Binding DarDeBajaCommand}" InputGestureText="{pc:Tecla Contratos.DarDeBaja}"

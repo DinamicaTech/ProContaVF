@@ -1009,7 +1009,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     /// «Certificado de empadronamiento…»: lo genera (PDF en Documentos, vinculado al contrato, a los arrendatarios y al activo) y lo abre, o lo
     /// manda por correo o por WhatsApp a los arrendatarios.
     /// </summary>
-    private async Task CertificadoEmpadronamientoAsync()
+    internal async Task CertificadoEmpadronamientoAsync()
     {
         if ((_tieneCambios || _original.EsNuevo) && !await GuardarAsync()) return;
         var opciones = new List<OpcionMensaje> { new("Generar y abrir", "Genera el certificado con la fecha de hoy, lo guarda en Documentos y lo abre", Principal: true) };

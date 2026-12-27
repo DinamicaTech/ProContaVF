@@ -24,6 +24,11 @@ public enum TipoCertificado : byte
     Inquilinos = 5,
     /// <summary>Operaciones con terceros: el registro del 347, para que el tercero lo contraste antes de presentarlo.</summary>
     Operaciones347 = 6,
+    /// <summary>
+    /// Certificado de alquiler para el empadronamiento de cada arrendatario de un contrato vigente en el año (facturacion/contratos/certificado-empadronamiento):
+    /// sin modelo, siempre definitivo y con la fecha del día; solo se genera cuando lo pide el arrendatario. Clave: el número del contrato.
+    /// </summary>
+    Empadronamiento = 7,
 }
 
 /// <summary>Estado de un documento en la pantalla Certificados.</summary>
@@ -63,12 +68,17 @@ public sealed record DefinicionCertificado(TipoCertificado Tipo, string Nombre, 
         new(TipoCertificado.Operaciones347, "Operaciones con terceros", "Clientes y proveedores de más de 3.005,06 €, para contrastar", "347", "Operaciones con terceros (347)",
             "Operaciones con terceros (modelo 347)", "Importe anual", null,
             "El registro del modelo 347 de este tercero: sus facturas del año por trimestre, IVA incluido.", "Operaciones 347"),
+        new(TipoCertificado.Empadronamiento, "Empadronamiento", "Arrendatarios de los contratos de alquiler vigentes; se genera cuando lo piden", null,
+            "Certificado de empadronamiento", "Certificado de alquiler para el empadronamiento", "Renta mensual", null,
+            "Los datos del contrato de alquiler (Ventas › Contratos): la sociedad y quien firma por ella, el inmueble, los arrendatarios y las fechas del contrato. " +
+            "Lleva a todos los arrendatarios del contrato y la fecha del día.", "Certificado empadronamiento"),
     ];
 
     public static DefinicionCertificado De(TipoCertificado tipo) => Todas.First(d => d.Tipo == tipo);
 
     /// <summary>Lo que dice el pie de la tabla bajo el total del tipo.</summary>
-    public string NotaTotal => Modelo is null ? "Suma de las facturas con retención del año" : $"Debe coincidir con el modelo {Modelo}";
+    public string NotaTotal => Tipo == TipoCertificado.Empadronamiento ? "Suma de las rentas mensuales de los contratos"
+        : Modelo is null ? "Suma de las facturas con retención del año" : $"Debe coincidir con el modelo {Modelo}";
 }
 
 /// <summary>Una línea del cuadro del documento: el concepto, su importe y su retención (null en el 347).</summary>

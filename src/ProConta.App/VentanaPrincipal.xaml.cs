@@ -935,7 +935,11 @@ public partial class VentanaPrincipal : Window
         // relación de facturas de los inquilinos; PDF guardado en Documentos y envío por correo con el lote del programa, un correo por tercero.
         _certificados = new ProConta.Contabilidad.UI.Certificados.ModuloCertificados(
             contextoCertificados = new ProConta.Contabilidad.UI.Certificados.ContextoCertificados(
-                new ProConta.Contabilidad.Certificados.ServicioCertificados(bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp())),
+                new ProConta.Contabilidad.Certificados.ServicioCertificados(bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp()))
+                {
+                    // Certificado de empadronamiento (tipo 7, facturacion/contratos/certificado-empadronamiento): sale de los contratos de alquiler.
+                    Empadronamiento = _facturacion.Contratos is { } contratosCert ? new ProConta.Facturacion.Contratos.FuenteEmpadronamientoContratos(contratosCert) : null,
+                },
                 contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
             {
                 HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),

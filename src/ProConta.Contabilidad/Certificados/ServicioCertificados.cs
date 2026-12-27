@@ -30,12 +30,29 @@ public sealed record FilaCertificado(Certificado Calculado, EstadoCertificado Es
 public sealed record ListaCertificados(int Ejercicio, IReadOnlyList<FilaCertificado> Filas, IReadOnlyDictionary<TipoCertificado, EstadoTipoCertificado> Tipos)
 {
     /// <summary>Los que «Generar los pendientes» genera: sin generar, borradores que ahora saldrían definitivos y desactualizados.</summary>
-    public IReadOnlyList<FilaCertificado> Pendientes => [.. Filas.Where(f => !f.YaNoSale && (f.Estado is EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado
+    public IReadOnlyList<FilaCertificado> Pendientes => [.. Filas.Where(f => !f.YaNoSale && f.Tipo != TipoCertificado.Empadronamiento && (f.Estado is EstadoCertificado.SinGenerar or EstadoCertificado.Desactualizado
         || (f.Estado == EstadoCertificado.Borrador && Tipos[f.Tipo].SaleDefinitivo)))];
 }
 
 /// <summary>Un documento recién generado: su fila, el documento y la ruta del PDF.</summary>
 public sealed record CertificadoGenerado(int IdCertificadoTercero, int IdDocumento, string RutaCompleta, bool Definitivo);
+
+/// <summary>Un arrendatario de un contrato de alquiler vigente en el año, para su certificado de empadronamiento.</summary>
+public sealed record ArrendatarioEmpadronamiento(int IdContrato, string Contrato, string Inmueble, int IdTercero, string Nombre, string Nif, decimal Renta);
+
+/// <summary>
+/// Los certificados de empadronamiento salen de los contratos de alquiler (facturacion/contratos/certificado-empadronamiento), que están en
+/// Facturación: la pantalla los lista, los ve y los genera a través de esto.
+/// </summary>
+public interface IFuenteEmpadronamiento
+{
+    /// <summary>Los arrendatarios de los contratos de alta vigentes en algún momento del ejercicio (no de baja), con su inmueble.</summary>
+    Task<IReadOnlyList<ArrendatarioEmpadronamiento>> ArrendatariosAsync(ContextoSociedadEjercicio ctx, CancellationToken c = default);
+    /// <summary>El HTML del certificado tal como saldría hoy (vista previa), aunque le falten datos.</summary>
+    Task<string> HtmlAsync(int idContrato, ContextoSociedadEjercicio ctx);
+    /// <summary>Genera el PDF, lo guarda en Documentos (versión nueva del mismo documento) y devuelve su documento y su ruta.</summary>
+    Task<Resultado<(int IdDocumento, string Ruta)>> GenerarAsync(int idContrato, ContextoSociedadEjercicio ctx, Actor actor);
+}
 
 /// <summary>Las direcciones de un tercero para estos envíos, o por qué no hay (sin email, o varios sin marcar).</summary>
 public sealed record DestinoCertificados(int IdTercero, IReadOnlyList<string> Para, string? Motivo)
@@ -88,6 +105,9 @@ public sealed class ServicioCertificados
 
     public DateTime Hoy => _reloj.Ahora.Date;
 
+    /// <summary>De dónde salen los certificados de empadronamiento (los contratos de Facturación); null: el tipo sale vacío.</summary>
+    public IFuenteEmpadronamiento? Empadronamiento { get; init; }
+
     // ---------- lista ----------
 
     /// <summary>Los documentos del ejercicio con su estado, y el estado de cada tipo. Recalcula los cuatro modelos y las facturas de los inquilinos.</summary>
@@ -122,6 +142,13 @@ public sealed class ServicioCertificados
         tipos[TipoCertificado.Operaciones347] = EstadoDeModelo(TipoCertificado.Operaciones347, "347", e347, ctx.Ejercicio);
 
         calculados.AddRange(await InquilinosAsync(ctx, terceros, c));
+        if (Empadronamiento is not null)
+            foreach (var a in await Empadronamiento.ArrendatariosAsync(ctx, c))
+                calculados.Add(new Certificado(TipoCertificado.Empadronamiento, Modelo347.Nif(a.Nif), a.IdContrato.ToString(CultureInfo.InvariantCulture), a.Nombre, a.IdTercero,
+                    $"{a.Contrato} · {a.Inmueble}", a.Renta, null, [], []));
+        tipos[TipoCertificado.Empadronamiento] = new EstadoTipoCertificado(TipoCertificado.Empadronamiento, true, "Sin modelo · se genera al pedirlo",
+            "Certificado de alquiler para que el arrendatario se empadrone en la vivienda: sale definitivo con la fecha del día, con todos los arrendatarios del contrato. " +
+            "No entra en «Generar los pendientes»: se genera cuando lo pide el arrendatario.");
         // En los otros tipos, el NIF del perceptor o del inquilino que falta o no es correcto también se marca (los modelos no cambian).
         for (var i = 0; i < calculados.Count; i++)
             if (calculados[i].Tipo != TipoCertificado.Operaciones347 && Certificado.ProblemaDe(calculados[i].Nif) is var p && p != ProblemaNif.Ninguno)
@@ -145,7 +172,8 @@ public sealed class ServicioCertificados
         // Generados que hoy ya no salen (el tercero dejó de estar en el modelo): se ven con sus importes guardados y como desactualizados.
         foreach (var ((tipo, nif, clave), g) in guardados)
         {
-            var huerfano = new Certificado(tipo, nif, clave, g.Nombre, g.IdTercero, "Ya no sale en " + (DefinicionCertificado.De(tipo).Modelo is { } m ? $"el modelo {m}" : "las facturas del año"),
+            var huerfano = new Certificado(tipo, nif, clave, g.Nombre, g.IdTercero, tipo == TipoCertificado.Empadronamiento ? "El contrato ya no está vigente o ya no es su arrendatario"
+                : "Ya no sale en " + (DefinicionCertificado.De(tipo).Modelo is { } m ? $"el modelo {m}" : "las facturas del año"),
                 g.Importe, g.Retencion, [], []);
             filas.Add(new FilaCertificado(huerfano, EstadoCertificado.Desactualizado, g.Id, g.IdDocumento, g.Fecha, g.Definitivo, g.FechaEnvio, g.EnviadoA, true));
         }
@@ -448,7 +476,11 @@ public sealed class ServicioCertificados
 
     /// <summary>El HTML del documento tal como saldría ahora (la vista previa del que no se ha generado).</summary>
     public async Task<string> HtmlAsync(ContextoSociedadEjercicio ctx, Certificado c, bool definitivo) =>
-        DocumentoCertificado.Html(c, ctx.Ejercicio, await EmisorAsync(ctx.IdSociedad), await DestinatarioAsync(c), Hoy, !definitivo);
+        c.Tipo == TipoCertificado.Empadronamiento
+            ? await (Empadronamiento ?? throw new InvalidOperationException("Los certificados de empadronamiento no están disponibles en este equipo.")).HtmlAsync(IdContrato(c), ctx)
+            : DocumentoCertificado.Html(c, ctx.Ejercicio, await EmisorAsync(ctx.IdSociedad), await DestinatarioAsync(c), Hoy, !definitivo);
+
+    private static int IdContrato(Certificado c) => int.Parse(c.Clave, CultureInfo.InvariantCulture);
 
     private async Task<DestinatarioCertificado> DestinatarioAsync(Certificado c) =>
         c.IdTercero is int id && await TerceroAsync(id) is { } t
@@ -467,6 +499,7 @@ public sealed class ServicioCertificados
         if (fila.YaNoSale)
             return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.YaNoSale", "Este tercero ya no sale en el modelo: no hay nada que generar.", registro,
                 "Lo generado antes tenía importes que hoy ya no están en el modelo.", "Revisa el modelo en Contabilidad › Modelos tributarios; si el documento ya no vale, márcalo como anulado en Documentos."));
+        if (cal.Tipo == TipoCertificado.Empadronamiento) return await GenerarEmpadronamientoAsync(ctx, lista, fila, actor, c);
         var definitivo = lista.Tipos[cal.Tipo].SaleDefinitivo;
         byte[] pdf;
         try
@@ -514,6 +547,53 @@ public sealed class ServicioCertificados
         return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, guardado.Valor.IdDocumento, Completa(guardado.Valor.RutaCompleta), definitivo));
     }
 
+    /// <summary>
+    /// El certificado de empadronamiento lo genera Facturación (uno por contrato, con todos sus arrendatarios); aquí se anota en CertificadosTerceros
+    /// para cada arrendatario del contrato que sale en la lista, con el mismo documento.
+    /// </summary>
+    private async Task<Resultado<CertificadoGenerado>> GenerarEmpadronamientoAsync(ContextoSociedadEjercicio ctx, ListaCertificados lista, FilaCertificado fila, Actor actor,
+        CancellationToken c)
+    {
+        var cal = fila.Calculado;
+        if (Empadronamiento is null)
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.SinEmpadronamiento", "Los certificados de empadronamiento no están disponibles.", cal.Nombre,
+                "El programa no ha cargado los contratos de alquiler.", "Cierra y vuelve a abrir el programa."));
+        var g = await Empadronamiento.GenerarAsync(IdContrato(cal), ctx, actor);
+        if (!g.EsCorrecto) return Resultado<CertificadoGenerado>.Fallo(g.Errores);
+        var ahora = _reloj.Ahora;
+        var mismos = lista.Filas.Where(f => f.Tipo == TipoCertificado.Empadronamiento && f.Calculado.Clave == cal.Clave && !f.YaNoSale).Select(f => f.Calculado).ToList();
+        if (!mismos.Any(x => x.Nif == cal.Nif)) mismos.Add(cal);
+        var id = await _bd.EjecutarAsync(async s =>
+        {
+            var propio = 0;
+            foreach (var x in mismos)
+            {
+                var previo = await s.EscalarAsync("SELECT IdCertificadoTercero FROM CertificadosTerceros WHERE IdSociedadEjercicio = ? AND Tipo = ? AND Nif = ? AND Clave = ?",
+                    ctx.IdSociedadEjercicio, (byte)x.Tipo, x.Nif, x.Clave);
+                int idFila;
+                if (previo is null or DBNull)
+                {
+                    await s.EjecutarAsync(
+                        "INSERT INTO CertificadosTerceros (IdSociedadEjercicio, Tipo, Nif, Clave, IdTercero, Nombre, Definitivo, FechaGeneracion, Operador, Importe, Retencion, Huella, IdDocumento) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, True, ?, ?, ?, Null, ?, ?)",
+                        ctx.IdSociedadEjercicio, (byte)x.Tipo, x.Nif, x.Clave, x.IdTercero, Recortar(x.Nombre, 150), ahora, Recortar(actor.Nombre, 30), x.Importe, x.Huella, g.Valor.IdDocumento);
+                    idFila = await s.UltimoIdAsync();
+                }
+                else
+                {
+                    idFila = Convert.ToInt32(previo, CultureInfo.InvariantCulture);
+                    await s.EjecutarAsync(
+                        "UPDATE CertificadosTerceros SET IdTercero = ?, Nombre = ?, Definitivo = True, FechaGeneracion = ?, Operador = ?, Importe = ?, Retencion = Null, Huella = ?, IdDocumento = ?, " +
+                        "FechaEnvio = Null, IdMensajeCorreo = Null, EnviadoA = Null WHERE IdCertificadoTercero = ?",
+                        x.IdTercero, Recortar(x.Nombre, 150), ahora, Recortar(actor.Nombre, 30), x.Importe, x.Huella, g.Valor.IdDocumento, idFila);
+                }
+                if (x.Nif == cal.Nif) propio = idFila;
+            }
+            return propio;
+        }, c);
+        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, g.Valor.IdDocumento, Completa(g.Valor.Ruta), true));
+    }
+
     /// <summary>Ruta del PDF vigente de un documento generado (la última versión), o null si no está.</summary>
     public async Task<string?> RutaAsync(int idDocumento)
     {
@@ -550,6 +630,11 @@ public sealed class ServicioCertificados
         }
         return r;
     });
+
+    /// <summary>Asunto y texto propuestos cuando solo van certificados de empadronamiento.</summary>
+    public static (string Asunto, string Texto) PlantillaEmpadronamiento(string sociedad) =>
+        ($"Certificado de empadronamiento · {sociedad}",
+            $"Buenos días:\n\nAdjuntamos el certificado de alquiler para el empadronamiento en la vivienda. Lo podéis presentar en el ayuntamiento junto con vuestra documentación.\n\nUn saludo,\n{sociedad}");
 
     /// <summary>Asunto y texto propuestos: los del 347 si todo lo elegido es del 347 (piden confirmar los importes); si no, los de los certificados.</summary>
     public static (string Asunto, string Texto) Plantilla(bool solo347, int ejercicio, string sociedad) => solo347

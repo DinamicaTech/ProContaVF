@@ -14,6 +14,7 @@ Pantalla de contratos de alquiler con su fecha de firma, inmueble y factura prog
 - 2026-12-10 11:30 · Pestaña Cláusulas (facturacion/contratos 2026-12-10 11:30): cada sección con Renombrar, flechas y Eliminar (las numeradas), «Cláusula del tipo…» y «Cláusula propia…»; cada cláusula con su clase, el lápiz y las flechas; arriba «Nueva sección…» y «Pegar un contrato…». Junto al tipo, «Nuevo tipo…», «Renombrar…» y «Eliminar». Las cláusulas que se repiten por persona salen una línea por firmante o avalista. La pestaña Datos es igual para todos los tipos. Al cambiar de tipo, las propias pasan a la sección del mismo nombre o a la última numerada.
 - 2026-12-10 12:40 · Validado por el propietario (facturacion/contratos 2026-12-10 12:29).
 - 2026-12-27 13:45 · Derived from integraciones/whatsapp (entrega 4): botones «Enviar por WhatsApp…» (el último PDF generado del contrato, o lo genera; con varios arrendatarios pregunta a cuál; solo con WhatsApp activo) y «Certificado de empadronamiento…» (facturacion/contratos/certificado-empadronamiento) junto a «Enviar por correo…».
+- 2026-12-27 14:29 · Derived from facturacion/contratos/certificado-empadronamiento: «Enviar por WhatsApp…» y «Certificado de empadronamiento…» pasan a «Más ▾» en el pie (en una ventana estrecha el último botón quedaba fuera); el listado lleva «Certificado de empadronamiento…» en el menú contextual.
 
 ## Requirements
 - 2026-12-04 17:56 · Cada contrato tiene su propia fecha de revisión (es un año desde la firma del contrato)
