@@ -228,8 +228,10 @@ public sealed class ModuloFacturacion
                 if (!leida.EsCorrecto) avisos.Add($"No he podido leer Avaibook ahora ({leida.Errores[0].Mensaje}); enseño lo que ya estaba guardado.");
             }
             else avisos.Add("La reserva no viene del API de Avaibook: no tiene conversación allí.");
-            var lineas = (await m.MensajesAsync(idVenta)).Select(x => new LineaMensajeReserva(x.Fecha, LineaMensajeReserva.Avaibook, x.DelHuesped, x.Texto,
-                x.Remitente == MensajeAvaibook.Automatico ? "Automático" : null)).ToList();
+            // Avaibook da muchos mensajes en HTML: se enseñan en texto plano y los que quedan vacíos no salen.
+            var lineas = (await m.MensajesAsync(idVenta)).Select(x => (x, Texto: TextoMensajeAvaibook.Plano(x.Texto))).Where(x => x.Texto.Length > 0)
+                .Select(x => new LineaMensajeReserva(x.x.Fecha, LineaMensajeReserva.Avaibook, x.x.DelHuesped, x.Texto,
+                    x.x.Remitente == MensajeAvaibook.Automatico ? "Automático" : null)).ToList();
             if (WhatsApp is { } w && await w.DisponibleAsync())
                 lineas.AddRange((await w.MensajesDeReservaAsync(idVenta, r.Movil, r.Entrada, r.Salida ?? r.Entrada))
                     .Select(x => new LineaMensajeReserva(x.Fecha, LineaMensajeReserva.WhatsApp, x.DelHuesped, x.Texto, x.Estado)));

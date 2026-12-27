@@ -53,6 +53,26 @@ public sealed class MensajesReservaAccessTests : IDisposable
     public void ElMovilDeLaReservaLlevaSuMasYSuPrefijo(string texto, string? esperado) => Assert.Equal(esperado, MovilesReserva.Normalizar(texto));
 
     [Fact]
+    public void LosMensajesEnHtmlDeAvaibookSeLeenEnTextoPlano()
+    {
+        // Como llegan de Avaibook (Venta 576 de la copia 08): bloques div, una página entera de check-in y texto sin etiquetas.
+        Assert.Equal("Gracias por tu reserva.\nSerá un placer recibirte en nuestro apartamento el 28/12/2026\nTe agradecería que me confirmes cuántas personas vendréis.",
+            TextoMensajeAvaibook.Plano("<div>Gracias por tu reserva.</div><div>Será un placer recibirte en nuestro apartamento el 28/12/2026</div><div>Te agradecer&iacute;a que me confirmes cu&aacute;ntas personas vendr&eacute;is.</div>"));
+        Assert.Equal("Fast check-in\nHola Eda, rellena tus datos aquí:\n• Nombre y apellidos\n• Documento",
+            TextoMensajeAvaibook.Plano("""
+                <br><!DOCTYPE html><html><head>    <meta charset="utf-8">    <title>Fast check-in / Agiliza tu entrada al alojamiento en Apartamento Playa Parking</title>
+                <style>body { font-family: Arial; } .x{color:red}</style><!-- cabecera --></head><body><h1>Fast check-in</h1><p>Hola&nbsp;Eda,   rellena tus datos <b>aquí</b>:</p>
+                <ul><li>Nombre y apellidos</li><li>Documento</li></ul><script>var a = 1 < 2;</script></body></html>
+                """));
+        Assert.Equal("Buenos días Eda Muñoz De Alban\nAquí tienes la información básica",
+            TextoMensajeAvaibook.Plano("<div>Buenos días&nbsp; Eda Muñoz De Alban </div><div><span>Aquí tienes la información básica</span></div>"));
+        Assert.Equal("Mensajería de Airbnb\n\nHola Eda.", TextoMensajeAvaibook.Plano("Mensajería de Airbnb\r\n\r\n\r\nHola Eda.  "));
+        Assert.Equal("Recibido a través de Airbnb. 3 < 5 y 7 > 2", TextoMensajeAvaibook.Plano("Recibido a través de Airbnb. 3 < 5 y 7 > 2"));
+        Assert.Equal("", TextoMensajeAvaibook.Plano("<div><br></div> &nbsp; "));
+        Assert.Equal("", TextoMensajeAvaibook.Plano(null));
+    }
+
+    [Fact]
     public async Task ElWhatsAppSeRellenaDelTelefonoDeAvaibookYNoPisaLoPuestoAMano()
     {
         var origen = await PrepararAsync();

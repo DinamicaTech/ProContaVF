@@ -36,7 +36,10 @@ public sealed partial class DialogosFacturacion
             };
             var contenido = new StackPanel();
             contenido.Children.Add(new TextBlock { Text = l.Cabecera, Style = (Style)d.FindResource("Texto.Apagado"), FontSize = 11, Margin = new Thickness(0, 0, 0, 2) });
-            contenido.Children.Add(new TextBox { Text = l.Texto, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0) });
+            // El estilo común de los campos tiene una altura fija: aquí crece con el texto, con ajuste de línea.
+            contenido.Children.Add(new TextBox { Text = l.Texto, TextWrapping = TextWrapping.Wrap, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+                Padding = new Thickness(0), Height = double.NaN, MinHeight = 0, VerticalContentAlignment = VerticalAlignment.Top, AcceptsReturn = true,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             burbuja.Child = contenido;
             lista.Children.Add(burbuja);
         }

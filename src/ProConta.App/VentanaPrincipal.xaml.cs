@@ -2610,7 +2610,8 @@ public partial class VentanaPrincipal : Window
     private async Task<IReadOnlyList<ProConta.Inicio.UI.MensajeAvaibookInicio>?> LeerMensajesAvaibookInicioAsync()
     {
         if (_mensajesAvaibook is not { } m || _sociedadAvaibook is not { } sociedad) return null;
-        return (await m.NoVistosAsync(sociedad)).GroupBy(x => x.IdVentaPorFacturar)
+        return (await m.NoVistosAsync(sociedad)).Select(x => x with { Texto = ProConta.Facturacion.Ventas.TextoMensajeAvaibook.Plano(x.Texto) })
+            .Where(x => x.Texto.Length > 0).GroupBy(x => x.IdVentaPorFacturar)
             .Select(g => { var u = g.OrderByDescending(x => x.Fecha).First();
                 return new ProConta.Inicio.UI.MensajeAvaibookInicio(g.Key, string.IsNullOrWhiteSpace(u.Titular) ? ProConta.Facturacion.Ventas.VentaPorFacturar.RotuloDe(g.Key) : u.Titular.Trim(),
                     u.Piso ?? "", u.Entrada, u.Salida, u.Texto.Replace('\n', ' '), u.Fecha, g.Count()); }).ToList();
