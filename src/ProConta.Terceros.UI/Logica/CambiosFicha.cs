@@ -53,6 +53,7 @@ public static class CambiosFicha
         Campo(PestanaFicha.Tercero, "Razón social", original.RazonSocial, actual.RazonSocial);
         Campo(PestanaFicha.Tercero, "Nombre comercial", original.NombreComercial, actual.NombreComercial);
         Campo(PestanaFicha.Tercero, "Fecha de nacimiento", original.FechaNacimiento?.ToString("dd/MM/yyyy"), actual.FechaNacimiento?.ToString("dd/MM/yyyy"));
+        Campo(PestanaFicha.Tercero, "Avisos por", CanalesAviso.Texto(original.AvisosPor), CanalesAviso.Texto(actual.AvisosPor));
         Campo(PestanaFicha.Tercero, "Zona fiscal", Nucleo.Identificacion.ZonasFiscales.Texto(original.ZonaFiscal), Nucleo.Identificacion.ZonasFiscales.Texto(actual.ZonaFiscal));
         if (original.Activo != actual.Activo) cambios.Add(new(PestanaFicha.Tercero, actual.Activo ? "Ficha reactivada" : "Ficha desactivada"));
         Campo(PestanaFicha.Tercero, "Domicilio principal · País", original.Pais, actual.Pais);

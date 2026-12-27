@@ -53,6 +53,7 @@ Sin tabla de vencimientos (decidido 2026-12-11): con un vencimiento por factura,
 - 2026-12-13 11:00 · Un recibo también se marca como devuelto desde la pestaña Cobros de la ficha del cliente (facturacion/cobros-cliente), con la misma marca manual (fecha y motivo) que la pantalla de devoluciones.
 
 - 2026-12-26 13:15 · Deudor de cada recibo (terceros/roles 2026-12-26): el titular de la cuenta del cliente si lo tiene, si no el cliente (`ReglasRemesasSepa.NombreDeudor`, hasta 70 caracteres). Su nombre se guarda al generar la remesa en `RecibosSEPA.NombreDeudor` (esquema 137) y el fichero lo lleva en Dbtr/Nm; los recibos anteriores, sin ese nombre, siguen usando el del cliente de la factura.
+- 2026-12-27 17:56 · Derived from integraciones/whatsapp: «Avisar al cliente…» en Recibos devueltos, por el canal de su ficha (WhatsApp con aviso_recibo_devuelto o correo con el mismo texto), con el IBAN completo de la cuenta de cobro de la remesa para pagar por transferencia; columna «Avisado» con el último aviso.
 ## Requirements
 - 2026-12-11 11:49 · idea: Emitir desde ProContaVF las remesas de recibos domiciliados en formato cuaderno 19 (SEPA Core, XML pain.008) para subirlas al banco, en lugar de mantener la remesa programada en la web del banco.
 - 2026-12-11 11:49 · Vamos a hacer un análisis de lo que implica emitir ficheros de domiciliación en formato cuaderno 19

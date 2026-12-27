@@ -119,6 +119,7 @@ public sealed class FilaDevueltoSepaVM(ReciboDevueltoSepa r) : ModeloVista, IFil
     public string Origen => OrigenesDevolucionSepa.Texto(Datos.Origen);
     public string LineaN43 => Datos.TextoN43;
     public string QueSeHace => Datos.TextoDecision;
+    public string Aviso => Datos.Aviso ?? "—";
     public bool Vivo => !Datos.Reintentado;
     public bool PorDecidir => Vivo && Datos.Decision is null;
     public string Linea => $"{Factura} · {Cliente} · {TextoImporte}";
@@ -209,6 +210,7 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
             () => !_ocupado && DevueltosElegidos.Count > 0);
         AbrirFichaDevueltoCommand = new ComandoDelegado(() => { if (DevueltoActivo?.Datos.IdTercero is int t and > 0) _modulo.AbrirFichaTercero(t); }, () => DevueltoActivo?.Datos.IdTercero > 0);
         AbrirFacturaDevueltoCommand = new ComandoDelegado(() => { if (DevueltoActivo is { } d) _modulo.AbrirFactura(d.Datos.IdFactura); }, () => DevueltoActivo is not null);
+        AvisarClienteCommand = new ComandoDelegado(() => _ = AvisarClientesAsync(DevueltosElegidos.Select(d => d.Id).ToList()), () => !_ocupado && DevueltosElegidos.Count > 0);
     }
 
     private string Sociedad => _modulo.Servicios.Trabajo.IdSociedad;
@@ -705,6 +707,80 @@ public sealed class RemesasSepaVM : ModeloVista, IPestanaTrabajo
     public ICommand DeshacerDevolucionCommand { get; }
     public ICommand AbrirFichaDevueltoCommand { get; }
     public ICommand AbrirFacturaDevueltoCommand { get; }
+    public ICommand AvisarClienteCommand { get; }
+
+    /// <summary>
+    /// «Avisar al cliente…» (integraciones/whatsapp E4b): el aviso del recibo devuelto, cada uno por el canal de su cliente («Avisos por» de su
+    /// ficha): por WhatsApp con la plantilla aviso_recibo_devuelto o por correo con el mismo texto; si prefiere WhatsApp pero no tiene móvil con la
+    /// casilla o la sociedad no tiene WhatsApp, por correo, y se dice.
+    /// </summary>
+    private async Task AvisarClientesAsync(IReadOnlyList<int> ids)
+    {
+        if (ids.Count == 0) return;
+        var ya = _devueltos.Count(d => ids.Contains(d.Id) && d.Datos.Aviso is not null);
+        if (_modulo.Dialogos.Preguntar(ids.Count == 1 ? "Avisar al cliente del recibo devuelto" : $"Avisar a los clientes · {ids.Count} recibos devueltos",
+                "Cada aviso va por el canal de «Avisos por» de la ficha del cliente (WhatsApp o correo) y le da la cuenta de la remesa por si prefiere pagar por transferencia." +
+                (ya > 0 ? $" {Formatos.Plural(ya, "ya se ha avisado", "ya se han avisado")}: recibirá{(ya == 1 ? "" : "n")} otro aviso." : ""), null,
+                new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Avisar", "Envía los avisos", Principal: true)) != 1) return;
+        Ocupado = true;
+        try
+        {
+            var (avisos, errores) = await _servicio.AvisosDevolucionAsync(Sociedad, ids);
+            var fallos = errores.ToList();
+            var notas = new List<string>();
+            var porWhatsApp = avisos.Where(a => a.Canal.PorWhatsApp).ToList();
+            var porCorreo = avisos.Except(porWhatsApp).ToList();
+            var enviadosWhatsApp = 0;
+            if (porWhatsApp.Count > 0 && (_modulo.WhatsApp is not { } wa || !await wa.DisponibleAsync()))
+            {
+                notas.Add($"{Formatos.Plural(porWhatsApp.Count, "cliente prefiere", "clientes prefieren")} WhatsApp, pero la sociedad no tiene WhatsApp activo: van por correo.");
+                porCorreo.AddRange(porWhatsApp);
+                porWhatsApp.Clear();
+            }
+            foreach (var a in porWhatsApp)
+            {
+                var envio = await _modulo.WhatsApp!.EnviarAvisoAsync(new ProConta.UI.Base.Envios.AvisoEnvio(a.Canal.IdTercero, ServicioRemesasSepa.PlantillaAvisoDevolucion,
+                    a.Valores, ServicioRemesasSepa.OrigenAvisoDevolucion, a.IdRecibo));
+                if (envio.EsCorrecto) enviadosWhatsApp++;
+                else if (envio.Errores[0].Codigo == ProConta.UI.Base.Envios.IEnvioWhatsApp.ErrorSinMovil)
+                {
+                    notas.Add($"{a.Rotulo}: prefiere WhatsApp, pero ningún móvil activo tiene la casilla WhatsApp; va por correo.");
+                    porCorreo.Add(a);
+                }
+                else fallos.AddRange(envio.Errores.Select(e => e with { RegistroAfectado = a.Rotulo }));
+            }
+            if (porCorreo.Count > 0)
+            {
+                if (_modulo.Correo is null)
+                    fallos.Add(new Error("Correo.NoDisponible", $"{Formatos.Plural(porCorreo.Count, "aviso va", "avisos van")} por correo y el correo no está disponible.", null,
+                        "Hace falta la cuenta de correo de la empresa.", "Configúrala en Configuración › Parámetros y tablas › Correo › Cuenta de correo."));
+                else
+                {
+                    var lote = porCorreo.Select(a => new ProConta.Correo.PreparacionLote(a.Rotulo,
+                        () => _servicio.PrepararCorreoDevolucionAsync(_modulo.Servicios.Trabajo.IdSociedadEjercicio, a))).ToList();
+                    try { await _modulo.Correo.EnviarLoteAsync(_modulo.Servicios.Trabajo.IdSociedadEjercicio, "Avisos de recibos devueltos", "Recibos devueltos", lote); }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        fallos.Add(ModuloFacturacion.ErrorEnvioCorreo(ex, "Ha fallado el envío de los avisos de recibos devueltos."));
+                    }
+                }
+            }
+            var hecho = enviadosWhatsApp > 0 ? $"{Formatos.Plural(enviadosWhatsApp, "aviso enviado", "avisos enviados")} por WhatsApp" : null;
+            if (fallos.Count > 0) _modulo.Dialogos.MostrarErrores(hecho is null ? "No se han podido enviar los avisos" : $"{hecho}; otros no se han podido enviar", fallos);
+            else if (notas.Count > 0)
+                _modulo.Dialogos.Preguntar(hecho ?? "Avisos enviados por correo", "Algunos avisos han ido por correo:", notas, new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true));
+            else if (hecho is not null) _modulo.Avisar(hecho + ".");
+            await CargarDevueltosAsync(ids);
+        }
+        catch (Exception ex)
+        {
+            _modulo.Avisar(FallosFacturacion.Leer(ex, "avisar a los clientes de los recibos devueltos"));
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
 
     public async Task CargarDevueltosAsync(IReadOnlyCollection<int>? elegir = null)
     {

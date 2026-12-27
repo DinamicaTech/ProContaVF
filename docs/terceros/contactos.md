@@ -31,6 +31,7 @@ Emails y teléfonos con flags de envío, resolución de destinatarios efectivos,
 - 2026-11-01 15:48 · Bueno, estos 59 'teléfonos' era una forma de indicar el inmueble que tienen alquilado. Ahora ya lo haremos mediante los contratos de activos, por lo que ya está bien lo que propones.
 - 2026-12-26 12:18 · Derived from terceros/roles: tipo de relación «Titular de la cuenta» entre el titular del IBAN y el cliente.
 - 2026-12-26 21:05 · Derived from integraciones/whatsapp: el teléfono de un dato de contacto indica si es un móvil con WhatsApp y si el cliente ha aceptado recibir mensajes por WhatsApp (casilla que marca el operador), y el tercero tiene un canal preferido para los avisos (correo o WhatsApp).
+- 2026-12-27 17:56 · Derived from integraciones/whatsapp: hecho el canal preferido del tercero para los avisos, «Avisos por» (Correo o WhatsApp) al pie de la tarjeta Teléfonos de la ficha, en Terceros.AvisosPor (esquema 146); con WhatsApp y sin teléfono activo con la casilla, los avisos van por correo.
 
 ## Hand-over
 - 2026-10-31 19:05 · Hecho: datos de contacto, contactos libres y resolución de destinatarios, con pruebas. Pendiente: relaciones persona-organización con vigencia (RelacionesContactos, RF-TER-11), que llegarán con terceros/pantallas; la pastilla de destinatarios y el botón Enviar email son de pantalla.

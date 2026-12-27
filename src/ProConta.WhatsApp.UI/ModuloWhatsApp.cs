@@ -133,6 +133,29 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
         }
     }
 
+    /// <summary>
+    /// Aviso sin ventana (E4b: subida IPC/IRAV, recibo devuelto, mandato SEPA): la plantilla por su nombre en el idioma del móvil, al primer móvil
+    /// con la casilla WhatsApp. Si no está guardada, lee las plantillas de Meta una vez y lo repite. Devuelve el medio («WhatsApp a +34…»).
+    /// </summary>
+    public async Task<Resultado<string>> EnviarAvisoAsync(int idTercero, string plantilla, IReadOnlyList<string> valores, string tipoOrigen, int? idOrigen,
+        DocumentoWhatsApp? documento = null)
+    {
+        try
+        {
+            var s = contexto.Servicio;
+            var r = await s.EnviarAvisoAsync(contexto.IdSociedad, idTercero, plantilla, valores, tipoOrigen, idOrigen, contexto.Operador, documento);
+            if (!r.EsCorrecto && r.Errores[0].Codigo == "WhatsApp.SinPlantilla" && (await s.ActualizarPlantillasAsync(contexto.IdSociedad)).EsCorrecto)
+                r = await s.EnviarAvisoAsync(contexto.IdSociedad, idTercero, plantilla, valores, tipoOrigen, idOrigen, contexto.Operador, documento);
+            if (r.EsCorrecto || r.Errores[0].Codigo != ServicioWhatsApp.ErrorSinMovil) await RefrescarAsync(idTercero);
+            return r.EsCorrecto ? Resultado<string>.Correcto($"WhatsApp a +{r.Valor.Movil}") : Resultado<string>.Fallo(r.Errores);
+        }
+        catch (Exception ex)
+        {
+            return Resultado<string>.Fallo(ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorInesperado", "No he podido mandar el aviso por WhatsApp.",
+                "Ha fallado la lectura de los móviles, de las plantillas o el envío a Meta.", "Repite el aviso; si sigue, copia este mensaje para consultarlo."));
+        }
+    }
+
     private async Task<bool> EnviarSinCapturarAsync(int idTercero, string nombre, string? movil, DocumentoWhatsApp? documento)
     {
         var servicio = contexto.Servicio;

@@ -69,6 +69,9 @@ public sealed class Tercero
     /// <summary>Fecha de nacimiento de un particular (terceros/tercero 2026-12-26); solo se guarda en personas físicas.</summary>
     public DateTime? FechaNacimiento { get; set; }
 
+    /// <summary>Canal de los avisos (integraciones/whatsapp E4b): <see cref="CanalesAviso.WhatsApp"/> o null, que es por correo.</summary>
+    public string? AvisosPor { get; set; }
+
     public string? Notas { get; set; }
     public string? NotasInternas { get; set; }
     public bool Activo { get; set; } = true;
@@ -123,7 +126,7 @@ public sealed class Tercero
             IdTercero = IdTercero, TipoPersona = TipoPersona, Nombre = Nombre, NombrePersona = NombrePersona, PrimerApellido = PrimerApellido,
             SegundoApellido = SegundoApellido, RazonSocial = RazonSocial, NombreComercial = NombreComercial, Nif = Nif, TipoIdentificacion = TipoIdentificacion,
             Telefono = Telefono, Email = Email, Pais = Pais, CodigoPostal = CodigoPostal, Provincia = Provincia, Poblacion = Poblacion, Direccion = Direccion, ZonaFiscal = ZonaFiscal,
-            FechaNacimiento = FechaNacimiento, Notas = Notas, NotasInternas = NotasInternas, Activo = Activo, FechaAlta = FechaAlta, Version = Version,
+            FechaNacimiento = FechaNacimiento, AvisosPor = AvisosPor, Notas = Notas, NotasInternas = NotasInternas, Activo = Activo, FechaAlta = FechaAlta, Version = Version,
             CuentasRoles = CuentasRoles?.Clonar(),
         };
         copia.Domicilios.AddRange(Domicilios);
@@ -218,4 +221,17 @@ public sealed class Tercero
                 "El nombre de la persona de contacto es obligatorio.", "Escribe su nombre o quita el contacto."));
         return Resultado.Combinar(errores.Select(Resultado.Fallo).ToArray());
     }
+}
+
+/// <summary>Canales por los que un tercero recibe los avisos (integraciones/whatsapp E4b, propietario 2026-12-27 17:31).</summary>
+public static class CanalesAviso
+{
+    public const string Correo = "Correo";
+    public const string WhatsApp = "WhatsApp";
+
+    /// <summary>Lo que se guarda en Terceros.AvisosPor: WhatsApp o null (correo).</summary>
+    public static string? Guardar(string? canal) => string.Equals(canal?.Trim(), WhatsApp, StringComparison.OrdinalIgnoreCase) ? WhatsApp : null;
+
+    /// <summary>El canal en palabras para la ficha y el historial.</summary>
+    public static string Texto(string? canal) => Guardar(canal) is null ? Correo : WhatsApp;
 }

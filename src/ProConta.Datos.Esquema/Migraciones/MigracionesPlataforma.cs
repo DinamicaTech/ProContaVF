@@ -438,4 +438,20 @@ public static class MigracionesPlataforma
             new("MensajesWhatsApp", "IdDocumento", "PDF enviado en la cabecera de la plantilla, guardado en el gestor documental; vacío en los mensajes sin documento."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 4b (integraciones/whatsapp 2026-12-27): canal por el que el tercero recibe los avisos (subida IPC/IRAV, recibo devuelto,
+    /// mandato SEPA). Vacío, por correo. Solo añade.
+    /// </summary>
+    public static Migracion AvisosPorTercero { get; } = new(
+        "20261227_1730_AVISOS_POR_TERCERO", 261227173,
+        "Terceros: canal de los avisos (correo o WhatsApp).",
+        "integraciones/whatsapp",
+        new AnadirColumna("Terceros", "AvisosPor", "TEXT(10)"))
+    {
+        Descripciones =
+        [
+            new("Terceros", "AvisosPor", "Canal por el que el tercero recibe los avisos (subida IPC/IRAV, recibo devuelto, mandato SEPA): WhatsApp o vacío, que es por correo. Con WhatsApp y sin móvil con la casilla WhatsApp, el aviso va por correo."),
+        ],
+    };
 }

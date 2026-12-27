@@ -357,6 +357,9 @@
                             ToolTip="No vuelven a salir en las remesas; quedan pendientes de cobro en la 430 del cliente" />
                   <MenuItem Header="Quitar la decisión" Command="{Binding QuitarDecisionCommand}" ToolTip="Vuelven a estar por decidir" />
                   <Separator />
+                  <MenuItem Header="Avisar al cliente…" Command="{Binding AvisarClienteCommand}"
+                            ToolTip="Le avisa de la devolución por el canal de «Avisos por» de su ficha (WhatsApp o correo) y le da la cuenta para pagar por transferencia" />
+                  <Separator />
                   <MenuItem Header="Abrir la ficha del cliente (IBAN y mandato)" Command="{Binding AbrirFichaDevueltoCommand}" ToolTip="Para cambiar el IBAN o revisar el mandato (pestaña Roles › Cliente)" />
                   <MenuItem Header="Abrir la factura" Command="{Binding AbrirFacturaDevueltoCommand}" />
                   <Separator />
@@ -377,6 +380,7 @@
                 <DataGridTextColumn Header="Llegó por" Binding="{Binding Origen}" Width="105" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="origen" />
                 <DataGridTextColumn Header="Línea N43" Binding="{Binding LineaN43}" Width="150" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="linea" />
                 <DataGridTextColumn Header="Qué se hace" Binding="{Binding QueSeHace}" Width="190" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="decision" />
+                <DataGridTextColumn Header="Avisado" Binding="{Binding Aviso}" Width="140" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="aviso" />
               </pc:TablaProConta.Columns>
             </pc:TablaProConta>
 
@@ -395,6 +399,8 @@
                             ToolTip="Saldrá marcado en la próxima remesa como un intento más" />
                     <Button Content="Cobrar por otra vía" Command="{Binding OtraViaCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
                             ToolTip="No vuelve a salir en las remesas; queda pendiente de cobro en la 430 del cliente" />
+                    <Button Content="Avisar al cliente…" Command="{Binding AvisarClienteCommand}" Style="{StaticResource Boton.Pequeno}" Margin="0,0,8,0"
+                            ToolTip="Le avisa de la devolución por el canal de «Avisos por» de su ficha (WhatsApp o correo)" />
                     <Button Content="Abrir la ficha del cliente" Command="{Binding AbrirFichaDevueltoCommand}" Style="{StaticResource Boton.Pequeno}"
                             ToolTip="Para cambiar el IBAN o revisar el mandato" />
                   </StackPanel>

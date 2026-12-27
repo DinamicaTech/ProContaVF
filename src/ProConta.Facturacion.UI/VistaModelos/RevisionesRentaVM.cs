@@ -232,8 +232,8 @@ public sealed class RevisionesRentaVM : ModeloVista, IPestanaTrabajo
     private List<FilaRevisionVM> PorAvisarCorreo => _todas.Where(f => f.R.Estado == EstadosRevision.PorAvisar && f.R.FormaAviso == FormasAviso.Correo && f.R.Porcentaje is not null).ToList();
 
     private static string ConCuenta(string texto, int n) => n > 1 ? $"{texto} ({n})" : texto;
-    public string TextoEnviarAvisos => $"Enviar los avisos por correo ({PorAvisarCorreo.Count})";
-    public string TextoEnviarSeleccion => ConCuenta("Enviar el aviso por correo", Ambito.Count(f => f.R.Pendiente && f.R.FormaAviso == FormasAviso.Correo));
+    public string TextoEnviarAvisos => $"Enviar los avisos ({PorAvisarCorreo.Count})";
+    public string TextoEnviarSeleccion => ConCuenta("Enviar el aviso", Ambito.Count(f => f.R.Pendiente && f.R.FormaAviso == FormasAviso.Correo));
     public string TextoMarcarAvisada => ConCuenta("Marcar como avisado a mano…", Ambito.Count(f => f.R.Estado != EstadosRevision.Aplazada));
     public string TextoAplazarAnio => ConCuenta("Aplazar un año…", Ambito.Count(f => f.R.Estado != EstadosRevision.Aplazada));
     public string TextoAplazarMes => ConCuenta("Aplazar un mes…", Ambito.Count(f => f.R.Estado != EstadosRevision.Aplazada));

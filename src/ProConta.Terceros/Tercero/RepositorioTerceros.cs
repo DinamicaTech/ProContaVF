@@ -44,7 +44,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
 
     private const string Columnas =
         "IdTercero, TipoPersona, Nombre, RazonSocial, NIF, Telefono, Email, Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, Activo, FechaAlta, " +
-        "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento";
+        "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento, AvisosPor";
 
     public Task<Tercero?> ObtenerAsync(int idTercero) => bd.EjecutarAsync(s => CargarAsync(s, idTercero));
 
@@ -83,9 +83,9 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
                 tercero.FechaAlta = ahora.Date;
                 await s.EjecutarAsync(
                     "INSERT INTO Terceros (TipoPersona, Nombre, RazonSocial, NIF, Telefono, Email, Direccion, CodigoPostal, Poblacion, Provincia, Pais, Notas, Activo, FechaAlta, " +
-                    "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "NombrePersona, PrimerApellido, SegundoApellido, NombreComercial, TipoIdentificacion, NotasInternas, Version, ZonaFiscal, FechaNacimiento, AvisosPor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [tipo, .. Valores(tercero), tercero.Activo, tercero.FechaAlta, tercero.NombrePersona, tercero.PrimerApellido, tercero.SegundoApellido,
-                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, 1, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento]);
+                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, 1, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento, CanalesAviso.Guardar(tercero.AvisosPor)]);
                 tercero.IdTercero = await s.UltimoIdAsync();
                 await HistorialAsync(s, tercero.IdTercero, operacion, ahora, actor, "Tercero", tercero.IdTercero, "ALTA", "Nombre", null, tercero.Nombre);
             }
@@ -93,10 +93,10 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             {
                 await s.ActualizarConVersionAsync(
                     "UPDATE Terceros SET TipoPersona = ?, Nombre = ?, RazonSocial = ?, NIF = ?, Telefono = ?, Email = ?, Direccion = ?, CodigoPostal = ?, Poblacion = ?, Provincia = ?, Pais = ?, Notas = ?, Activo = ?, " +
-                    "NombrePersona = ?, PrimerApellido = ?, SegundoApellido = ?, NombreComercial = ?, TipoIdentificacion = ?, NotasInternas = ?, ZonaFiscal = ?, FechaNacimiento = ?, Version = Version + 1 WHERE IdTercero = ? AND Version = ?",
+                    "NombrePersona = ?, PrimerApellido = ?, SegundoApellido = ?, NombreComercial = ?, TipoIdentificacion = ?, NotasInternas = ?, ZonaFiscal = ?, FechaNacimiento = ?, AvisosPor = ?, Version = Version + 1 WHERE IdTercero = ? AND Version = ?",
                     $"Tercero {tercero.IdTercero} {tercero.Nombre}",
                     [tipo, .. Valores(tercero), tercero.Activo, tercero.NombrePersona, tercero.PrimerApellido, tercero.SegundoApellido,
-                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento, tercero.IdTercero, tercero.Version]);
+                        tercero.NombreComercial, tercero.TipoIdentificacion, tercero.NotasInternas, ZonasFiscales.CodigoONulo(tercero.ZonaFiscal), tercero.FechaNacimiento, CanalesAviso.Guardar(tercero.AvisosPor), tercero.IdTercero, tercero.Version]);
                 foreach (var (campo, antes, despues) in Diferencias(anterior!, tercero))
                     await HistorialAsync(s, tercero.IdTercero, operacion, ahora, actor, "Tercero", tercero.IdTercero, "MODIFICACION", campo, antes, despues);
             }
@@ -175,6 +175,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             ("Telefono", a.Telefono, b.Telefono), ("Email", a.Email, b.Email), ("Pais", a.Pais, b.Pais), ("CodigoPostal", a.CodigoPostal, b.CodigoPostal),
             ("Provincia", a.Provincia, b.Provincia), ("Poblacion", a.Poblacion, b.Poblacion), ("Direccion", a.Direccion, b.Direccion),
             ("ZonaFiscal", ZonasFiscales.Texto(a.ZonaFiscal), ZonasFiscales.Texto(b.ZonaFiscal)), ("FechaNacimiento", Fecha(a.FechaNacimiento), Fecha(b.FechaNacimiento)),
+            ("AvisosPor", CanalesAviso.Texto(a.AvisosPor), CanalesAviso.Texto(b.AvisosPor)),
             ("Notas", a.Notas, b.Notas), ("NotasInternas", a.NotasInternas, b.NotasInternas), ("Activo", a.Activo.ToString(), b.Activo.ToString()),
         ];
         return campos.Where(c => !string.Equals(Vacio(c.Item2), Vacio(c.Item3), StringComparison.Ordinal));
@@ -645,6 +646,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             Version = f.Entero("Version"),
             ZonaFiscal = ZonasFiscales.Desde(f.Texto("ZonaFiscal")),
             FechaNacimiento = f.FechaNula("FechaNacimiento"),
+            AvisosPor = CanalesAviso.Guardar(f.Texto("AvisosPor")),
         }, idTercero);
         if (t is null) return null;
 

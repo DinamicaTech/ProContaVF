@@ -522,6 +522,12 @@
                       </ItemsControl>
                       <Button Content="Añadir teléfono" pc:Iconos.Icono="{StaticResource Icono.plus}" Command="{Binding AnadirTelefonoCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
                               ToolTip="{pc:Tecla Terceros.AnadirTelefono, Texto='Añade un número de teléfono a la lista'}" />
+                      <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Avisos por" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <ComboBox ItemsSource="{Binding CanalesAvisoLista}" SelectedValuePath="Valor" DisplayMemberPath="Texto" SelectedValue="{Binding AvisosPor}" Width="130"
+                                  AutomationProperties.Name="Avisos por" ToolTip="Canal por el que le llegan los avisos de la subida IPC/IRAV, del recibo devuelto y del mandato SEPA" />
+                        <TextBlock Text="{Binding AyudaAvisosPor}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="12,0,0,0" />
+                      </StackPanel>
                       <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Visibility="{Binding MostrarTelefonoAntiguo, Converter={StaticResource Visible}}">
                         <TextBlock Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,10,0">Teléfono de la ficha antigua: <Run Text="{Binding TelefonoPrincipal, Mode=OneWay}" /></TextBlock>
                         <Button Style="{StaticResource Boton.Enlace}" Content="Añadirlo a la lista" Command="{Binding PasarTelefonoPrincipalCommand}" VerticalAlignment="Center"
@@ -671,6 +677,9 @@
                                ToolTip="Cuenta del cliente en la que se cargan los recibos domiciliados (ES y 22 dígitos). En sus facturas sale enmascarada, con solo los cuatro últimos dígitos. Vacío si no paga por recibo." />
                       <Button Content="Mandato SEPA…" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.print}" Margin="8,0,0,0" VerticalAlignment="Center"
                               Command="{Binding MandatoSepaCommand}" ToolTip="{Binding AyudaMandatoSepa}" ToolTipService.ShowOnDisabled="True" />
+                      <Button Content="Enviar mandato…" Style="{StaticResource Boton.Pequeno}" pc:Iconos.Icono="{StaticResource Icono.send}" Margin="8,0,0,0" VerticalAlignment="Center"
+                              Command="{Binding EnviarMandatoCommand}" ToolTip="{Binding AyudaEnviarMandato}" ToolTipService.ShowOnDisabled="True"
+                              Visibility="{Binding PuedeEnviarMandato, Converter={StaticResource Visible}}" AutomationProperties.Name="Enviar mandato" />
                       <TextBlock Text="{Binding EstadoMandatoSepa}" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                                  ToolTip="Mandato SEPA del cliente en esta empresa. Para darlo por firmado, pulsa «Mandato SEPA…» y escribe la fecha en que lo firmó">
                         <TextBlock.Style>

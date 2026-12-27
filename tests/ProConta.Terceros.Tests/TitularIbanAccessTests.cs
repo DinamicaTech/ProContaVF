@@ -122,6 +122,24 @@ public sealed class TitularIbanAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task ElCanalDeLosAvisosSeGuardaConSuHistorialYVacioEsCorreo()
+    {
+        await PrepararAsync();
+        var persona = await PersonaAsync("Ana", "Inventada");
+        Assert.Null((await Repo.ObtenerAsync(persona.IdTercero))!.AvisosPor);
+        Assert.Equal(CanalesAviso.Correo, CanalesAviso.Texto(null));
+
+        persona.AvisosPor = "whatsapp";
+        persona = await GuardarAsync(persona);
+        Assert.Equal(CanalesAviso.WhatsApp, (await Repo.ObtenerAsync(persona.IdTercero))!.AvisosPor);
+        Assert.Contains(await Repo.HistorialAsync(persona.IdTercero), h => h.Campo == "AvisosPor" && h.ValorAntiguo == "Correo" && h.ValorNuevo == "WhatsApp");
+
+        persona.AvisosPor = CanalesAviso.Correo;
+        await GuardarAsync(persona);
+        Assert.Null((await Repo.ObtenerAsync(persona.IdTercero))!.AvisosPor);
+    }
+
+    [Fact]
     public void UnaFechaDeNacimientoFuturaNoValida()
     {
         var t = new Tercero { TipoPersona = TipoPersona.Fisica, NombrePersona = "Ana", PrimerApellido = "Inventada", FechaNacimiento = DateTime.Today.AddDays(1) };
