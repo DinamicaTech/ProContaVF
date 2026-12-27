@@ -386,6 +386,47 @@ public sealed class Fase4Tests
         Assert.False(vm.Agenda.First(x => x.Texto.Contains("303")).PuedeAbrir);
     }
 
+    [Fact]
+    public void WhatsApp_sin_leer_enseña_los_chats_mas_recientes_con_su_insignia_y_abre_la_conversacion()
+    {
+        var abiertos = new List<string>();
+        var vm = new BloquesFase4VM(new ServicioBloques(new FuenteBloquesVacia()), new ContextoInicio("T01", 2026, "Prueba", _ => { }),
+            new AccionesInicio { AbrirChatWhatsApp = abiertos.Add });
+        var ahora = new DateTime(2026, 12, 27, 13, 0, 0);
+        vm.AplicarWhatsApp([
+            new ChatWhatsAppInicio("34600000001", "Ana Prueba", "¿A qué hora es la entrada?", ahora.AddMinutes(-5), 2, false),
+            new ChatWhatsAppInicio("34600000002", "+34 600 000 002", "Hola", ahora.AddHours(-3), 120, true),
+        ], ahora);
+        Assert.True(vm.HayWhatsApp);
+        Assert.Equal("122 mensajes en 2 chats", vm.TituloWhatsApp);
+        Assert.Equal(["Ana Prueba", "+34 600 000 002"], vm.ChatsWhatsApp.Select(c => c.Nombre));
+        Assert.Equal("hace 5 min", vm.ChatsWhatsApp[0].Hace);
+        Assert.Equal("99+", vm.ChatsWhatsApp[1].Insignia);
+        Assert.True(vm.ChatsWhatsApp[1].SinAsignar);
+        vm.ChatsWhatsApp[0].Abrir.Execute(null);
+        Assert.Equal(["34600000001"], abiertos);
+
+        vm.AplicarWhatsApp([], ahora);
+        Assert.False(vm.HayWhatsApp);
+        Assert.Empty(vm.ChatsWhatsApp);
+    }
+
+    [Theory]
+    [InlineData(0, "ahora")]
+    [InlineData(42, "hace 42 min")]
+    [InlineData(180, "hace 3 h")]
+    public void WhatsApp_cuanto_hace(int minutos, string esperado) =>
+        Assert.Equal(esperado, BloquesFase4VM.Hace(new DateTime(2026, 12, 27, 13, 0, 0).AddMinutes(-minutos), new DateTime(2026, 12, 27, 13, 0, 0)));
+
+    [Fact]
+    public void WhatsApp_ayer_y_antes_con_fecha_e_iniciales()
+    {
+        var ahora = new DateTime(2026, 12, 27, 9, 0, 0);
+        Assert.Equal("ayer 22:15", BloquesFase4VM.Hace(new DateTime(2026, 12, 26, 22, 15, 0), ahora));
+        Assert.Equal("20/12 10:05", BloquesFase4VM.Hace(new DateTime(2026, 12, 20, 10, 5, 0), ahora));
+        Assert.Equal("AP", BloquesFase4VM.Iniciales("Ana Prueba"));
+    }
+
     private sealed class FuenteBloquesVacia : IFuenteBloques
     {
         public Task<IReadOnlyList<int>> EjerciciosAsync(string idSociedad, CancellationToken c = default) => Task.FromResult<IReadOnlyList<int>>([2026]);

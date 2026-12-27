@@ -25,10 +25,11 @@ public sealed class HuecoVM : ModeloVista
 }
 
 /// <summary>Una plantilla en la lista de la ventana, con su aviso si no se puede mandar.</summary>
-public sealed record OpcionPlantilla(PlantillaWhatsApp Plantilla, bool DelIdioma)
+public sealed record OpcionPlantilla(PlantillaWhatsApp Plantilla, bool DelIdioma, bool ConDocumento = false)
 {
-    public string Texto => Plantilla.Descripcion + (Plantilla.MotivoNoEnviable is null ? "" : " · no disponible");
-    public bool Enviable => Plantilla.MotivoNoEnviable is null;
+    public string? Motivo => Plantilla.MotivoNoEnviablePara(ConDocumento);
+    public string Texto => Plantilla.Descripcion + (Motivo is null ? "" : ConDocumento && Plantilla.Aprobada ? " · sin cabecera de documento" : " · no disponible");
+    public bool Enviable => Motivo is null;
     public override string ToString() => Texto;
 }
 
@@ -46,9 +47,11 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     private bool _enviando;
     private string? _error;
 
-    internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int? idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil)
+    internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int? idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil,
+        DocumentoWhatsApp? documento = null)
     {
         _modulo = modulo;
+        Documento = documento;
         _plantillas = plantillas;
         IdTercero = idTercero;
         Nombre = nombre;
@@ -63,7 +66,13 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     /// <summary>El tercero al que se escribe; null si es un móvil sin tercero (desde la pantalla de WhatsApp).</summary>
     public int? IdTercero { get; }
     public string Nombre { get; }
-    public string TituloVentana => $"Enviar WhatsApp a {Nombre}";
+    public string TituloVentana => Documento is { } d ? $"Enviar {d.Descripcion} por WhatsApp a {Nombre}" : $"Enviar WhatsApp a {Nombre}";
+
+    /// <summary>El PDF que va en la cabecera de la plantilla (factura, contrato, certificado…); null en un mensaje sin documento (E4).</summary>
+    public DocumentoWhatsApp? Documento { get; }
+    public bool HayDocumento => Documento is not null;
+    public string TextoDocumento => Documento is { } d ? $"{d.NombreFichero} · {TamanoLegible(d.Contenido.Length)}" : "";
+    public string AyudaDocumento => "Va en la cabecera de la plantilla: solo sirven las plantillas aprobadas con cabecera «Documento». El cliente lo verá como un PDF que puede abrir y guardar.";
     public IReadOnlyList<MovilWhatsApp> Moviles { get; }
 
     public MovilWhatsApp? MovilElegido
@@ -81,7 +90,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         {
             if (!Fijar(ref _plantilla, value)) return;
             Huecos.Clear();
-            foreach (var h in value?.Plantilla.Huecos ?? []) Huecos.Add(new HuecoVM(h, Refrescar));
+            foreach (var h in value?.Plantilla.Huecos ?? []) Huecos.Add(new HuecoVM(h, Refrescar) { Valor = Sugerencia(h) });
             Error = null;
             Avisar(nameof(PlantillaElegida), nameof(HayHuecos), nameof(MotivoNoEnviable), nameof(Categoria));
             Refrescar();
@@ -92,27 +101,27 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     public ObservableCollection<HuecoVM> Huecos { get; } = [];
     public bool HayHuecos => Huecos.Count > 0;
     public bool HayPlantillas => _opciones.Count > 0;
-    public string? MotivoNoEnviable => PlantillaElegida?.MotivoNoEnviable;
+    public string? MotivoNoEnviable => PlantillaElegida?.MotivoNoEnviablePara(HayDocumento);
     public string Categoria => PlantillaElegida is { } p ? $"Categoría {TextoCategoria(p.Categoria)} · {PlantillaWhatsApp.TextoEstado(p.Estado)}" : "";
 
     public string IdiomaSugerido => PlantillaWhatsApp.IdiomaParaMovil(_movil?.Movil) == "es" ? "español" : "inglés";
     public string AyudaIdioma => $"Para este móvil se proponen primero las plantillas en {IdiomaSugerido} (+34, español; otro prefijo, inglés).";
 
     /// <summary>El mensaje tal como lo verá el cliente, con lo escrito en los huecos.</summary>
-    public string VistaPrevia => PlantillaElegida?.Componer(Valores()) ?? "";
+    public string VistaPrevia => PlantillaElegida?.Componer(Valores(), Documento?.NombreFichero) ?? "";
 
     public string? Error { get => _error; private set { if (Fijar(ref _error, value)) Avisar(nameof(HayError)); } }
     public bool HayError => !string.IsNullOrWhiteSpace(_error);
 
     public bool Enviando { get => _enviando; private set { if (Fijar(ref _enviando, value)) Avisar(nameof(PuedeEnviar)); } }
 
-    public bool PuedeEnviar => !_enviando && _movil is not null && PlantillaElegida is { MotivoNoEnviable: null } p && p.HuecosVacios(Valores()).Count == 0;
+    public bool PuedeEnviar => !_enviando && _movil is not null && PlantillaElegida is { } p && p.MotivoNoEnviablePara(HayDocumento) is null && p.HuecosVacios(Valores()).Count == 0;
 
     public string AyudaEnviar => _movil is null ? "Elige el móvil"
         : PlantillaElegida is null ? "Elige una plantilla"
         : MotivoNoEnviable is { } m ? m
         : PlantillaElegida.HuecosVacios(Valores()) is { Count: > 0 } v ? $"Rellena {(v.Count == 1 ? "el hueco" : "los huecos")}: {string.Join(", ", v.Select(h => h.Rotulo))}"
-        : $"Envía la plantilla a {_movil.Valor} por WhatsApp";
+        : Documento is { } d ? $"Envía {d.NombreFichero} a {_movil.Valor} por WhatsApp" : $"Envía la plantilla a {_movil.Valor} por WhatsApp";
 
     public ICommand EnviarCommand { get; }
     public ICommand LeerPlantillasCommand { get; }
@@ -130,7 +139,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         var anterior = PlantillaElegida;
         Plantillas = _plantillas
             .Where(p => !string.Equals(p.Estado, "DELETED", StringComparison.OrdinalIgnoreCase) && !string.Equals(p.Estado, "PENDING_DELETION", StringComparison.OrdinalIgnoreCase))
-            .Select(p => new OpcionPlantilla(p, p.EsDelIdioma(idioma)))
+            .Select(p => new OpcionPlantilla(p, p.EsDelIdioma(idioma), HayDocumento))
             .OrderByDescending(o => o.Enviable).ThenByDescending(o => o.DelIdioma).ThenBy(o => o.Plantilla.Nombre, StringComparer.CurrentCulture).ThenBy(o => o.Plantilla.Idioma)
             .ToList();
         OpcionElegida = (anterior is null ? null : Plantillas.FirstOrDefault(o => o.Plantilla.Nombre == anterior.Nombre && o.Plantilla.EsDelIdioma(idioma)))
@@ -160,7 +169,8 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         Error = null;
         try
         {
-            var r = await _modulo.Contexto.Servicio.EnviarPlantillaAsync(_modulo.Contexto.IdSociedad, IdTercero, _movil.Movil, plantilla, Valores(), _modulo.Contexto.Operador);
+            var r = await _modulo.Contexto.Servicio.EnviarPlantillaAsync(_modulo.Contexto.IdSociedad, IdTercero, _movil.Movil, plantilla, Valores(), _modulo.Contexto.Operador,
+                documento: Documento);
             if (r.EsCorrecto) { Enviado?.Invoke(this, EventArgs.Empty); return; }
             var apuntado = r.Errores[0].Codigo is "WhatsApp.ErrorMeta" or "WhatsApp.SinConexion" or "WhatsApp.SinIdMensaje";
             if (apuntado) await _modulo.RefrescarAsync(IdTercero);
@@ -168,6 +178,18 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         }
         finally { Enviando = false; }
     }
+
+    /// <summary>Valor propuesto para un hueco: lo que da el documento con ese nombre (nombre, numero, importe…) o el nombre del tercero.</summary>
+    private string Sugerencia(HuecoPlantilla h)
+    {
+        if (Documento?.Sugerencias is { } s)
+            foreach (var (clave, valor) in s)
+                if (string.Equals(clave, h.Nombre, StringComparison.OrdinalIgnoreCase)) return valor;
+        return h.Nombre.Equals("nombre", StringComparison.OrdinalIgnoreCase) || h.Nombre.Equals("cliente", StringComparison.OrdinalIgnoreCase) ? Nombre : "";
+    }
+
+    internal static string TamanoLegible(long bytes) => bytes < 1024 * 1024
+        ? $"{Math.Max(1, bytes / 1024)} KB" : $"{bytes / (1024.0 * 1024):0.0} MB".Replace('.', ',');
 
     private static string TextoCategoria(string c) => c.ToUpperInvariant() switch
     {

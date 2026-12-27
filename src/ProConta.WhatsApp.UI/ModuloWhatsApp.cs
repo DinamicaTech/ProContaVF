@@ -60,7 +60,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
     private PantallaWhatsAppVM? _pantalla;
 
     /// <summary>Abre (o activa) la pantalla de WhatsApp, con la conversación de ese móvil elegida si se da; recoge del intermediario al abrir.</summary>
-    public void AbrirPantalla(ProConta.UI.Base.Contenedor.IAnfitrionPestanas anfitrion, FiltroConversaciones? filtro = null)
+    public void AbrirPantalla(ProConta.UI.Base.Contenedor.IAnfitrionPestanas anfitrion, FiltroConversaciones? filtro = null, string? movil = null)
     {
         if (_pantalla is null)
         {
@@ -68,8 +68,24 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
             anfitrion.Abrir(_pantalla);
         }
         else anfitrion.Activar(_pantalla);
-        if (filtro is { } f) _pantalla.Filtro = f;
-        _ = _pantalla.CargarAsync(recoger: true);
+        if (movil is not null) _pantalla.Filtro = FiltroConversaciones.Todas;
+        else if (filtro is { } f) _pantalla.Filtro = f;
+        var pantalla = _pantalla;
+        _ = AbrirAsync();
+
+        async Task AbrirAsync()
+        {
+            await pantalla.CargarAsync(recoger: movil is null);
+            if (movil is not null) pantalla.Elegir(movil);
+        }
+    }
+
+    /// <summary>Chats con mensajes recibidos sin leer, del más reciente al más antiguo, para el bloque de Inicio (integraciones/whatsapp E4);
+    /// null si la sociedad no tiene la conexión activa.</summary>
+    public async Task<IReadOnlyList<ConversacionWhatsApp>?> ChatsSinLeerAsync()
+    {
+        if (!await DisponibleAsync()) return null;
+        return (await contexto.Servicio.ConversacionesAsync(contexto.IdSociedad)).Where(c => c.NoVistos > 0).OrderByDescending(c => c.UltimaFecha).ToList();
     }
 
     /// <summary>Mensajes sin leer de la sociedad (para el aviso de Inicio y el menú); 0 si falla.</summary>
@@ -93,7 +109,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
     /// </summary>
     public async Task<bool> EnviarAsync(int idTercero, string nombre, string? movil)
     {
-        try { return await EnviarSinCapturarAsync(idTercero, nombre, movil); }
+        try { return await EnviarSinCapturarAsync(idTercero, nombre, movil, null); }
         catch (Exception ex)
         {
             dialogos.MostrarErrores("Enviar WhatsApp", [ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorInesperado", "No he podido preparar el envío del WhatsApp.",
@@ -102,7 +118,22 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
         }
     }
 
-    private async Task<bool> EnviarSinCapturarAsync(int idTercero, string nombre, string? movil)
+    /// <summary>
+    /// Manda un documento (factura, contrato, certificado…) por WhatsApp a un tercero (E4): abre «Enviar WhatsApp…» con el PDF en la cabecera
+    /// y solo las plantillas con cabecera «Documento». Devuelve true si se ha enviado.
+    /// </summary>
+    public async Task<bool> EnviarDocumentoAsync(int idTercero, string nombre, DocumentoWhatsApp documento)
+    {
+        try { return await EnviarSinCapturarAsync(idTercero, nombre, null, documento); }
+        catch (Exception ex)
+        {
+            dialogos.MostrarErrores("Enviar por WhatsApp", [ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorInesperado", $"No he podido preparar el envío de {documento.Descripcion} por WhatsApp.",
+                "Ha fallado la lectura de los móviles o de las plantillas guardadas.", "Vuelve a pulsar «Enviar por WhatsApp…»; si sigue, copia este mensaje para consultarlo.")]);
+            return false;
+        }
+    }
+
+    private async Task<bool> EnviarSinCapturarAsync(int idTercero, string nombre, string? movil, DocumentoWhatsApp? documento)
     {
         var servicio = contexto.Servicio;
         var moviles = await servicio.MovilesAsync(idTercero);
@@ -124,9 +155,10 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
             }
             plantillas = leidas.Valor;
         }
-        var vm = new EnviarWhatsAppVM(this, idTercero, nombre, moviles, plantillas, movil);
+        var vm = new EnviarWhatsAppVM(this, idTercero, nombre, moviles, plantillas, movil, documento);
         if (!dialogos.Enviar(vm)) return false;
-        contexto.Avisar($"WhatsApp enviado a {vm.MovilElegido?.Valor} ({vm.PlantillaElegida?.Nombre}).");
+        contexto.Avisar(documento is null ? $"WhatsApp enviado a {vm.MovilElegido?.Valor} ({vm.PlantillaElegida?.Nombre})."
+            : $"{documento.NombreFichero} enviado por WhatsApp a {vm.MovilElegido?.Valor} ({vm.PlantillaElegida?.Nombre}).");
         await RefrescarAsync(idTercero);
         return true;
     }
@@ -163,8 +195,16 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
     /// <summary>Descarga del intermediario el fichero de un mensaje recibido a una carpeta temporal y lo abre.</summary>
     internal void AbrirFichero(MensajeWhatsApp m) => _ = AbrirFicheroAsync(m);
 
+    /// <summary>Abre un documento del gestor documental (los PDF enviados, E4); lo da la ventana principal.</summary>
+    public Action<int>? AbrirDocumento { get; set; }
+
     private async Task AbrirFicheroAsync(MensajeWhatsApp m)
     {
+        if (m.IdDocumento is { } idDocumento && string.IsNullOrWhiteSpace(m.Fichero))
+        {
+            AbrirDocumento?.Invoke(idDocumento);
+            return;
+        }
         if (m.Fichero is not { Length: > 0 } clave) return;
         try
         {

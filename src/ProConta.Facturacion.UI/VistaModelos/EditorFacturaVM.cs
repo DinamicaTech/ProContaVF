@@ -94,6 +94,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         SubirLineaCommand = new ComandoDelegado(p => { if (p is LineaFacturaVM l) MoverLinea(l, -1); }, p => EditableLineas && p is LineaFacturaVM l && Lineas.IndexOf(l) > 0);
         BajarLineaCommand = new ComandoDelegado(p => { if (p is LineaFacturaVM l) MoverLinea(l, 1); }, p => EditableLineas && p is LineaFacturaVM l && Lineas.IndexOf(l) is var i && i >= 0 && i < Lineas.Count - 1);
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => PuedeEnviarCorreo);
+        EnviarWhatsAppCommand = new ComandoDelegado(() => _ = EnviarWhatsAppAsync(), () => PuedeEnviarWhatsApp);
         EnviarVeriFactuCommand = new ComandoDelegado(() => _ = EnviarVeriFactuAsync(), () => PuedeEnviarVeriFactu);
         VolverCommand = new ComandoDelegado(() => { if (_p is null) _modulo.VolverAlListado(); else _modulo.VolverAProgramadas(); });
         UsarSugerenciaCommand = new ComandoDelegado(UsarSugerencia, () => Editable && _sugerencia is not null && _p?.IndiceRevision != _sugerencia.Value.Indice);
@@ -195,6 +196,9 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
     /// <summary>«Enviar por correo…» se ofrece en una factura validada, sin volver al listado (facturacion/pantallas 2026-11-15).</summary>
     public bool MostrarEnviarCorreo => _p is null && EsValidada && _f.Estado != EstadoFactura.PendienteValidar && _modulo.Correo is not null;
     private bool PuedeEnviarCorreo => MostrarEnviarCorreo && !_cargando && !TieneCambios;
+    /// <summary>«Enviar por WhatsApp…» junto a «Enviar por correo…», con WhatsApp activo (integraciones/whatsapp E4).</summary>
+    public bool MostrarEnviarWhatsApp => _p is null && EsValidada && _f.Estado != EstadoFactura.PendienteValidar && _modulo.WhatsApp is not null;
+    private bool PuedeEnviarWhatsApp => MostrarEnviarWhatsApp && !_cargando && !TieneCambios;
     public string TextoPdf => EsBorrador ? "Proforma en PDF" : "PDF";
     public string AyudaPdf => EsBorrador
         ? "Abre una proforma del borrador, sin número ni validez fiscal, con sus cambios guardados"
@@ -659,6 +663,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
     public ICommand BajarLineaCommand { get; }
     public ICommand VolverCommand { get; }
     public ICommand EnviarCorreoCommand { get; }
+    public ICommand EnviarWhatsAppCommand { get; }
     public ICommand EnviarVeriFactuCommand { get; }
     public ICommand VolverABorradorCommand { get; }
 
@@ -1178,6 +1183,20 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         catch (Exception ex)
         {
             MostrarErrores("No se ha podido enviar", [ModuloFacturacion.ErrorEnvioCorreo(ex, "Ha fallado el envío por correo.")]);
+        }
+    }
+
+    /// <summary>Manda el PDF de la factura por WhatsApp al cliente (integraciones/whatsapp E4).</summary>
+    private async Task EnviarWhatsAppAsync()
+    {
+        try
+        {
+            if (await _modulo.EnviarPorWhatsAppAsync(_f.IdFactura, _modulo.Servicios.Actor)) await RecargarAsync(_f.IdFactura);
+        }
+        catch (Exception ex)
+        {
+            MostrarErrores("No se ha podido enviar por WhatsApp", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "WhatsApp.EnvioFallido", "Ha fallado el envío por WhatsApp.",
+                "No he podido leer la factura o su PDF.", "Vuelve a pulsar «Enviar por WhatsApp…»; si sigue, copia este mensaje para consultarlo.")]);
         }
     }
 

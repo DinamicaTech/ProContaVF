@@ -87,6 +87,13 @@ public sealed partial class ServicioDocumentos
         await s.ConsultarPrimeroAsync<int?>("SELECT TOP 1 v.IdDocumento FROM DocumentosVersiones v INNER JOIN Documentos d ON v.IdDocumento = d.IdDocumento " +
                                             "WHERE d.IdSociedad = ? AND v.Ruta = ? ORDER BY v.IdVersionDocumento DESC", f => f.Entero("IdDocumento"), idSociedad, ruta));
 
+    /// <summary>Documento que tiene (o tuvo) una versión en esa ruta, o null si no está en el gestor (para enlazar lo enviado por WhatsApp).</summary>
+    public async Task<int?> IdEnRutaAsync(string idSociedad, string rutaCompleta)
+    {
+        var raiz = await RaizProductorAsync(idSociedad);
+        return await DocumentoEnRutaAsync(idSociedad, RutasDocumentos.ParaGuardar(raiz, rutaCompleta));
+    }
+
     /// <summary>
     /// Fichero vigente (la versión más nueva) del documento que tuvo alguna versión en <paramref name="rutaCompleta"/>: así un productor que
     /// guardaba siempre en la misma ruta lee la última versión. Null si esa ruta no está en el gestor.

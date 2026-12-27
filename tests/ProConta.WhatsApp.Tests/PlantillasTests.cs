@@ -67,6 +67,33 @@ public sealed class PlantillasTests
     }
 
     [Fact]
+    public void La_plantilla_con_documento_lleva_el_pdf_en_la_cabecera()
+    {
+        var f = Plantillas.Una("factura");
+        Assert.NotNull(f.MotivoNoEnviablePara(false));
+        Assert.Null(f.MotivoNoEnviablePara(true));
+        Assert.Contains("Documento", Plantillas.Una("bienvenida").MotivoNoEnviablePara(true));
+        var valores = new Dictionary<string, string> { ["cuerpo:1"] = "F1-7" };
+        Assert.Equal("[Documento] Factura F1-7.pdf\nTe enviamos la factura F1-7.", f.Componer(valores, "Factura F1-7.pdf"));
+        var json = JsonSerializer.Serialize(f.ComponentesEnvio(valores, new FicheroWhatsApp("media.UNO", "Factura F1-7.pdf")));
+        Assert.Contains("\"type\":\"header\"", json);
+        Assert.Contains("\"document\":{\"id\":\"media.UNO\",\"filename\":\"Factura F1-7.pdf\"}", json);
+    }
+
+    [Fact]
+    public async Task La_subida_del_pdf_va_en_multipart_al_numero()
+    {
+        var p = ClienteWhatsApp.PeticionSubida("1000001", "EAAprueba", [1, 2, 3], "Factura.pdf", "application/pdf");
+        Assert.Equal(HttpMethod.Post, p.Method);
+        Assert.EndsWith("/1000001/media", p.RequestUri!.AbsolutePath);
+        Assert.Equal("Bearer", p.Headers.Authorization!.Scheme);
+        var cuerpo = await p.Content!.ReadAsStringAsync();
+        Assert.Contains("name=messaging_product", cuerpo);
+        Assert.Contains("whatsapp", cuerpo);
+        Assert.Contains("filename=Factura.pdf", cuerpo);
+    }
+
+    [Fact]
     public void Los_huecos_con_nombre_y_las_plantillas_que_no_se_mandan_a_mano()
     {
         var b = Plantillas.Una("bienvenida");

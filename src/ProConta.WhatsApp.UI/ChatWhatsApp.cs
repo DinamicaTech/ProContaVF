@@ -21,7 +21,7 @@ public sealed class BurbujaVM(MensajeWhatsApp m)
 
     /// <summary>Abre el fichero adjunto de un mensaje recibido (null si no tiene).</summary>
     public ICommand? AbrirFicheroCommand { get; init; }
-    public bool TieneFichero => AbrirFicheroCommand is not null && !string.IsNullOrWhiteSpace(Mensaje.Fichero);
+    public bool TieneFichero => AbrirFicheroCommand is not null && (!string.IsNullOrWhiteSpace(Mensaje.Fichero) || Mensaje.IdDocumento is not null);
 
     /// <summary>Un visto (enviado), dos (entregado o leído; azules si leído) o «!» si ha fallado; nada en los recibidos.</summary>
     public string Marca => !Enviado ? "" : Mensaje.Estado switch
@@ -51,7 +51,7 @@ public sealed class BurbujaVM(MensajeWhatsApp m)
                        (Mensaje.Operador is { Length: > 0 } o && Enviado ? $" por {o}" : "") +
                        (!Enviado && Mensaje.NombrePerfil is { Length: > 0 } np ? $" ({np} en su perfil de WhatsApp)" : "") + ".");
             if (Mensaje.Plantilla is { Length: > 0 } p) partes.Add($"Plantilla {p} ({PlantillaWhatsApp.TextoIdioma(Mensaje.Idioma ?? "")}).");
-            if (TieneFichero) partes.Add("Pulsa «Abrir» para ver el fichero que ha mandado.");
+            if (TieneFichero) partes.Add(Mensaje.Enviado ? "Pulsa «Abrir» para ver el documento enviado (del gestor documental)." : "Pulsa «Abrir» para ver el fichero que ha mandado.");
             if (Mensaje.Error is { Length: > 0 } e) partes.Add(e);
             return string.Join("\n", partes);
         }
@@ -74,7 +74,7 @@ public static class HistorialWhatsApp
             }
             lista.Add(new BurbujaVM(m)
             {
-                AbrirFicheroCommand = abrirFichero is not null && !string.IsNullOrWhiteSpace(m.Fichero) ? new ComandoDelegado(() => abrirFichero(m)) : null,
+                AbrirFicheroCommand = abrirFichero is not null && (!string.IsNullOrWhiteSpace(m.Fichero) || m.IdDocumento is not null) ? new ComandoDelegado(() => abrirFichero(m)) : null,
             });
         }
         return lista;

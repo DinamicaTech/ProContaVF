@@ -70,6 +70,11 @@
                     ToolTip="{pc:Tecla Contrato.Generar, Texto='Guarda el contrato, genera el documento, lo guarda en el gestor documental vinculado al contrato, a los arrendatarios y al activo, y lo abre'}" />
             <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0"
                     ToolTip="{pc:Tecla Contrato.EnviarCorreo, Texto='Abre el correo con el documento adjunto para los emails de los arrendatarios'}" />
+            <Button Content="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}" Margin="8,0,0,0"
+                    Visibility="{Binding WhatsAppActivo, Converter={StaticResource Visible}}"
+                    ToolTip="Manda el contrato en PDF al móvil con la casilla WhatsApp del arrendatario, con una plantilla aprobada con cabecera «Documento»" />
+            <Button Content="Certificado de empadronamiento…" Command="{Binding CertificadoEmpadronamientoCommand}" Margin="8,0,0,0"
+                    ToolTip="Certificado de alquiler para que los arrendatarios se empadronen en la vivienda: generarlo y abrirlo, o mandarlo por correo o por WhatsApp" />
             <Button Content="Cancelar" Command="{Binding DescartarCommand}" Margin="16,0,0,0" ToolTip="Vuelve a lo último guardado" />
             <Button Content="Guardar" pc:TeclaEnBoton.Operativa="Contenedor.Guardar" Command="{Binding GuardarCommand}" Style="{StaticResource Boton.Primario}" Margin="8,0,0,0"
                     ToolTip="Guarda el contrato; la primera vez crea su factura programada si la casilla está marcada" />

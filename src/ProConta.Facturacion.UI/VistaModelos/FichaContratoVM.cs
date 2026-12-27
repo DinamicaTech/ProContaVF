@@ -235,6 +235,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         DescartarCommand = new ComandoDelegado(Descartar, () => _tieneCambios);
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(), () => _puedeEditar && !_cargando);
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => _modulo.Correo is not null && !_cargando && !_original.EsNuevo);
+        EnviarWhatsAppCommand = new ComandoDelegado(() => _ = EnviarWhatsAppAsync(), () => _modulo.WhatsApp is not null && !_cargando && !_original.EsNuevo);
+        CertificadoEmpadronamientoCommand = new ComandoDelegado(() => _ = CertificadoEmpadronamientoAsync(), () => _puedeEditar && !_cargando && !_original.EsNuevo && !EsBaja);
         AnadirArrendatarioCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Arrendatario), () => _puedeEditar && !_cargando);
         AnadirAvalistaCommand = new ComandoDelegado(() => _ = AnadirAsync(PapelesContrato.Avalista), () => _puedeEditar && !_cargando);
         AbrirActivoCommand = new ComandoDelegado(() => { if (_activo is not null) _modulo.AbrirActivo?.Invoke(_activo.Id, null); }, () => _activo is not null && _modulo.AbrirActivo is not null);
@@ -561,6 +563,11 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public ICommand DescartarCommand { get; }
     public ICommand GenerarCommand { get; }
     public ICommand EnviarCorreoCommand { get; }
+    /// <summary>«Enviar por WhatsApp…» del contrato en PDF al arrendatario (integraciones/whatsapp E4); solo con WhatsApp activo.</summary>
+    public ICommand EnviarWhatsAppCommand { get; }
+    public bool WhatsAppActivo => _modulo.WhatsApp is not null;
+    /// <summary>«Certificado de empadronamiento…» (facturacion/contratos/certificado-empadronamiento): generarlo y abrirlo, o mandarlo por correo o WhatsApp.</summary>
+    public ICommand CertificadoEmpadronamientoCommand { get; }
     public ICommand AnadirArrendatarioCommand { get; }
     public ICommand AnadirAvalistaCommand { get; }
     public ICommand AbrirActivoCommand { get; }
@@ -929,6 +936,118 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             _modulo.Dialogos.MostrarErrores("No he podido preparar el correo", [ModuloFacturacion.ErrorEnvioCorreo(ex, $"No he podido preparar el correo del contrato {_original.Rotulo}.")]);
+        }
+    }
+
+    /// <summary>
+    /// Manda el contrato en PDF por WhatsApp a un arrendatario (integraciones/whatsapp E4). Usa el último PDF generado; si no hay, lo genera en
+    /// PDF (WhatsApp no sirve para el Word, que es para retocarlo antes de firmar).
+    /// </summary>
+    private async Task EnviarWhatsAppAsync()
+    {
+        if (_modulo.WhatsApp is null) return;
+        if (_tieneCambios && !await GuardarAsync()) return;
+        try
+        {
+            var pdf = (await _servicio.FicherosGeneradosAsync(_original, _modulo.Servicios.Actor.Nombre))
+                .FirstOrDefault(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
+            if (pdf is null)
+            {
+                var o = _modulo.Dialogos.Preguntar("Enviar el contrato por WhatsApp", "Este contrato aún no tiene el documento en PDF.",
+                    ["Lo genero ahora en PDF, lo guardo en Documentos y lo mando."],
+                    new OpcionMensaje("Generar y enviar", "Genera el contrato en PDF y abre el envío por WhatsApp", Principal: true), new OpcionMensaje("Cancelar", "No hace nada", Cancelar: true));
+                if (o != 0) return;
+                var g = await _servicio.GenerarAsync(_original.Id, FormatoContrato.Pdf, _modulo.Servicios.Actor, _modulo.Servicios.Trabajo);
+                if (!g.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido generar el contrato", g.Errores); return; }
+                pdf = g.Valor.Rutas.FirstOrDefault(r => r.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
+                if (await _servicio.CargarAsync(_original.Id) is { } c) await Mostrar(c);
+                if (pdf is null) return;
+            }
+            var titulo = _tipo?.Titulo ?? "Contrato de arrendamiento";
+            await EnviarPorWhatsAppAsync(pdf, System.IO.Path.GetFileName(pdf), $"el contrato {_original.Rotulo}", "Contrato", _original.Id, titulo);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _modulo.Dialogos.MostrarErrores("No he podido enviar el contrato por WhatsApp", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "WhatsApp.EnvioFallido",
+                $"No he podido preparar el contrato {_original.Rotulo} para WhatsApp.", "No he podido leer el PDF del contrato.", "Cierra el PDF si lo tienes abierto y vuelve a probar.")]);
+        }
+    }
+
+    /// <summary>Elige el arrendatario (si hay varios) y abre el envío por WhatsApp del PDF.</summary>
+    private async Task EnviarPorWhatsAppAsync(string ruta, string nombreFichero, string descripcion, string tipoOrigen, int idOrigen, string documento, int? idDocumento = null)
+    {
+        var arrendatarios = await _servicio.ArrendatariosAsync(_original);
+        if (arrendatarios.Count == 0)
+        {
+            _modulo.Dialogos.MostrarErrores("Enviar por WhatsApp", [new ProConta.Nucleo.Resultados.Error("WhatsApp.SinArrendatarios", $"{_original.Rotulo} no tiene arrendatarios.", _original.Rotulo,
+                null, "Añade los arrendatarios en la ficha del contrato y guarda.")]);
+            return;
+        }
+        var destino = arrendatarios[0];
+        if (arrendatarios.Count > 1)
+        {
+            var elegibles = arrendatarios.Take(3).ToList();
+            var o = _modulo.Dialogos.Preguntar("Enviar por WhatsApp", $"¿A qué arrendatario mando {descripcion}?",
+                ["Se manda al móvil con la casilla WhatsApp de su ficha. Para mandarlo a los dos, vuelve a pulsar «Enviar por WhatsApp…» y elige el otro."],
+                [.. elegibles.Select((a, i) => new OpcionMensaje(a.Nombre, $"Lo manda a {a.Nombre}", Principal: i == 0)), new OpcionMensaje("Cancelar", "No hace nada", Cancelar: true)]);
+            if (o < 0 || o >= elegibles.Count) return;
+            destino = elegibles[o];
+        }
+        var inmueble = _activo?.Nombre ?? "";
+        await _modulo.WhatsApp!.EnviarDocumentoAsync(new ProConta.UI.Base.Envios.DocumentoEnvio(destino.IdTercero, destino.Nombre, ruta, nombreFichero, descripcion, tipoOrigen, idOrigen)
+        {
+            IdDocumento = idDocumento,
+            Sugerencias = new Dictionary<string, string>
+            {
+                ["nombre"] = destino.Nombre, ["cliente"] = destino.Nombre, ["documento"] = documento, ["contrato"] = _original.Rotulo, ["inmueble"] = inmueble,
+                ["vivienda"] = inmueble, ["empresa"] = _modulo.Servicios.RazonSocial,
+            },
+        });
+    }
+
+    /// <summary>
+    /// «Certificado de empadronamiento…»: lo genera (PDF en Documentos, vinculado al contrato, a los arrendatarios y al activo) y lo abre, o lo
+    /// manda por correo o por WhatsApp a los arrendatarios.
+    /// </summary>
+    private async Task CertificadoEmpadronamientoAsync()
+    {
+        if ((_tieneCambios || _original.EsNuevo) && !await GuardarAsync()) return;
+        var opciones = new List<OpcionMensaje> { new("Generar y abrir", "Genera el certificado con la fecha de hoy, lo guarda en Documentos y lo abre", Principal: true) };
+        if (_modulo.Correo is not null) opciones.Add(new("Enviar por correo", "Lo genera y abre el correo con el PDF para los emails de los arrendatarios"));
+        if (_modulo.WhatsApp is not null) opciones.Add(new("Enviar por WhatsApp", "Lo genera y lo manda al móvil con la casilla WhatsApp del arrendatario"));
+        opciones.Add(new("Cancelar", "No hace nada", Cancelar: true));
+        var o = _modulo.Dialogos.Preguntar("Certificado de empadronamiento", $"Certificado de alquiler para que los arrendatarios de {_original.Rotulo} se empadronen en la vivienda.",
+            ["Lleva los datos de la empresa y de quien firma por ella, del inmueble, de los arrendatarios y las fechas del contrato. Se guarda en Documentos; cada vez que se genera queda una versión nueva con la fecha del día."],
+            [.. opciones]);
+        if (o < 0 || o >= opciones.Count || opciones[o].Cancelar) return;
+        var r = await _servicio.GenerarCertificadoEmpadronamientoAsync(_original.Id, _modulo.Servicios.Actor, _modulo.Servicios.Trabajo);
+        if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No he podido generar el certificado de empadronamiento", r.Errores); return; }
+        var cert = r.Valor;
+        switch (opciones[o].Texto)
+        {
+            case "Enviar por correo":
+                var correos = await _servicio.CorreosArrendatariosAsync(_original);
+                var mensaje = new ProConta.Correo.MensajeNuevo
+                {
+                    IdSociedadEjercicio = _modulo.Servicios.Trabajo.IdSociedadEjercicio,
+                    TipoOrigen = "CertificadoEmpadronamiento",
+                    IdOrigen = _original.Id,
+                    ReferenciaOrigen = _original.Rotulo,
+                    Destinatarios = correos.Select(e => new ProConta.Correo.Destinatario(ProConta.Correo.TipoDestinatario.Para, e)).ToList(),
+                    Asunto = $"Certificado de empadronamiento · {_activo?.Nombre}".TrimEnd(' ', '·'),
+                    CuerpoTexto = $"Buenos días:\n\nOs adjuntamos el certificado de alquiler para el empadronamiento en la vivienda. Lo podéis presentar en el ayuntamiento junto con vuestra documentación.\n\nUn saludo,\n{_modulo.Servicios.RazonSocial}",
+                    Adjuntos = [ProConta.Correo.AdjuntoNuevo.DesdeFichero(cert.Ruta)],
+                };
+                await _modulo.Correo!.ComponerAsync(mensaje, correos.Count == 0 ? "Los arrendatarios no tienen email en su ficha: escribe el destinatario a mano o añádelo en la ficha del tercero." : null);
+                break;
+            case "Enviar por WhatsApp":
+                await EnviarPorWhatsAppAsync(cert.Ruta, cert.NombreFichero, "el certificado de empadronamiento", "CertificadoEmpadronamiento", _original.Id,
+                    "Certificado de empadronamiento", cert.IdDocumento);
+                break;
+            default:
+                _modulo.Dialogos.AbrirArchivo(cert.Ruta);
+                _modulo.Avisar("Certificado de empadronamiento generado y guardado en Documentos, vinculado al contrato, a los arrendatarios y al activo.");
+                break;
         }
     }
 

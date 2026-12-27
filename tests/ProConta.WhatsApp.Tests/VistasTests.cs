@@ -58,6 +58,27 @@ public sealed class VistasTests
         Capturar(panel, 1000, 500, "whatsapp-panel-vacio.png");
     });
 
+    [Fact]
+    public void La_ventana_con_documento_solo_deja_plantillas_con_documento_y_rellena_los_huecos() => EnSta(() =>
+    {
+        if (Application.Current is null) _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Application.Current!.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ProConta.UI.Base;component/Themes/ProConta.xaml", UriKind.Absolute) });
+        var servicio = new ServicioWhatsApp(new BdNula(), new ClienteWhatsApp(new HttpClient()));
+        var modulo = new ModuloWhatsApp(new ContextoWhatsApp(servicio, "T01", "Pruebas", _ => { }), new DialogosFalsos());
+        var documento = new DocumentoWhatsApp(new byte[2048], "Factura F1-7.pdf", "la factura F1-7", "Factura", 7, null)
+        {
+            Sugerencias = new Dictionary<string, string> { ["numero"] = "F1-7" },
+        };
+        var vm = new EnviarWhatsAppVM(modulo, 1, "Ana Prueba", [new MovilWhatsApp("34600000001", "600 000 001", "Móvil")], Plantillas.Todas(), null, documento);
+
+        Assert.True(vm.HayDocumento);
+        Assert.Equal("factura", vm.PlantillaElegida!.Nombre);
+        Assert.Contains("Factura F1-7.pdf", vm.VistaPrevia);
+        foreach (var h in vm.Huecos) if (string.IsNullOrWhiteSpace(h.Valor)) h.Valor = "F1-7";
+        Assert.True(vm.PuedeEnviar);
+        Capturar(new VistaEnviarWhatsApp { DataContext = vm }, 900, 600, "whatsapp-enviar-documento.png");
+    });
+
     private static void Capturar(FrameworkElement vista, int ancho, int alto, string nombre)
     {
         vista.Measure(new Size(ancho, alto));

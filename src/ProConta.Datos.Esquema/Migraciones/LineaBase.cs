@@ -190,6 +190,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.ConexionesWhatsApp,
         MigracionesPlataforma.MensajesWhatsApp,
         MigracionesPlataforma.RecepcionWhatsApp,
+        MigracionesPlataforma.DocumentosWhatsApp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

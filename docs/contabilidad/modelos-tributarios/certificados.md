@@ -38,6 +38,7 @@ Detalle por documento (2026-12-14, rama `claude/project-thread-egt9f0`, validado
 - 2026-12-16 18:30 · Operaciones con terceros lista también los que pasan de 3.005,06 € y el 347 deja fuera por no tener NIF o por tenerlo español e incorrecto (`Declaracion347.NifNoValidos`); los extranjeros por su ficha (país que no es España o identificación extranjera) o por la forma de su número siguen sin listarse.
 - 2026-12-16 18:44 · Avisos de errores validados por el propietario («Las pruebas son ok, ya aparece el aviso»), PR #413. El nodo sigue en borrador: faltan por probar el envío real de correo y el botón de la ficha.
 - 2026-12-16 20:25 · Validado por el propietario («Validado», 20:25): el nodo deja de estar en borrador.
+- 2026-12-27 13:45 · Derived from integraciones/whatsapp (entrega 4): «Enviar por WhatsApp…» en el menú contextual, con un documento ya generado de un tercero con ficha y WhatsApp activo en la sociedad: manda el PDF guardado con una plantilla aprobada con cabecera «Documento» al móvil con la casilla WhatsApp del tercero. No anota la fecha de envío del certificado (esa sigue siendo la del correo); queda en el historial de WhatsApp del tercero.
 
 ## Requirements
 - 2026-12-13 12:54 · Podemos avanzar el punto 8. ¿Puedes detallarlo un poco?

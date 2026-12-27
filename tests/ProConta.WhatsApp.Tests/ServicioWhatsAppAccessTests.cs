@@ -91,6 +91,48 @@ public sealed class ServicioWhatsAppAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Manda_un_documento_subiendolo_antes_y_lo_apunta_con_su_origen()
+    {
+        var (bd, id) = await PrepararAsync();
+        var meta = new MetaFalsa((p, _) => p.RequestUri!.AbsolutePath.EndsWith("/media", StringComparison.Ordinal)
+            ? (HttpStatusCode.OK, """{"id":"media.UNO"}""")
+            : (HttpStatusCode.OK, """{"messages":[{"id":"wamid.DOC"}]}"""));
+        var servicio = new ServicioWhatsApp(bd, new ClienteWhatsApp(new HttpClient(meta)));
+        var plantilla = Plantillas.Una("factura");
+        var documento = new DocumentoWhatsApp([1, 2, 3], "Factura F1-7.pdf", "la factura F1-7", "Factura", 7, null);
+
+        // Sin documento la plantilla con cabecera «Documento» no se manda; con documento sí.
+        var sin = await servicio.EnviarPlantillaAsync(Sociedad, id, "600000001", plantilla, new Dictionary<string, string> { ["cuerpo:1"] = "F1-7" }, "Pruebas");
+        Assert.Equal("WhatsApp.PlantillaNoEnviable", sin.Errores[0].Codigo);
+        Assert.Empty(meta.Peticiones);
+
+        var r = await servicio.EnviarPlantillaAsync(Sociedad, id, "600000001", plantilla, new Dictionary<string, string> { ["cuerpo:1"] = "F1-7" }, "Pruebas",
+            documento: documento);
+        Assert.True(r.EsCorrecto);
+        Assert.Equal(2, meta.Peticiones.Count);
+        Assert.EndsWith("/1000001/media", meta.Peticiones[0].Peticion.RequestUri!.AbsolutePath);
+        Assert.Contains("\"document\":{\"id\":\"media.UNO\",\"filename\":\"Factura F1-7.pdf\"}", meta.Peticiones[1].Cuerpo);
+        var m = Assert.Single(await servicio.MensajesDeTerceroAsync(Sociedad, id));
+        Assert.Equal("wamid.DOC", m.IdMeta);
+        Assert.Equal("Factura", m.TipoOrigen);
+        Assert.Equal(7, m.IdOrigen);
+        Assert.StartsWith(PlantillaWhatsApp.PrefijoDocumento + "Factura F1-7.pdf", m.Texto);
+    }
+
+    [Fact]
+    public async Task Si_la_subida_falla_no_manda_la_plantilla_y_queda_fallido()
+    {
+        var (bd, id) = await PrepararAsync();
+        var meta = new MetaFalsa((_, _) => (HttpStatusCode.BadRequest, """{"error":{"message":"Invalid file","code":131053}}"""));
+        var servicio = new ServicioWhatsApp(bd, new ClienteWhatsApp(new HttpClient(meta)));
+        var r = await servicio.EnviarPlantillaAsync(Sociedad, id, "600000001", Plantillas.Una("factura"), new Dictionary<string, string> { ["cuerpo:1"] = "F1-7" }, "Pruebas",
+            documento: new DocumentoWhatsApp([1], "F.pdf", "la factura", "Factura", 7, null));
+        Assert.False(r.EsCorrecto);
+        Assert.Single(meta.Peticiones);
+        Assert.Equal(EstadoMensajeWhatsApp.Fallido, Assert.Single(await servicio.MensajesDeTerceroAsync(Sociedad, id)).Estado);
+    }
+
+    [Fact]
     public async Task Si_Meta_lo_rechaza_queda_apuntado_como_fallido()
     {
         var (bd, id) = await PrepararAsync();

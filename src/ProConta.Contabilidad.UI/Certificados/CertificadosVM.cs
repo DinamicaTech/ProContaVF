@@ -32,6 +32,8 @@ public sealed record ContextoCertificados(ServicioCertificados Servicio, Context
     /// cómo prepararlo.
     /// </summary>
     public Func<string, IReadOnlyList<(string Referencia, Func<Task<Resultado<CorreoCertificados>>> Preparar)>, Task>? EnviarLote { get; init; }
+    /// <summary>WhatsApp (integraciones/whatsapp E4): «Enviar por WhatsApp…» del documento de un tercero. Null, sin WhatsApp activo.</summary>
+    public ProConta.UI.Base.Envios.IEnvioWhatsApp? WhatsApp { get; set; }
 }
 
 /// <summary>Una fila del diálogo de envío: el tercero, su documento, a quién va y cómo sale.</summary>
@@ -424,6 +426,13 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             new("Enviar por correo…",
                 conEmail == 0 ? (m.Count == 1 ? "El tercero no tiene email en su ficha" : "Ninguno tiene email en su ficha") : conEmail < m.Count ? $"{m.Count - conEmail} sin email no se envían" : null,
                 conEmail > 0 && _ctx.EnviarLote is not null, new ComandoDelegado(() => _ = EnviarAsync(m))),
+            .. (_ctx.WhatsApp is null ? Array.Empty<OpcionMenuVM>() :
+            [
+                new("Enviar por WhatsApp…",
+                    uno is null ? "Solo con uno seleccionado" : uno.Calculado.IdTercero is null ? "Este NIF no tiene ficha de tercero"
+                        : !uno.Fila.Generado ? "Genéralo antes (Generar)" : "Manda el PDF al móvil con la casilla WhatsApp del tercero",
+                    uno is { Fila.Generado: true, Calculado.IdTercero: not null }, new ComandoDelegado(() => _ = EnviarWhatsAppAsync(uno!))),
+            ]),
             new("", null, false, null, Separador: true),
             new("Ver de dónde salen los importes", uno is null ? "Solo con uno seleccionado" : null, uno is not null, new ComandoDelegado(() => Origen(uno!))),
             new("Abrir en Documentos", uno is { Fila.Generado: false } ? "Aún no se ha generado" : uno is null ? "Solo con uno seleccionado" : null,
@@ -580,6 +589,32 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             Ocupado = false;
         }
         await CargarAsync();
+    }
+
+    /// <summary>«Enviar por WhatsApp…»: el PDF guardado del documento, en la cabecera de una plantilla con documento (integraciones/whatsapp E4).</summary>
+    public async Task EnviarWhatsAppAsync(FilaCertificadoVM fila)
+    {
+        if (_ctx.WhatsApp is null || fila.Fila.IdDocumento is not int doc || fila.Calculado.IdTercero is not int idTercero) return;
+        var documento = fila.Calculado.Definicion.Documento;
+        var ruta = await _ctx.Servicio.RutaAsync(doc);
+        if (ruta is null || !File.Exists(ruta))
+        {
+            _dialogos.MostrarErrores("Enviar por WhatsApp", [new Error("Certificados.SinFichero", "No encuentro el PDF guardado.", $"{documento} de {fila.Tercero}",
+                ruta is null ? "El documento no tiene ninguna versión." : $"No está el fichero {ruta}.", "Vuelve a generarlo (clic derecho › Volver a generar).")]);
+            return;
+        }
+        var ejercicio = _ctx.Trabajo.Ejercicio.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var enviado = await _ctx.WhatsApp.EnviarDocumentoAsync(new ProConta.UI.Base.Envios.DocumentoEnvio(idTercero, fila.Tercero, ruta, Path.GetFileName(ruta),
+            $"el {documento.ToLower(System.Globalization.CultureInfo.GetCultureInfo("es-ES"))} de {ejercicio}", "Certificado", fila.Fila.IdCertificadoTercero)
+        {
+            IdDocumento = doc,
+            Sugerencias = new Dictionary<string, string>
+            {
+                ["nombre"] = fila.Tercero, ["cliente"] = fila.Tercero, ["documento"] = documento, ["certificado"] = documento, ["ejercicio"] = ejercicio, ["anio"] = ejercicio,
+                ["año"] = ejercicio, ["empresa"] = _ctx.RazonSocial,
+            },
+        });
+        if (enviado) _ctx.Avisar($"{documento} de {fila.Tercero} enviado por WhatsApp.");
     }
 
     /// <summary>«Ver de dónde salen los importes»: de qué registro del modelo (o de qué facturas) sale, con el botón para abrirlo.</summary>

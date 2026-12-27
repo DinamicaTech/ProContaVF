@@ -74,6 +74,9 @@
           <Button Content="Enviar por correo…" Command="{Binding EnviarCorreoCommand}" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.send}"
                   Visibility="{Binding MostrarEnviarCorreo, Converter={StaticResource Visible}}"
                   ToolTip="{pc:Tecla FacturaVenta.EnviarCorreo, Texto='Abre el correo de esta factura con su PDF, la plantilla y los destinatarios del cliente, para revisarlo y enviarlo'}" />
+          <Button Content="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}" Margin="8,0,0,0" pc:Iconos.Icono="{StaticResource Icono.send}"
+                  Visibility="{Binding MostrarEnviarWhatsApp, Converter={StaticResource Visible}}"
+                  ToolTip="Manda el PDF de esta factura por WhatsApp al móvil del cliente que tiene la casilla WhatsApp, con una plantilla aprobada con cabecera «Documento»" />
           <Button Content="Volver a borrador…" Command="{Binding VolverABorradorCommand}" Margin="8,0,0,0"
                   Visibility="{Binding MostrarVolverABorrador, Converter={StaticResource Visible}}"
                   ToolTip="Pregunta a la AEAT si ya tiene esta factura y, si no la tiene, la deja en borrador con su número y su fecha para corregirla" />

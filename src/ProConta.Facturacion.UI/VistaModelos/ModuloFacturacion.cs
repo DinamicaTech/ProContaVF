@@ -177,6 +177,9 @@ public sealed class ModuloFacturacion
     /// <summary>Prepara el correo de una factura validada (PDF, destinatarios y plantilla).</summary>
     public ProConta.Facturacion.Documentos.PreparadorCorreoFacturas? CorreoFacturas { get; set; }
 
+    /// <summary>WhatsApp (integraciones/whatsapp E4): «Enviar por WhatsApp…» de la factura y del contrato. Null, sin WhatsApp activo.</summary>
+    public ProConta.UI.Base.Envios.IEnvioWhatsApp? WhatsApp { get; set; }
+
     /// <summary>Ventas por facturar (facturacion/reservas). Null, la pantalla no está disponible.</summary>
     public ServicioVentas? Ventas { get; set; }
 
@@ -695,5 +698,47 @@ public sealed class ModuloFacturacion
             return ProConta.Nucleo.Resultados.Resultado<ProConta.Correo.MensajeNuevo>.Correcto(r.Valor.Mensaje);
         })).ToList();
         await Correo.EnviarLoteAsync(_s.Trabajo.IdSociedadEjercicio, descripcionLote, "Facturas", lote);
+    }
+
+    /// <summary>
+    /// «Enviar por WhatsApp…» de una factura validada y aceptada (integraciones/whatsapp E4): el PDF archivado va en la cabecera de una plantilla
+    /// con documento, al móvil con la casilla WhatsApp del cliente. Devuelve true si se ha enviado.
+    /// </summary>
+    internal async Task<bool> EnviarPorWhatsAppAsync(int idFactura, Actor actor)
+    {
+        if (WhatsApp is null) return false;
+        var f = await _s.Facturas.ObtenerAsync(idFactura);
+        var rotulo = FacturaVenta.RotuloBorrador(idFactura);
+        if (f is null) { _dialogos.MostrarErrores("Enviar por WhatsApp", [new ProConta.Nucleo.Resultados.Error("Facturas.NoExiste", "La factura ya no existe.", rotulo, null, "Actualiza el listado.")]); return false; }
+        if (f.NumeroFactura is null || f.Estado == EstadoFactura.PendienteValidar)
+        {
+            _dialogos.MostrarErrores("Enviar por WhatsApp", [new ProConta.Nucleo.Resultados.Error("WhatsApp.FacturaNoEnviable",
+                f.NumeroFactura is null ? $"{f.Rotulo} es un borrador: solo se envían facturas validadas." : $"{f.NumeroFactura} aún no la ha aceptado la AEAT.", f.Rotulo,
+                f.NumeroFactura is null ? null : "Sin la aceptación no tiene QR ni validez fiscal y no se entrega al cliente.",
+                f.NumeroFactura is null ? "Valídala con «Validar…» y vuelve a enviarla." : "Pulsa «Enviar a VeriFactu» y, cuando la acepte, vuelve a enviarla.")]);
+            return false;
+        }
+        var tercero = f.IdCliente is int idCliente ? await _s.Facturas.TerceroDeClienteAsync(idCliente) : null;
+        if (tercero is null)
+        {
+            _dialogos.MostrarErrores("Enviar por WhatsApp", [new ProConta.Nucleo.Resultados.Error("WhatsApp.SinTercero", $"El cliente de {f.Rotulo} no tiene ficha de tercero.", f.Rotulo,
+                "El WhatsApp va a los móviles de la ficha del tercero que tienen la casilla WhatsApp.", "Elige en la factura un cliente con ficha de tercero.")]);
+            return false;
+        }
+        var pdf = await _s.Pdf.ObtenerAsync(idFactura, actor);
+        if (!pdf.EsCorrecto) { _dialogos.MostrarErrores($"No puedo preparar el PDF de {f.Rotulo}", pdf.Errores); return false; }
+        var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        var importe = f.Totales.ImporteTotal.Valor.ToString("#,##0.00", es) + " €";
+        var fecha = f.FechaFactura?.ToString("dd/MM/yyyy", es) ?? "";
+        var empresa = string.IsNullOrWhiteSpace(f.NombreEmisor) ? _s.RazonSocial : f.NombreEmisor!;
+        return await WhatsApp.EnviarDocumentoAsync(new ProConta.UI.Base.Envios.DocumentoEnvio(tercero.IdTercero, f.Cliente.NombreVisible, pdf.Valor.Ruta,
+            $"Factura {string.Concat(f.NumeroFactura.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '-' : c))}.pdf", $"la factura {f.NumeroFactura}", "Factura", idFactura)
+        {
+            Sugerencias = new Dictionary<string, string>
+            {
+                ["nombre"] = f.Cliente.NombreVisible, ["cliente"] = f.Cliente.NombreVisible, ["numero"] = f.NumeroFactura, ["factura"] = f.NumeroFactura,
+                ["numero_factura"] = f.NumeroFactura, ["importe"] = importe, ["total"] = importe, ["fecha"] = fecha, ["fecha_factura"] = fecha, ["empresa"] = empresa,
+            },
+        });
     }
 }
