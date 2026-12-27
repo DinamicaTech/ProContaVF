@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pruebas del núcleo y de las pantallas de WhatsApp (docs/integraciones/whatsapp.md, desde la entrega 2), con Meta y AWS falsos. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ProConta.WhatsApp\ProConta.WhatsApp.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.WhatsApp.UI\ProConta.WhatsApp.UI.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Datos.Esquema\ProConta.Datos.Esquema.csproj" />
+    <ProjectReference Include="..\..\src\ProConta.Terceros\ProConta.Terceros.csproj" />
+    <ProjectReference Include="..\ProConta.Pruebas.Access\ProConta.Pruebas.Access.csproj" />
+  </ItemGroup>
+</Project>

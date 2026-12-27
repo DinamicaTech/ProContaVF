@@ -148,6 +148,8 @@ public partial class VentanaPrincipal : Window
     private static readonly System.Net.Http.HttpClient HttpPayPal = new() { Timeout = TimeSpan.FromSeconds(60) };
     /// <summary>GitHub (informes/mayor-interactivo): la página cifrada del mayor puede pesar varios MB.</summary>
     private static readonly System.Net.Http.HttpClient HttpGitHub = new() { Timeout = TimeSpan.FromSeconds(120) };
+    /// <summary>Graph API de Meta (integraciones/whatsapp E2): envío de plantillas y lectura de la lista de plantillas.</summary>
+    private static readonly System.Net.Http.HttpClient HttpWhatsApp = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly Func<PantallaMantenimientoVM> _crearMantenimiento;
     private PantallaMantenimientoVM? _mantenimiento;
     private readonly Func<PestanaImportarContaSol> _crearImportacionContaSol;
@@ -543,6 +545,17 @@ public partial class VentanaPrincipal : Window
             IdSociedadEjercicio = contexto.Contexto.IdSociedadEjercicio, TipoCorreo = TiposCorreo.Otro, TipoOrigen = idTercero > 0 ? "Tercero" : null,
             IdOrigen = idTercero > 0 ? idTercero : null, ReferenciaOrigen = nombre, Destinatarios = [new Destinatario(TipoDestinatario.Para, direccion, nombre)],
         });
+        // WhatsApp (integraciones/whatsapp E2): «Enviar WhatsApp…» junto a cada móvil con la casilla WhatsApp y la pestaña WhatsApp de la ficha del
+        // tercero. Los avisos de entregado y leído se leen del bucket del intermediario con las claves de Integraciones › «AWS».
+        var servicioWhatsApp = new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp),
+            async soc => await bd.EjecutarAsync(s => ProConta.Compras.Mantenimiento.ProveedorConexionAws.CredencialesAsync(s, soc)) is { Credenciales: { } k }
+                ? new ProConta.WhatsApp.CredencialesAwsWhatsApp(k.Region, k.ClaveAcceso, k.Secreto) : null);
+        var whatsApp = new ProConta.WhatsApp.UI.ModuloWhatsApp(
+            new ProConta.WhatsApp.UI.ContextoWhatsApp(servicioWhatsApp, contexto.Contexto.IdSociedad, sesion.NombreOperador, Avisar),
+            new ProConta.WhatsApp.UI.Vistas.DialogosWhatsApp(() => this));
+        _terceros.WhatsAppDisponible = whatsApp.DisponibleAsync;
+        _terceros.WhatsAppEmbebido = whatsApp.CrearPanel;
+        _terceros.EnviarWhatsApp = (id, nombre, movil) => whatsApp.EnviarAsync(id, nombre, movil);
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.
         // Bancos (norma43 y norma43/bancos): cuentas, saldos y extractos Norma 43; los recibidos por correo usan el mismo motor.
         var importacionN43 = new ProConta.Norma43.Importacion.ServicioImportacionN43(bd);

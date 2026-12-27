@@ -319,4 +319,63 @@ public static class MigracionesPlataforma
             new("ConexionesWhatsApp", "OperadorModificacion", "Quién la guardó por última vez."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 2 (integraciones/whatsapp 2026-12-27 09:20): plantillas leídas de Meta, mensajes enviados con su estado de entrega y
+    /// la casilla WhatsApp de los teléfonos del tercero. Solo añade; la casilla nace sin marcar.
+    /// </summary>
+    public static Migracion MensajesWhatsApp { get; } = new(
+        "20261227_0930_MENSAJES_WHATSAPP", 261227093,
+        "WhatsApp: plantillas leídas de Meta, mensajes con su estado de entrega y casilla WhatsApp en los teléfonos de los terceros.",
+        "integraciones/whatsapp",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesWhatsApp).
+        new CrearTabla("PlantillasWhatsApp",
+            "CREATE TABLE PlantillasWhatsApp (IdPlantillaWhatsApp COUNTER CONSTRAINT PK_PlantillasWhatsApp PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Nombre TEXT(255) NOT NULL, Idioma TEXT(15) NOT NULL, Categoria TEXT(30), Estado TEXT(30), IdMeta TEXT(30), HuecosConNombre YESNO NOT NULL, " +
+            "Componentes LONGTEXT, FechaLectura DATETIME NOT NULL)"),
+        new CrearIndice("PlantillasWhatsApp", "UX_PlantillasWhatsApp_Nombre",
+            "CREATE UNIQUE INDEX UX_PlantillasWhatsApp_Nombre ON PlantillasWhatsApp (IdSociedad, Nombre, Idioma)"),
+        new CrearTabla("MensajesWhatsApp",
+            "CREATE TABLE MensajesWhatsApp (IdMensajeWhatsApp COUNTER CONSTRAINT PK_MensajesWhatsApp PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdTercero LONG CONSTRAINT FK_MensajesWhatsApp_Tercero REFERENCES Terceros (IdTercero), Movil TEXT(20) NOT NULL, Sentido TEXT(10) NOT NULL, " +
+            "Tipo TEXT(20) NOT NULL, Plantilla TEXT(255), IdiomaPlantilla TEXT(15), Parametros LONGTEXT, Texto LONGTEXT, IdMeta TEXT(255), " +
+            "Estado TEXT(20) NOT NULL, Error LONGTEXT, FechaMensaje DATETIME NOT NULL, FechaEstado DATETIME, Operador TEXT(100))"),
+        new CrearIndice("MensajesWhatsApp", "IX_MensajesWhatsApp_Tercero", "CREATE INDEX IX_MensajesWhatsApp_Tercero ON MensajesWhatsApp (IdSociedad, IdTercero, FechaMensaje)"),
+        new CrearIndice("MensajesWhatsApp", "IX_MensajesWhatsApp_Movil", "CREATE INDEX IX_MensajesWhatsApp_Movil ON MensajesWhatsApp (IdSociedad, Movil, FechaMensaje)"),
+        new CrearIndice("MensajesWhatsApp", "IX_MensajesWhatsApp_IdMeta", "CREATE INDEX IX_MensajesWhatsApp_IdMeta ON MensajesWhatsApp (IdMeta)"),
+        new AnadirColumna("DatosContacto", "WhatsApp", "YESNO"))
+    {
+        Descripciones =
+        [
+            new("PlantillasWhatsApp", null, "Plantillas de mensaje de WhatsApp de cada sociedad, dadas de alta a mano en Meta y leídas por el programa («Leer plantillas de Meta»)."),
+            new("PlantillasWhatsApp", "IdPlantillaWhatsApp", "Identificador de la plantilla en el programa."),
+            new("PlantillasWhatsApp", "IdSociedad", "Sociedad cuya cuenta de WhatsApp tiene la plantilla (sin relación: Sociedades está en el máximo de Access)."),
+            new("PlantillasWhatsApp", "Nombre", "Nombre de la plantilla en Meta (minúsculas y guiones bajos)."),
+            new("PlantillasWhatsApp", "Idioma", "Idioma de la plantilla en Meta (es, es_ES, en, en_US…): una misma plantilla puede estar en varios."),
+            new("PlantillasWhatsApp", "Categoria", "Categoría en Meta: UTILITY (avisos de servicio), MARKETING o AUTHENTICATION."),
+            new("PlantillasWhatsApp", "Estado", "Estado de aprobación en Meta al leerla: APPROVED, PENDING, REJECTED, PAUSED…; solo se envían las aprobadas."),
+            new("PlantillasWhatsApp", "IdMeta", "Identificador de la plantilla en Meta."),
+            new("PlantillasWhatsApp", "HuecosConNombre", "Los huecos tienen nombre ({{nombre}}) en vez de número ({{1}})."),
+            new("PlantillasWhatsApp", "Componentes", "Cabecera, cuerpo, pie y botones tal como los da Meta (JSON): de aquí salen el texto y los huecos que hay que rellenar."),
+            new("PlantillasWhatsApp", "FechaLectura", "Cuándo se leyó de Meta por última vez."),
+            new("MensajesWhatsApp", null, "Mensajes de WhatsApp de cada sociedad con su estado de entrega: el historial que se ve en la pestaña WhatsApp del tercero."),
+            new("MensajesWhatsApp", "IdMensajeWhatsApp", "Identificador del mensaje en el programa."),
+            new("MensajesWhatsApp", "IdSociedad", "Sociedad que envía o recibe el mensaje (sin relación: Sociedades está en el máximo de Access)."),
+            new("MensajesWhatsApp", "IdTercero", "Tercero del mensaje; vacío si el número no es de ningún tercero o si la ficha se eliminó."),
+            new("MensajesWhatsApp", "Movil", "Móvil del cliente en el formato de Meta: cifras con el prefijo del país y sin «+» (34630…)."),
+            new("MensajesWhatsApp", "Sentido", "Enviado (de la sociedad al cliente) o Recibido (del cliente)."),
+            new("MensajesWhatsApp", "Tipo", "Plantilla (mensaje con una plantilla aprobada) o Texto (texto libre dentro de las 24 horas)."),
+            new("MensajesWhatsApp", "Plantilla", "Nombre de la plantilla enviada; vacío si es texto libre."),
+            new("MensajesWhatsApp", "IdiomaPlantilla", "Idioma de la plantilla enviada."),
+            new("MensajesWhatsApp", "Parametros", "Valores con que se rellenaron los huecos de la plantilla (JSON)."),
+            new("MensajesWhatsApp", "Texto", "El mensaje tal como lo ve el cliente, con los huecos rellenos."),
+            new("MensajesWhatsApp", "IdMeta", "Identificador del mensaje en WhatsApp (wamid): con él llegan sus avisos de entregado y leído."),
+            new("MensajesWhatsApp", "Estado", "Enviado, Entregado, Leido o Fallido (los enviados); Recibido (los del cliente)."),
+            new("MensajesWhatsApp", "Error", "Por qué ha fallado, según Meta."),
+            new("MensajesWhatsApp", "FechaMensaje", "Cuándo se envió o se recibió."),
+            new("MensajesWhatsApp", "FechaEstado", "Cuándo cambió por última vez el estado (entregado, leído o fallido)."),
+            new("MensajesWhatsApp", "Operador", "Quién lo envió."),
+            new("DatosContacto", "WhatsApp", "Móvil con WhatsApp cuyo titular ha aceptado recibir mensajes de la sociedad por WhatsApp; la casilla la marca el operador."),
+        ],
+    };
 }

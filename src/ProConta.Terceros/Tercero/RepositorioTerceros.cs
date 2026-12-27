@@ -148,8 +148,9 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
         }
         foreach (var d in t.DatosContacto)
             await s.EjecutarAsync(
-                "INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos, IdContactoLibre) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos, WhatsApp, IdContactoLibre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 t.IdTercero, d.Tipo == TipoDatoContacto.Email ? "EMAIL" : "TELEFONO", Vacio(d.Etiqueta), d.Valor.Trim(), d.Activo, d.EnvioFacturas, d.EnviosAdministrativos,
+                d.Tipo == TipoDatoContacto.Telefono && d.WhatsApp,
                 d.ContactoLibre is null ? null : ids[d.ContactoLibre]);
 
         var antes = anterior is null ? "" : ResumenContactos(anterior);
@@ -160,7 +161,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
     }
 
     private static string ResumenContactos(Tercero t) =>
-        string.Join("; ", t.DatosContacto.Select(d => $"{d.Tipo}:{d.Valor.Trim()}{(d.Activo ? "" : " (inactivo)")}{(d.EnvioFacturas ? " [facturas]" : "")}{(d.EnviosAdministrativos ? " [administrativos]" : "")}{(d.ContactoLibre is null ? "" : $" <{d.ContactoLibre.Nombre.Trim()}>")}"))
+        string.Join("; ", t.DatosContacto.Select(d => $"{d.Tipo}:{d.Valor.Trim()}{(d.Activo ? "" : " (inactivo)")}{(d.EnvioFacturas ? " [facturas]" : "")}{(d.EnviosAdministrativos ? " [administrativos]" : "")}{(d.WhatsApp ? " [whatsapp]" : "")}{(d.ContactoLibre is null ? "" : $" <{d.ContactoLibre.Nombre.Trim()}>")}"))
         + " | " + string.Join("; ", t.ContactosLibres.Select(g => $"{g.Nombre.Trim()}{(string.IsNullOrWhiteSpace(g.Departamento) ? "" : $" ({g.Departamento.Trim()})")}"))
         + " | " + string.Join("; ", t.Domicilios.Select(d => $"{d.TipoDomicilio}:{d.Direccion} {d.CodigoPostal} {d.Poblacion}{(d.Activo ? "" : " (inactivo)")}"));
 
@@ -657,7 +658,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
             .ToDictionary(g => g.IdContactoLibre);
         t.ContactosLibres.AddRange(grupos.Values);
         t.DatosContacto.AddRange(await s.ConsultarAsync(
-            "SELECT IdDatoContacto, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos, IdContactoLibre FROM DatosContacto WHERE IdTercero = ? ORDER BY IdDatoContacto",
+            "SELECT IdDatoContacto, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos, WhatsApp, IdContactoLibre FROM DatosContacto WHERE IdTercero = ? ORDER BY IdDatoContacto",
             f => new DatoContacto
             {
                 IdDatoContacto = f.Entero("IdDatoContacto"),
@@ -667,6 +668,7 @@ public sealed class RepositorioTercerosAccess(IBaseDatos bd, IReloj? reloj = nul
                 Activo = f.Logico("Activo"),
                 EnvioFacturas = f.Logico("EnvioFacturas"),
                 EnviosAdministrativos = f.Logico("EnviosAdministrativos"),
+                WhatsApp = f.Logico("WhatsApp"),
                 ContactoLibre = f.EnteroNulo("IdContactoLibre") is int g && grupos.TryGetValue(g, out var grupo) ? grupo : null,
             }, idTercero));
 

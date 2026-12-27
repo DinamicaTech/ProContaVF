@@ -74,7 +74,7 @@ public static class DuenosTablas
         Asignar("compras", "compras/reconocimiento", "ConfiguracionReconocimientoFacturasCompra", "PlantillasReconocimientoCompra");
         Asignar("compras", "compras/facturas-recurrentes-pendientes", "FacturasRecurrentesDescartadas");
         Asignar("compras", "integraciones/eudora-quickmail", "ConexionesQuickMail", "PdfCorreoDescartados", "RemitentesCorreoExcluidos");
-        Asignar("compras", "integraciones/whatsapp", "ConexionesWhatsApp");
+        Asignar("compras", "integraciones/whatsapp", "ConexionesWhatsApp", "PlantillasWhatsApp", "MensajesWhatsApp");
         Asignar("compras", "compras/facturas-pendientes-desde-banco", "EmisoresSinFacturaN43", "MarcasFacturaLineaN43");
         Asignar("norma43", "norma43", "Bancos", "EntidadesFinancieras", "CuentasBancarias", "ExtractosBancarios", "LineasExtractoBancario",
             "ComplementosLineaExtractoBancario", "ContabilizacionesLineaExtracto", "ImputacionesLineaExtractoBancario",

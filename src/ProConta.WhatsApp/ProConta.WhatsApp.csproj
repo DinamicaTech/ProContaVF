@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo de WhatsApp (docs/integraciones/whatsapp.md, desde la entrega 2): cliente de la Graph API de Meta, plantillas, mensajes enviados y
+       recogida de sus estados del bucket del intermediario. Lo usan Terceros, Facturación, Contabilidad y Reservas; la ficha de la conexión y la
+       instalación del intermediario siguen en Compras, que tiene la conexión de AWS. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>ProConta.WhatsApp</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ProConta.Nucleo\ProConta.Nucleo.csproj" />
+    <ProjectReference Include="..\ProConta.Datos.Persistencia\ProConta.Datos.Persistencia.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- AWSSDK.S3 (Apache-2.0), la misma que ya usa Compras para el intermediario (integraciones/whatsapp 2026-12-26 21:40): leer los estados del bucket. -->
+    <PackageReference Include="AWSSDK.S3" Version="4.0.104.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProConta.WhatsApp.Tests" />
+    <InternalsVisibleTo Include="ProConta.Compras.Tests" />
+  </ItemGroup>
+</Project>

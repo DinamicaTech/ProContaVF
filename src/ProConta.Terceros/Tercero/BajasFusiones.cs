@@ -64,7 +64,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         ("DomiciliosTercero", "IdTercero", "Terceros"), ("PerfilesTerceros", "IdTercero", "Terceros"), ("MapasOrigenTerceros", "IdTercero", "Terceros"),
         ("HistorialTerceros", "IdTercero", "Terceros"), ("RelacionesContactos", "IdTerceroOrganizacion", "Terceros"),
         ("ContratosAlquilerPersonas", "IdTercero", "Terceros"), ("ContratosAlquilerPersonas", "IdTerceroRepresentante", "Terceros"), ("Tareas", "IdTercero", "Terceros"),
-        ("CertificadosTerceros", "IdTercero", "Terceros"), ("Clientes", "IdTerceroTitularIban", "Terceros"),
+        ("CertificadosTerceros", "IdTercero", "Terceros"), ("Clientes", "IdTerceroTitularIban", "Terceros"), ("MensajesWhatsApp", "IdTercero", "Terceros"),
         ("Apuntes", "IdCliente", "Clientes"), ("ApuntesBorrados", "IdCliente", "Clientes"), ("Contratos", "IdCliente", "Clientes"),
         ("CuentasClientesSociedad", "IdCliente", "Clientes"), ("Facturas", "IdCliente", "Clientes"), ("FacturasProgramadas", "IdCliente", "Clientes"),
         ("FacturasProgramadasBak", "IdCliente", "Clientes"), ("IVARepercutido", "IdCliente", "Clientes"), ("ReglasVenta", "IdCliente", "Clientes"),
@@ -314,6 +314,8 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
             await s.EjecutarAsync("DELETE FROM MapasIdentidadERP WHERE TipoEntidad = 'EMPLEADO' AND IdDestino = ?", e);
             await s.EjecutarAsync("DELETE FROM Empleados WHERE IdEmpleado = ?", e);
         }
+        // Los WhatsApp se conservan como constancia, sin ficha (integraciones/whatsapp E2).
+        await s.EjecutarAsync("UPDATE MensajesWhatsApp SET IdTercero = NULL WHERE IdTercero = ?", id);
         await s.EjecutarAsync("DELETE FROM Terceros WHERE IdTercero = ?", id);
     }
 
@@ -549,6 +551,7 @@ public sealed class BajasFusionesTerceros(IBaseDatos bd, ICatalogoCuentas cuenta
         await s.EjecutarAsync("UPDATE Tareas SET IdTercero = ?, Version = Version + 1 WHERE IdTercero = ?", buena, rep);
         // Los certificados conservan el NIF y el nombre con que se generaron; solo cambia la ficha a la que están enlazados.
         await s.EjecutarAsync("UPDATE CertificadosTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
+        await s.EjecutarAsync("UPDATE MensajesWhatsApp SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasOrigenTerceros SET IdTercero = ? WHERE IdTercero = ?", buena, rep);
         await s.EjecutarAsync("UPDATE MapasIdentidadERP SET IdDestino = ? WHERE TipoEntidad = 'PERSONA' AND IdDestino = ?", buena, rep);
         var documentos = (await s.ConsultarAsync("SELECT IdDocumento FROM DocumentosVinculos WHERE TipoEntidad = 'TERCERO' AND IdEntidad = ?", f => f.Entero("IdDocumento"), buena)).ToHashSet();

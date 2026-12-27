@@ -188,6 +188,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.EstadoCerradurasNuki,
         MigracionesCierreMensual.CierreMensual,
         MigracionesPlataforma.ConexionesWhatsApp,
+        MigracionesPlataforma.MensajesWhatsApp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

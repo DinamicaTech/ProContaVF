@@ -83,6 +83,14 @@ public sealed class ModuloTerceros
     public Func<int, string, System.Windows.FrameworkElement>? TareasEmbebidas { get; set; }
 
     /// <summary>
+    /// WhatsApp (integraciones/whatsapp E2), lo conecta el contenedor: si la sociedad de trabajo tiene la conexión activa (se ven la pestaña y el
+    /// botón de enviar), la pestaña con el historial de un tercero (su Id y su nombre) y la ventana «Enviar WhatsApp…» (Id, nombre y móvil).
+    /// </summary>
+    public Func<Task<bool>>? WhatsAppDisponible { get; set; }
+    public Func<int, string, System.Windows.FrameworkElement>? WhatsAppEmbebido { get; set; }
+    public Func<int, string, string?, Task>? EnviarWhatsApp { get; set; }
+
+    /// <summary>
     /// Rol «Operador ProConta» de la ficha (seguridad/pantallas 2026-11-24): lo conecta el contenedor con el servicio de operadores y el
     /// operador de la sesión; null, la ficha no muestra el rol.
     /// </summary>

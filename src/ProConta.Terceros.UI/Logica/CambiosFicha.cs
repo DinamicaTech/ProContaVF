@@ -20,6 +20,7 @@ public enum PestanaFicha
     Notas,
     Documentos,
     Tareas,
+    WhatsApp,
     Historial
 }
 
@@ -130,7 +131,7 @@ public static class CambiosFicha
         for (var i = n; i < antes.Count; i++) cambios.Add(new(p, $"{nombre} quitado · {etiqueta(antes[i])}"));
     }
 
-    private static string Firma(DatoContacto d) => $"{d.Etiqueta}|{d.Valor}|{d.Activo}|{d.EnvioFacturas}|{d.EnviosAdministrativos}|{d.ContactoLibre?.Nombre}";
+    private static string Firma(DatoContacto d) => $"{d.Etiqueta}|{d.Valor}|{d.Activo}|{d.EnvioFacturas}|{d.EnviosAdministrativos}|{d.WhatsApp}|{d.ContactoLibre?.Nombre}";
 
     private static string Firma(RelacionContacto r) => $"{r.TipoRelacion}|{r.FechaInicio:d}|{r.FechaFin:d}|{r.Observaciones}";
 

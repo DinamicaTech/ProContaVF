@@ -197,6 +197,9 @@ public sealed class DatoContactoVM : ParteFicha
     public bool EnvioFacturas { get => Dato.EnvioFacturas; set { if (value == Dato.EnvioFacturas) return; Dato.EnvioFacturas = value; Avisar(); Cambiado(nameof(EnvioFacturas)); } }
     public bool EnviosAdministrativos { get => Dato.EnviosAdministrativos; set { if (value == Dato.EnviosAdministrativos) return; Dato.EnviosAdministrativos = value; Avisar(); Cambiado(nameof(EnviosAdministrativos)); } }
 
+    /// <summary>Móvil con WhatsApp y aceptación del titular (integraciones/whatsapp): solo en teléfonos.</summary>
+    public bool WhatsApp { get => Dato.WhatsApp; set { if (value == Dato.WhatsApp) return; Dato.WhatsApp = value; Avisar(); Cambiado(nameof(WhatsApp)); } }
+
     /// <summary>Persona de contacto a la que pertenece («General» si es de la organización).</summary>
     public OpcionGrupo? Grupo
     {
