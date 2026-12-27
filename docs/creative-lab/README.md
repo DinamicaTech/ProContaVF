@@ -28,3 +28,4 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-12-26 21:05 · La idea «Integración con Whatsapp» (creative-lab/integracion-con-whatsapp) sale del laboratorio para ejecutarse: ahora es integraciones/whatsapp.
 - 2026-12-27 15:12 · Nueva idea creative-lab/web-de-reservas-de-pisos-turisticos: web propia de reserva directa de los pisos turísticos, enlazada con Avaibook para no perder Airbnb ni Booking; a debatir frente al motor de reservas de Avaibook, que tiene coste anual.
 - 2026-12-27 20:30 · La idea «Web de reservas de pisos turísticos» (creative-lab/web-de-reservas-de-pisos-turisticos) sale del laboratorio como borrador: ahora es facturacion/reservas/web-de-reservas.
+- 2026-12-27 20:30 · Nueva idea creative-lab/firma-digital-pdf: firmar electrónicamente desde ProContaVF, con el certificado digital de la sociedad, los certificados en PDF que lo requieran.
