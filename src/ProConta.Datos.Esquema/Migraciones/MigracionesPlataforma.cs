@@ -418,4 +418,24 @@ public static class MigracionesPlataforma
             new("ConexionesWhatsApp", "UltimaRecogida", "Cuándo se recogieron por última vez los mensajes recibidos del intermediario."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 4 (integraciones/whatsapp 2026-12-27): documentos enviados por WhatsApp (factura, contrato, certificados) con el origen
+    /// del envío y el PDF en el gestor documental, para abrirlo desde la conversación. Solo añade.
+    /// </summary>
+    public static Migracion DocumentosWhatsApp { get; } = new(
+        "20261227_1400_DOCUMENTOS_WHATSAPP", 261227140,
+        "WhatsApp: origen y documento de los PDF enviados (facturas, contratos y certificados).",
+        "integraciones/whatsapp",
+        new AnadirColumna("MensajesWhatsApp", "TipoOrigen", "TEXT(30)"),
+        new AnadirColumna("MensajesWhatsApp", "IdOrigen", "LONG"),
+        new AnadirColumna("MensajesWhatsApp", "IdDocumento", "LONG CONSTRAINT FK_MensajesWhatsApp_Documento REFERENCES Documentos (IdDocumento)"))
+    {
+        Descripciones =
+        [
+            new("MensajesWhatsApp", "TipoOrigen", "De dónde se mandó el documento: Factura, Contrato, CertificadoEmpadronamiento o Certificado (como en el correo enviado)."),
+            new("MensajesWhatsApp", "IdOrigen", "Identificador del registro de origen (la factura, el contrato o el certificado)."),
+            new("MensajesWhatsApp", "IdDocumento", "PDF enviado en la cabecera de la plantilla, guardado en el gestor documental; vacío en los mensajes sin documento."),
+        ],
+    };
 }

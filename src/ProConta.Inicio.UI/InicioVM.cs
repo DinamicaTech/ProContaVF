@@ -27,7 +27,12 @@ public sealed record AccionesInicio(
     public Action? AbrirVentas { get; init; }
     /// <summary>Ventas › Ventas por facturar en la pestaña «Cerraduras», desde los avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras).</summary>
     public Action? AbrirCerradurasNuki { get; init; }
+    /// <summary>Correo › WhatsApp con el filtro «No leídos» (bloque «WhatsApp sin leer», integraciones/whatsapp E4).</summary>
     public Action? AbrirWhatsApp { get; init; }
+    /// <summary>Abre la conversación de ese móvil en Correo › WhatsApp.</summary>
+    public Action<string>? AbrirChatWhatsApp { get; init; }
+    /// <summary>Chats con mensajes recibidos sin leer, del más reciente al más antiguo; null si la sociedad no tiene WhatsApp activo.</summary>
+    public Func<Task<IReadOnlyList<ChatWhatsAppInicio>?>>? LeerWhatsAppSinLeer { get; init; }
     public Action? AbrirLineasN43 { get; init; }
     public Action? AbrirFacturasCompra { get; init; }
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>
@@ -77,6 +82,9 @@ public sealed record AccionesInicio(
 
 /// <summary>Lo que enseña la tarjeta «Revisiones de renta IPC/IRAV»: cuántas por avisar y una línea por cada una (cliente, revisión y plazo).</summary>
 public sealed record ResumenRevisionesInicio(int PorAvisar, int FueraDePlazo, IReadOnlyList<string> Lineas);
+
+/// <summary>Un chat de WhatsApp con mensajes sin leer para el bloque de Inicio (integraciones/whatsapp E4).</summary>
+public sealed record ChatWhatsAppInicio(string Movil, string Nombre, string Extracto, DateTime Fecha, int NoVistos, bool SinAsignar);
 
 /// <summary>Bloque de la pantalla que se puede ocultar con «Personalizar…».</summary>
 public sealed record BloqueInicio(string Clave, string Nombre, string Ayuda);
@@ -173,6 +181,7 @@ public sealed class InicioVM : ModeloVista
         new("ingresos", "Ingresos y gastos", "Ingresos y gastos de cada mes del ejercicio"),
         new("cobros", "Pendiente de cobro", "Lo que deben los clientes, por antigüedad, y los 5 clientes con más saldo"),
         new("gastos", "Gastos por naturaleza", "Gasto acumulado por cuenta de 3 dígitos, con el ejercicio comparado"),
+        new("whatsapp", "WhatsApp sin leer", "Chats de WhatsApp con mensajes recibidos sin leer, del más reciente al más antiguo. Solo aparece si hay alguno"),
         new("agenda", "Agenda", "Próximos vencimientos en orden de fecha (90 días): tareas en plazo de aviso, plazos del 303 y del 390, cambios de tipo de IVA, crear el ejercicio y facturas programadas"),
         new("ocupacion", "Ocupación turística", "Noches ocupadas entre noches disponibles por mes y por alojamiento, frente al ejercicio comparado. Solo aparece si la sociedad tiene reservas"),
         new("salud", "Salud de la contabilidad", "Tareas con plazo, avisos de cosas a corregir, estado de los periodos y comprobaciones, con «Lo más urgente» arriba"),
@@ -214,7 +223,8 @@ public sealed class InicioVM : ModeloVista
         if (bloques is not null)
         {
             Fase4 = new BloquesFase4VM(bloques, contexto, _acciones);
-            Fase4.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BloquesFase4VM.HayOcupacion)) Avisar(nameof(VerOcupacion), nameof(TodoOculto)); };
+            Fase4.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BloquesFase4VM.HayOcupacion)) Avisar(nameof(VerOcupacion), nameof(TodoOculto));
+                if (e.PropertyName == nameof(BloquesFase4VM.HayWhatsApp)) Avisar(nameof(VerWhatsApp), nameof(TodoOculto)); };
         }
     }
 
@@ -285,8 +295,11 @@ public sealed class InicioVM : ModeloVista
     public bool VerSalud => Salud is not null && !_ocultos.Contains("salud");
     public bool VerAgenda => Fase4 is not null && !_ocultos.Contains("agenda");
     public bool VerOcupacion => Fase4 is { HayOcupacion: true } && !_ocultos.Contains("ocupacion");
+    /// <summary>Bloque «WhatsApp sin leer»: solo con algún chat sin leer y si no se ha ocultado.</summary>
+    public bool VerWhatsApp => Fase4 is { HayWhatsApp: true } && !_ocultos.Contains("whatsapp");
     public bool TodoOculto => Bloques.All(b => _ocultos.Contains(b.Clave) || (b.Clave == "salud" && Salud is null) || (b.Clave == "agenda" && Fase4 is null)
-                                               || (b.Clave == "ocupacion" && Fase4 is not { HayOcupacion: true }));
+                                               || (b.Clave == "ocupacion" && Fase4 is not { HayOcupacion: true })
+                                               || (b.Clave == "whatsapp" && Fase4 is not { HayWhatsApp: true }));
 
     // ------------------------------------------------------------ bloques
 
@@ -481,7 +494,7 @@ public sealed class InicioVM : ModeloVista
         if (_ocultos.Count == 0) _prefs.Borrar(ClaveOcultos);
         else _prefs.Guardar(ClaveOcultos, _ocultos.OrderBy(x => x, StringComparer.Ordinal).ToList());
         Avisar(nameof(VerIndicadores), nameof(VerFacturacion), nameof(VerRatios), nameof(VerTesoreria), nameof(VerIngresos), nameof(VerCobros), nameof(VerGastos), nameof(VerSalud),
-            nameof(VerAgenda), nameof(VerOcupacion), nameof(VerUrgente), nameof(TodoOculto));
+            nameof(VerAgenda), nameof(VerOcupacion), nameof(VerWhatsApp), nameof(VerUrgente), nameof(TodoOculto));
         var inversiones = r.Inversiones.ToHashSet(StringComparer.Ordinal);
         if (inversiones.SetEquals(_inversiones)) return;
         _inversiones = inversiones;

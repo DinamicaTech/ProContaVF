@@ -27,6 +27,13 @@ public sealed record MensajeWhatsApp(int Id, int? IdTercero, string Movil, bool 
 
     /// <summary>Clave del JSON del mensaje recibido en el bucket.</summary>
     public string? ClaveAlmacen { get; init; }
+
+    /// <summary>Origen de un documento enviado (Factura, Contrato, CertificadoEmpadronamiento, Certificado) y su registro (E4).</summary>
+    public string? TipoOrigen { get; init; }
+    public int? IdOrigen { get; init; }
+
+    /// <summary>PDF enviado, guardado en el gestor documental (E4).</summary>
+    public int? IdDocumento { get; init; }
 }
 
 /// <summary>Un móvil del tercero con la casilla WhatsApp marcada, ya en el formato de Meta.</summary>
@@ -109,16 +116,17 @@ public static class RepositorioWhatsApp
     {
         await s.EjecutarAsync(
             "INSERT INTO MensajesWhatsApp (IdSociedad, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Parametros, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador, " +
-            "IdVentaPorFacturar, Visto, FechaVisto, NombrePerfil, ClaveAlmacen, Fichero) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "IdVentaPorFacturar, Visto, FechaVisto, NombrePerfil, ClaveAlmacen, Fichero, TipoOrigen, IdOrigen, IdDocumento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             idSociedad, m.IdTercero, m.Movil, m.Enviado ? "Enviado" : "Recibido", m.Tipo, m.Plantilla, m.Idioma,
             parametros is null ? null : JsonSerializer.Serialize(parametros), m.Texto, m.IdMeta, m.Estado.ToString(), m.Error, m.Fecha, m.FechaEstado,
-            Recortar(m.Operador, 100), m.IdReserva, m.Visto, m.Visto ? m.Fecha : null, Recortar(m.NombrePerfil, 255), Recortar(m.ClaveAlmacen, 255), Recortar(m.Fichero, 255));
+            Recortar(m.Operador, 100), m.IdReserva, m.Visto, m.Visto ? m.Fecha : null, Recortar(m.NombrePerfil, 255), Recortar(m.ClaveAlmacen, 255), Recortar(m.Fichero, 255),
+            Recortar(m.TipoOrigen, 30), m.IdOrigen, m.IdDocumento);
         return await s.UltimoIdAsync();
     }
 
     internal const string Columnas =
         "IdMensajeWhatsApp, IdTercero, Movil, Sentido, Tipo, Plantilla, IdiomaPlantilla, Texto, IdMeta, Estado, Error, FechaMensaje, FechaEstado, Operador, " +
-        "IdVentaPorFacturar, Visto, NombrePerfil, Fichero, ClaveAlmacen";
+        "IdVentaPorFacturar, Visto, NombrePerfil, Fichero, ClaveAlmacen, TipoOrigen, IdOrigen, IdDocumento";
 
     internal static MensajeWhatsApp Leer(IFilaDatos f) => new(f.Entero("IdMensajeWhatsApp"), f.EnteroNulo("IdTercero"), f.Texto("Movil") ?? "",
         !string.Equals(f.Texto("Sentido"), "Recibido", StringComparison.OrdinalIgnoreCase), f.Texto("Tipo") ?? "", f.Texto("Plantilla"), f.Texto("IdiomaPlantilla"),
@@ -126,7 +134,7 @@ public static class RepositorioWhatsApp
         f.Texto("Error"), f.Fecha("FechaMensaje"), f.FechaNula("FechaEstado"), f.Texto("Operador"))
     {
         IdReserva = f.EnteroNulo("IdVentaPorFacturar"), Visto = f.Logico("Visto"), NombrePerfil = f.Texto("NombrePerfil"), Fichero = f.Texto("Fichero"),
-        ClaveAlmacen = f.Texto("ClaveAlmacen"),
+        ClaveAlmacen = f.Texto("ClaveAlmacen"), TipoOrigen = f.Texto("TipoOrigen"), IdOrigen = f.EnteroNulo("IdOrigen"), IdDocumento = f.EnteroNulo("IdDocumento"),
     };
 
     /// <summary>Mensajes del tercero en la sociedad, del más antiguo al más reciente.</summary>

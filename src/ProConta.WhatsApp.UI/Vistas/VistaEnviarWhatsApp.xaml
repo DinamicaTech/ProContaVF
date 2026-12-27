@@ -14,6 +14,15 @@
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="420" /><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
     <StackPanel>
+      <StackPanel Visibility="{Binding HayDocumento, Converter={StaticResource Visible}}" Margin="0,0,0,12" ToolTip="{Binding AyudaDocumento}">
+        <TextBlock Text="Documento" Style="{StaticResource Rotulo}" />
+        <Border Background="#F0F2F5" CornerRadius="6" Padding="8,6">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="PDF" FontWeight="Bold" Foreground="#E53935" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TextoDocumento}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Documento" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
       <TextBlock Text="Móvil" Style="{StaticResource Rotulo}" />
       <ComboBox x:Name="CampoMovil" ItemsSource="{Binding Moviles}" SelectedItem="{Binding MovilElegido}" AutomationProperties.Name="Móvil"
                 ToolTip="Móvil del tercero al que se envía: solo salen los que tienen la casilla WhatsApp marcada en su ficha" />

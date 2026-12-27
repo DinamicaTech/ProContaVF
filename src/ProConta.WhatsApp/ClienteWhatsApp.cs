@@ -9,6 +9,9 @@ namespace ProConta.WhatsApp;
 /// <summary>Lo que dice Meta del número de la sociedad (GET /&lt;phone_number_id&gt;).</summary>
 public sealed record DatosNumeroWhatsApp(string NumeroVisible, string? NombreVerificado, string? Calidad);
 
+/// <summary>Un fichero ya subido a Meta: su identificador y el nombre con que lo verá el cliente.</summary>
+public sealed record FicheroWhatsApp(string IdMedia, string Nombre);
+
 /// <summary>
 /// Llamadas del programa a la API de WhatsApp Business en la nube de Meta (Graph API, integraciones/whatsapp entrega 1): leer el número, enviar la
 /// plantilla de prueba hello_world y comprobar que la URL del intermediario responde a la verificación del webhook. Los errores de Meta salen
@@ -58,9 +61,10 @@ public sealed class ClienteWhatsApp(HttpClient http)
         return p;
     }
 
-    internal static HttpRequestMessage PeticionPlantilla(string idNumero, string token, string movil, PlantillaWhatsApp plantilla, IReadOnlyDictionary<string, string> valores)
+    internal static HttpRequestMessage PeticionPlantilla(string idNumero, string token, string movil, PlantillaWhatsApp plantilla, IReadOnlyDictionary<string, string> valores,
+        FicheroWhatsApp? fichero = null)
     {
-        var componentes = plantilla.ComponentesEnvio(valores);
+        var componentes = plantilla.ComponentesEnvio(valores, fichero);
         var template = new Dictionary<string, object> { ["name"] = plantilla.Nombre, ["language"] = new { code = plantilla.Idioma } };
         if (componentes.Count > 0) template["components"] = componentes;
         var cuerpo = JsonSerializer.Serialize(new Dictionary<string, object>
@@ -75,6 +79,22 @@ public sealed class ClienteWhatsApp(HttpClient http)
         {
             Content = new StringContent(cuerpo, Encoding.UTF8, "application/json"),
         };
+        p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        return p;
+    }
+
+    /// <summary>Sube un fichero a Meta (POST /&lt;id del número&gt;/media) para mandarlo después en la cabecera de una plantilla; Meta lo guarda 30 días.</summary>
+    internal static HttpRequestMessage PeticionSubida(string idNumero, string token, byte[] contenido, string nombre, string tipo)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("whatsapp"), "messaging_product" },
+            { new StringContent(tipo), "type" },
+        };
+        var fichero = new ByteArrayContent(contenido);
+        fichero.Headers.ContentType = new MediaTypeHeaderValue(tipo);
+        form.Add(fichero, "file", nombre);
+        var p = new HttpRequestMessage(HttpMethod.Post, $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idNumero.Trim())}/media") { Content = form };
         p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
         return p;
     }
@@ -154,11 +174,27 @@ public sealed class ClienteWhatsApp(HttpClient http)
         return Resultado<IReadOnlyList<PlantillaWhatsApp>>.Correcto(todas);
     }
 
-    /// <summary>Envía una plantilla aprobada con sus huecos rellenos y devuelve el id del mensaje (wamid).</summary>
-    public async Task<Resultado<string>> EnviarPlantillaAsync(string idNumero, string token, string movil, PlantillaWhatsApp plantilla,
-        IReadOnlyDictionary<string, string> valores, CancellationToken ct = default)
+    /// <summary>Sube un PDF (u otro fichero) a Meta y devuelve su identificador para la cabecera de la plantilla.</summary>
+    public async Task<Resultado<FicheroWhatsApp>> SubirFicheroAsync(string idNumero, string token, byte[] contenido, string nombre, string tipo = "application/pdf",
+        CancellationToken ct = default)
     {
-        var (ok, cuerpo, error) = await EnviarAsync(PeticionPlantilla(idNumero, token, movil, plantilla, valores), "enviar el WhatsApp", ct);
+        var (ok, cuerpo, error) = await EnviarAsync(PeticionSubida(idNumero, token, contenido, nombre, tipo), "subir el documento a WhatsApp", ct);
+        if (!ok) return Resultado<FicheroWhatsApp>.Fallo(error!);
+        try
+        {
+            using var json = JsonDocument.Parse(cuerpo);
+            if (Texto(json.RootElement, "id") is { Length: > 0 } id) return Resultado<FicheroWhatsApp>.Correcto(new FicheroWhatsApp(id, nombre));
+        }
+        catch (JsonException) { }
+        return Resultado<FicheroWhatsApp>.Fallo(new Error("WhatsApp.SinIdFichero", "Meta ha recibido el documento, pero no ha dado su identificador.", Titulo,
+            "Puede ser un cambio en la respuesta de Meta.", "Vuelve a probar dentro de un momento; si sigue, copia este mensaje para consultarlo.", cuerpo));
+    }
+
+    /// <summary>Envía una plantilla aprobada con sus huecos rellenos (y el documento de la cabecera, si lo lleva) y devuelve el id del mensaje (wamid).</summary>
+    public async Task<Resultado<string>> EnviarPlantillaAsync(string idNumero, string token, string movil, PlantillaWhatsApp plantilla,
+        IReadOnlyDictionary<string, string> valores, CancellationToken ct = default, FicheroWhatsApp? fichero = null)
+    {
+        var (ok, cuerpo, error) = await EnviarAsync(PeticionPlantilla(idNumero, token, movil, plantilla, valores, fichero), "enviar el WhatsApp", ct);
         if (!ok) return Resultado<string>.Fallo(error!);
         return IdMensaje(cuerpo) is { } id
             ? Resultado<string>.Correcto(id)

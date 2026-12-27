@@ -222,6 +222,9 @@ public partial class VentanaPrincipal : Window
                 // Avisos de las cerraduras Nuki (integraciones/nuki/gestion-cerraduras): abren la pestaña «Cerraduras».
                 AbrirCerradurasNuki = () => _facturacion!.AbrirCerradurasNuki(),
                 AbrirWhatsApp = () => _whatsApp?.AbrirPantalla(_area, ProConta.WhatsApp.UI.FiltroConversaciones.NoLeidas),
+                // Bloque «WhatsApp sin leer» (integraciones/whatsapp E4): chats sin leer y abrir uno.
+                AbrirChatWhatsApp = movil => _whatsApp?.AbrirPantalla(_area, movil: movil),
+                LeerWhatsAppSinLeer = LeerWhatsAppInicioAsync,
                 AbrirLineasN43 = () => _lineasN43!.Abrir(),
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),
@@ -564,8 +567,16 @@ public partial class VentanaPrincipal : Window
         whatsApp.ElegirTercero = etiqueta => selectorTerceros.Elegir(new PeticionTercero(etiqueta)) is { } tw
             ? (tw.IdTercero, string.IsNullOrWhiteSpace(tw.Nif) ? tw.Nombre : $"{tw.Nombre} · {tw.Nif}") : null;
         whatsApp.AbrirFichaTercero = id => _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.WhatsApp);
+        whatsApp.AbrirDocumento = id => _ = _documentos.AbrirFicheroAsync(id);
+        var envioWhatsApp = new EnvioWhatsAppVentana(whatsApp, servicioDocumentos, contexto.Contexto.IdSociedad);
+        ProConta.Contabilidad.UI.Certificados.ContextoCertificados? contextoCertificados;
         _whatsApp = whatsApp;
-        _recogerWhatsApp = new DispatcherTimer(TimeSpan.FromMinutes(2), DispatcherPriority.Background, async (_, _) => await whatsApp.RecogerEnSegundoPlanAsync(), Dispatcher);
+        // El bloque de Inicio se vuelve a leer tras cada recogida (también para que «hace 5 min» siga al día) y cuando se ve o asigna un chat.
+        whatsApp.Cambiado += (_, _) => _ = inicio.Modelo.Fase4?.WhatsAppAsync();
+        _recogerWhatsApp = new DispatcherTimer(TimeSpan.FromMinutes(2), DispatcherPriority.Background, async (_, _) =>
+        {
+            if (!await whatsApp.RecogerEnSegundoPlanAsync() && inicio.Modelo.Fase4 is { } f4) await f4.WhatsAppAsync();
+        }, Dispatcher);
         _recogerWhatsApp.Start();
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.
         // Bancos (norma43 y norma43/bancos): cuentas, saldos y extractos Norma 43; los recibidos por correo usan el mismo motor.
@@ -923,8 +934,12 @@ public partial class VentanaPrincipal : Window
         // Certificados para terceros (contabilidad/modelos-tributarios/certificados): los seis documentos anuales de los modelos 190, 180, 193 y 347 y la
         // relación de facturas de los inquilinos; PDF guardado en Documentos y envío por correo con el lote del programa, un correo por tercero.
         _certificados = new ProConta.Contabilidad.UI.Certificados.ModuloCertificados(
-            new ProConta.Contabilidad.UI.Certificados.ContextoCertificados(
-                new ProConta.Contabilidad.Certificados.ServicioCertificados(bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp())),
+            contextoCertificados = new ProConta.Contabilidad.UI.Certificados.ContextoCertificados(
+                new ProConta.Contabilidad.Certificados.ServicioCertificados(bd, new ProConta.Contabilidad.Presentacion.ServicioTgvi(bd, new ProConta.Contabilidad.Presentacion.ClienteTgviHttp()))
+                {
+                    // Certificado de empadronamiento (tipo 7, facturacion/contratos/certificado-empadronamiento): sale de los contratos de alquiler.
+                    Empadronamiento = _facturacion.Contratos is { } contratosCert ? new ProConta.Facturacion.Contratos.FuenteEmpadronamientoContratos(contratosCert) : null,
+                },
                 contexto.Contexto, contexto.RazonSocial, new Actor(sesion.NombreOperador), Avisar)
             {
                 HtmlAPdf = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(210, 297, 22, 22, 20, 22)),
@@ -946,6 +961,8 @@ public partial class VentanaPrincipal : Window
                     }))]),
             },
             _area, new ProConta.Contabilidad.UI.Certificados.DialogosCertificados(() => this));
+        // Documentos por WhatsApp (integraciones/whatsapp E4): factura, contrato, certificado de empadronamiento y certificados, solo con la conexión activa.
+        _ = ActivarEnvioWhatsAppAsync(envioWhatsApp, contextoCertificados);
         var abrirCertificados = new ComandoDelegado(() => _ = AbrirCertificadosAsync());
         // Aplicación del resultado (contabilidad/procesos/aplicacion-resultado, fase 2): el resultado del ejercicio anterior (129) a la 121, a reserva
         // legal, a dividendos (un reparto con cargo a la 129) y a voluntarias, como lote regenerable.
@@ -2530,6 +2547,21 @@ public partial class VentanaPrincipal : Window
         var error = await Task.Run(() => _revisionesRenta.AlAbrirAsync(idSociedad, actor));
         if (error is not null) ErroresInesperados.Registro.Registrar(new InvalidOperationException(error), "Revisiones IPC/IRAV al abrir el programa");
         if (inicio.Fase4 is not null) await inicio.Fase4.RevisionesAsync();
+    }
+
+    /// <summary>Da el canal WhatsApp a facturación (factura y contrato) y a los certificados cuando la sociedad tiene la conexión activa.</summary>
+    private async Task ActivarEnvioWhatsAppAsync(EnvioWhatsAppVentana envio, ProConta.Contabilidad.UI.Certificados.ContextoCertificados? certificados)
+    {
+        if (!await envio.DisponibleAsync()) return;
+        if (_facturacion is not null) _facturacion.WhatsApp = envio;
+        if (certificados is not null) certificados.WhatsApp = envio;
+    }
+
+    /// <summary>Bloque «WhatsApp sin leer» de Inicio (integraciones/whatsapp E4); null sin WhatsApp activo.</summary>
+    private async Task<IReadOnlyList<ProConta.Inicio.UI.ChatWhatsAppInicio>?> LeerWhatsAppInicioAsync()
+    {
+        if (_whatsApp is not { } w || await w.ChatsSinLeerAsync() is not { } chats) return null;
+        return chats.Select(c => new ProConta.Inicio.UI.ChatWhatsAppInicio(c.Movil, c.Nombre, c.UltimoTexto.Replace('\n', ' '), c.UltimaFecha, c.NoVistos, c.SinAsignar)).ToList();
     }
 
     /// <summary>Tarjeta de Inicio: las revisiones por avisar, una línea cada una (cliente · inmueble · efecto · avisar antes del).</summary>

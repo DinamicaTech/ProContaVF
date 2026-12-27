@@ -144,6 +144,8 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         PdfCommand = new ComandoDelegado(() => _ = PdfAsync(false), () => Ambito.Count > 0);
         RegenerarPdfCommand = new ComandoDelegado(() => _ = PdfAsync(true), () => _puedeEditar && Ambito.Any(f => !f.Datos.EsBorrador));
         EnviarCorreoCommand = new ComandoDelegado(() => _ = EnviarCorreoAsync(), () => _modulo.Correo is not null && Ambito.Any(f => !f.Datos.EsBorrador));
+        EnviarWhatsAppCommand = new ComandoDelegado(() => _ = EnviarWhatsAppAsync(),
+            () => _modulo.WhatsApp is not null && Ambito.Count == 1 && Ambito[0] is { Datos.EsBorrador: false } f && f.Datos.Estado != EstadoFactura.PendienteValidar);
         VerCorreoCommand = new ComandoDelegado(() => { if (Ambito is [var f]) _modulo.Correo?.AbrirRegistro("Factura", f.Datos.IdFactura, f.Numero); },
             () => _modulo.Correo is not null && Ambito.Count == 1);
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync(_activa?.Datos.IdFactura));
@@ -582,6 +584,21 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     }
     public ICommand EnviarCorreoCommand { get; }
     public ICommand VerCorreoCommand { get; }
+
+    /// <summary>«Enviar por WhatsApp…» de una factura validada (integraciones/whatsapp E4); solo con WhatsApp activo y una seleccionada.</summary>
+    public ICommand EnviarWhatsAppCommand { get; }
+    public bool WhatsAppActivo => _modulo.WhatsApp is not null;
+
+    private async Task EnviarWhatsAppAsync()
+    {
+        if (Ambito.Count != 1) return;
+        try { await _modulo.EnviarPorWhatsAppAsync(Ambito[0].Datos.IdFactura, _modulo.Servicios.Actor); }
+        catch (Exception ex)
+        {
+            _modulo.Dialogos.MostrarErrores("No se ha podido enviar por WhatsApp", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "WhatsApp.EnvioFallido", "Ha fallado el envío por WhatsApp.",
+                "No he podido leer la factura o su PDF.", "Vuelve a pulsar «Enviar por WhatsApp…»; si sigue, copia este mensaje para consultarlo.")]);
+        }
+    }
     public string TextoEnviarCorreo => ConCuenta("Enviar por correo…", Ambito.Count(f => !f.Datos.EsBorrador && f.Datos.Estado != EstadoFactura.PendienteValidar));
 
     /// <summary>

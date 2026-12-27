@@ -13,6 +13,9 @@ namespace ProConta.Inicio.UI;
 public sealed record FilaOcupacionVM(string Alojamiento, string Noches, string Ocupacion, string Comparado, string Variacion, Tono Tono, string Ayuda,
     decimal? Porcentaje, decimal? PorcentajeComparado, bool Total = false);
 
+/// <summary>Un chat del bloque «WhatsApp sin leer»: quién, extracto, hace cuánto e insignia; al pulsarlo abre la conversación.</summary>
+public sealed record FilaWhatsAppInicioVM(string Nombre, string Iniciales, string Extracto, string Hace, string Insignia, bool SinAsignar, string Ayuda, ICommand Abrir);
+
 /// <summary>Una fecha de la agenda.</summary>
 public sealed record EntradaAgendaVM(string Dia, string Texto, string? Importe, string Ayuda, bool PuedeAbrir, ICommand? Abrir, DateTime Fecha, decimal? ImporteValor)
 {
@@ -121,6 +124,71 @@ public sealed class BloquesFase4VM : ModeloVista
         }
     }
 
+    // ------------------------------------------------------------ WhatsApp sin leer
+
+    /// <summary>Chats con mensajes sin leer (integraciones/whatsapp E4): bloque propio, no un aviso de salud, porque un mensaje recibido pide
+    /// contestar en minutos y un aviso contable puede esperar días.</summary>
+    public ObservableCollection<FilaWhatsAppInicioVM> ChatsWhatsApp { get; } = [];
+    private bool _hayWhatsApp;
+    public bool HayWhatsApp { get => _hayWhatsApp; private set => Fijar(ref _hayWhatsApp, value); }
+    private string _tituloWhatsApp = "";
+    public string TituloWhatsApp { get => _tituloWhatsApp; private set => Fijar(ref _tituloWhatsApp, value); }
+    private string? _masWhatsApp;
+    /// <summary>«… y 3 chats más» cuando hay más de los que caben.</summary>
+    public string? MasWhatsApp { get => _masWhatsApp; private set => Fijar(ref _masWhatsApp, value); }
+
+    /// <summary>Abre Correo › WhatsApp con el filtro «No leídos».</summary>
+    public ICommand AbrirWhatsAppCommand => _abrirWhatsApp ??= new ComandoDelegado(() => _acciones.AbrirWhatsApp?.Invoke(), () => _acciones.AbrirWhatsApp is not null);
+    private ICommand? _abrirWhatsApp;
+
+    /// <summary>Máximo de chats que enseña el bloque; el resto se ve en la pantalla de WhatsApp.</summary>
+    public const int MaxChatsWhatsApp = 6;
+
+    /// <summary>Vuelve a leer los chats sin leer (al abrir Inicio, con «Actualizar» y tras cada recogida del intermediario).</summary>
+    public async Task WhatsAppAsync(DateTime? ahora = null)
+    {
+        if (_acciones.LeerWhatsAppSinLeer is null) return;
+        IReadOnlyList<ChatWhatsAppInicio>? chats;
+        try { chats = await _acciones.LeerWhatsAppSinLeer(); }
+        catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { chats = null; }
+        AplicarWhatsApp(chats ?? [], ahora ?? DateTime.Now);
+    }
+
+    internal void AplicarWhatsApp(IReadOnlyList<ChatWhatsAppInicio> chats, DateTime ahora)
+    {
+        ChatsWhatsApp.Clear();
+        foreach (var c in chats.OrderByDescending(c => c.Fecha).Take(MaxChatsWhatsApp))
+        {
+            var movil = c.Movil;
+            ChatsWhatsApp.Add(new FilaWhatsAppInicioVM(c.Nombre, Iniciales(c.Nombre), c.Extracto, Hace(c.Fecha, ahora), c.NoVistos > 99 ? "99+" : c.NoVistos.ToString(Es),
+                c.SinAsignar, $"{c.Nombre}: {c.NoVistos} sin leer, el último {c.Fecha.ToString("dd/MM/yyyy HH:mm", Es)}." +
+                (c.SinAsignar ? " El móvil no está asignado a ningún tercero ni reserva." : "") + " Pulsa para abrir la conversación.",
+                new ComandoDelegado(() => _acciones.AbrirChatWhatsApp?.Invoke(movil), () => _acciones.AbrirChatWhatsApp is not null)));
+        }
+        var mensajes = chats.Sum(c => c.NoVistos);
+        TituloWhatsApp = chats.Count == 0 ? "" : $"{mensajes} {(mensajes == 1 ? "mensaje" : "mensajes")} en {chats.Count} {(chats.Count == 1 ? "chat" : "chats")}";
+        MasWhatsApp = chats.Count > MaxChatsWhatsApp ? $"… y {chats.Count - MaxChatsWhatsApp} {(chats.Count - MaxChatsWhatsApp == 1 ? "chat más" : "chats más")} en la pantalla de WhatsApp." : null;
+        HayWhatsApp = chats.Count > 0;
+    }
+
+    /// <summary>«ahora», «hace 5 min», «hace 3 h», «ayer 18:20» o la fecha.</summary>
+    internal static string Hace(DateTime fecha, DateTime ahora)
+    {
+        var d = ahora - fecha;
+        if (d < TimeSpan.FromMinutes(1)) return "ahora";
+        if (d < TimeSpan.FromHours(1)) return $"hace {(int)d.TotalMinutes} min";
+        if (fecha.Date == ahora.Date) return $"hace {(int)d.TotalHours} h";
+        if (fecha.Date == ahora.Date.AddDays(-1)) return $"ayer {fecha.ToString("HH:mm", Es)}";
+        return fecha.ToString("dd/MM HH:mm", Es);
+    }
+
+    internal static string Iniciales(string nombre)
+    {
+        if (nombre.StartsWith('+')) return "#";
+        var partes = nombre.Split([' ', '.', ','], StringSplitOptions.RemoveEmptyEntries).Where(p => char.IsLetter(p[0])).Take(2).ToList();
+        return partes.Count == 0 ? "?" : string.Concat(partes.Select(p => char.ToUpper(p[0], Es)));
+    }
+
     // ------------------------------------------------------------ carga
 
     /// <summary>Carga los dos bloques (al abrir Inicio y con «Actualizar», que antes olvida lo leído).</summary>
@@ -131,6 +199,7 @@ public sealed class BloquesFase4VM : ModeloVista
         var ocupacion = OcupacionAsync(comparado, mia);
         var certificado = CertificadoAsync(mia);
         await RevisionesAsync();
+        await WhatsAppAsync();
         await AgendaAsync(mia);
         await ocupacion;
         await certificado;

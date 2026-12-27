@@ -1,0 +1,41 @@
+using System.IO;
+using ProConta.UI.Base.Envios;
+
+namespace ProConta.App;
+
+/// <summary>
+/// El canal WhatsApp de los módulos que mandan documentos (integraciones/whatsapp E4): lee el PDF, busca su documento en el gestor documental si el
+/// módulo no lo da (para abrirlo después desde la conversación) y abre «Enviar por WhatsApp…» con él.
+/// </summary>
+internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp whatsApp, ProConta.Documentos.ServicioDocumentos documentos, string idSociedad) : IEnvioWhatsApp
+{
+    private static void Fallo(string mensaje, string causa, string accion, string? detalle = null) =>
+        ProConta.UI.Base.Controles.ServicioMensajes.MostrarErrores(System.Windows.Application.Current?.MainWindow, "Enviar por WhatsApp",
+            [new ProConta.Nucleo.Resultados.Error("WhatsApp.SinPdf", mensaje, "WhatsApp", causa, accion, detalle)]);
+
+    public Task<bool> DisponibleAsync() => whatsApp.DisponibleAsync();
+
+    public async Task<bool> EnviarDocumentoAsync(DocumentoEnvio d)
+    {
+        var ruta = d.Ruta;
+        var idDocumento = d.IdDocumento;
+        if (string.IsNullOrWhiteSpace(ruta) && idDocumento is int id && await documentos.LeerAsync(id) is { Vigente: { } v }) ruta = v.RutaCompleta;
+        if (string.IsNullOrWhiteSpace(ruta) || !File.Exists(ruta))
+        {
+            Fallo($"No encuentro el PDF de {d.Descripcion}.", string.IsNullOrWhiteSpace(ruta) ? "El documento no tiene ningún fichero." : $"No está el fichero {ruta}.",
+                "Vuelve a generarlo y repite el envío.");
+            return false;
+        }
+        byte[] contenido;
+        try { contenido = await File.ReadAllBytesAsync(ruta); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Fallo($"No he podido leer el PDF de {d.Descripcion}.", "Está abierto en otro programa que lo bloquea o no tienes permiso para leerlo.", "Ciérralo y repite el envío.", ex.Message);
+            return false;
+        }
+        try { idDocumento ??= await documentos.IdEnRutaAsync(idSociedad, ruta); }
+        catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { }
+        return await whatsApp.EnviarDocumentoAsync(d.IdTercero, d.NombreTercero,
+            new ProConta.WhatsApp.DocumentoWhatsApp(contenido, d.NombreFichero, d.Descripcion, d.TipoOrigen, d.IdOrigen, idDocumento) { Sugerencias = d.Sugerencias });
+    }
+}

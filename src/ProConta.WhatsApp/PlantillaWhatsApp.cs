@@ -66,10 +66,25 @@ public sealed partial class PlantillaWhatsApp
     public IReadOnlyList<BotonPlantilla> Botones { get; private set; } = [];
     public IReadOnlyList<HuecoPlantilla> Huecos { get; private set; } = [];
 
+    /// <summary>Así empieza en el historial el texto de un mensaje con documento: «[Documento] nombre.pdf».</summary>
+    public const string PrefijoDocumento = "[Documento] ";
+
     public bool Aprobada => string.Equals(Estado, "APPROVED", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>La cabecera es un fichero (documento, imagen o vídeo): se envía con él (facturas, contratos… en la entrega 4).</summary>
     public bool CabeceraConFichero => FormatoCabecera is "DOCUMENT" or "IMAGE" or "VIDEO";
+
+    /// <summary>La cabecera es un documento (PDF): es la que sirve para mandar facturas, contratos y certificados (E4).</summary>
+    public bool CabeceraDocumento => FormatoCabecera == "DOCUMENT";
+
+    /// <summary>Por qué no sirve para mandar un documento, o null si sirve: aprobada y con cabecera «Documento».</summary>
+    public string? MotivoNoEnviableConDocumento =>
+        !Aprobada ? $"Meta aún no la ha aprobado (estado {TextoEstado(Estado)})."
+        : !CabeceraDocumento ? "No lleva un documento en la cabecera: para mandar un PDF hace falta una plantilla con cabecera «Documento» (créala en el Administrador de WhatsApp de Meta)."
+        : null;
+
+    /// <summary>Por qué no se puede mandar, con documento o sin él.</summary>
+    public string? MotivoNoEnviablePara(bool conDocumento) => conDocumento ? MotivoNoEnviableConDocumento : MotivoNoEnviable;
 
     /// <summary>Se puede mandar desde «Enviar WhatsApp…» con solo rellenar los huecos.</summary>
     public bool SeEnviaSinFichero => Aprobada && !CabeceraConFichero && FormatoCabecera is not "LOCATION";
@@ -207,7 +222,7 @@ public sealed partial class PlantillaWhatsApp
     /// El mensaje tal como lo verá el cliente: cabecera, cuerpo y pie con los huecos rellenos, y los botones debajo. Es lo que se guarda en el
     /// historial y se pinta en la burbuja. Un hueco sin valor se deja como está ({{1}}).
     /// </summary>
-    public string Componer(IReadOnlyDictionary<string, string> valores)
+    public string Componer(IReadOnlyDictionary<string, string> valores, string? documento = null)
     {
         string Rellenar(string? texto, ParteHueco parte, int indice = 0) => texto is null ? "" : ExpresionHueco().Replace(texto, m =>
         {
@@ -216,6 +231,7 @@ public sealed partial class PlantillaWhatsApp
         });
         var sb = new StringBuilder();
         if (FormatoCabecera == "TEXT" && TextoCabecera is not null) sb.Append('*').Append(Rellenar(TextoCabecera, ParteHueco.Cabecera)).Append("*\n");
+        if (CabeceraDocumento && documento is not null) sb.Append(PrefijoDocumento).Append(documento).Append('\n');
         sb.Append(Rellenar(TextoCuerpo, ParteHueco.Cuerpo));
         if (!string.IsNullOrWhiteSpace(Pie)) sb.Append("\n\n").Append(Pie);
         for (var i = 0; i < Botones.Count; i++)
@@ -228,7 +244,7 @@ public sealed partial class PlantillaWhatsApp
     }
 
     /// <summary>Los componentes del envío (template.components de la Graph API) con los valores de los huecos.</summary>
-    internal IReadOnlyList<object> ComponentesEnvio(IReadOnlyDictionary<string, string> valores)
+    internal IReadOnlyList<object> ComponentesEnvio(IReadOnlyDictionary<string, string> valores, FicheroWhatsApp? fichero = null)
     {
         object Parametro(HuecoPlantilla h)
         {
@@ -241,7 +257,13 @@ public sealed partial class PlantillaWhatsApp
             .OrderBy(h => int.TryParse(h.Nombre, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue);
 
         var componentes = new List<object>();
-        if (Huecos.Any(h => h.Parte == ParteHueco.Cabecera))
+        if (CabeceraDocumento && fichero is not null)
+            componentes.Add(new Dictionary<string, object>
+            {
+                ["type"] = "header",
+                ["parameters"] = new List<object> { new Dictionary<string, object> { ["type"] = "document", ["document"] = new Dictionary<string, object> { ["id"] = fichero.IdMedia, ["filename"] = fichero.Nombre } } },
+            });
+        else if (Huecos.Any(h => h.Parte == ParteHueco.Cabecera))
             componentes.Add(new Dictionary<string, object> { ["type"] = "header", ["parameters"] = Ordenados(ParteHueco.Cabecera).Select(Parametro).ToList() });
         if (Huecos.Any(h => h.Parte == ParteHueco.Cuerpo))
             componentes.Add(new Dictionary<string, object> { ["type"] = "body", ["parameters"] = Ordenados(ParteHueco.Cuerpo).Select(Parametro).ToList() });

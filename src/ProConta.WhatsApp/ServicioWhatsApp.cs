@@ -72,6 +72,16 @@ internal sealed record AvisoEstado(string IdMeta, EstadoMensajeWhatsApp Estado, 
 public sealed record ResultadoEstados(int Leidos, int Actualizados);
 
 /// <summary>
+/// Un documento para mandar por WhatsApp en la cabecera de una plantilla (E4): el PDF, el nombre con que lo verá el cliente, de dónde sale y, si ya
+/// está en el gestor documental, su documento. Las sugerencias rellenan los huecos de la plantilla que se llamen igual (nombre, numero, importe…).
+/// </summary>
+public sealed record DocumentoWhatsApp(byte[] Contenido, string NombreFichero, string Descripcion, string TipoOrigen, int? IdOrigen, int? IdDocumento)
+{
+    public string TipoContenido { get; init; } = "application/pdf";
+    public IReadOnlyDictionary<string, string> Sugerencias { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
 /// WhatsApp de la sociedad (integraciones/whatsapp E2): leer las plantillas de Meta, enviar una plantilla a un móvil del tercero y dejar el
 /// mensaje en el historial, y recoger del bucket del intermediario los avisos de entregado, leído y fallido.
 /// </summary>
@@ -79,6 +89,8 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     Func<CredencialesAwsWhatsApp, string, IAlmacenWhatsApp>? almacen = null, Func<DateTime>? reloj = null)
 {
     private const string Titulo = "WhatsApp";
+    /// <summary>Tamaño máximo de un documento en WhatsApp (100 MB).</summary>
+    public const int TamanoMaximoDocumento = 100 * 1024 * 1024;
     public DateTime Ahora => (reloj ?? (() => DateTime.Now))();
 
     public Task<ConexionWhatsApp?> ConexionAsync(string idSociedad) => bd.EjecutarAsync(s => RepositorioWhatsApp.ConexionAsync(s, idSociedad));
@@ -134,14 +146,14 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     /// que se vea qué se intentó). Antes comprueba que estén todos los huecos.
     /// </summary>
     public async Task<Resultado<MensajeWhatsApp>> EnviarPlantillaAsync(string idSociedad, int? idTercero, string movil, PlantillaWhatsApp plantilla,
-        IReadOnlyDictionary<string, string> valores, string operador, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string> valores, string operador, CancellationToken ct = default, DocumentoWhatsApp? documento = null)
     {
         var c = await ConexionAsync(idSociedad);
         if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<MensajeWhatsApp>.Fallo(motivo);
         if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino)
             return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.MovilNoValido", $"«{movil}» no parece un móvil.", Titulo,
                 "Para WhatsApp hace falta un móvil con su prefijo de país (+34 si es de España).", "Corrige el número en la ficha del tercero."));
-        if (plantilla.MotivoNoEnviable is { } noEnviable)
+        if (plantilla.MotivoNoEnviablePara(documento is not null) is { } noEnviable)
             return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.PlantillaNoEnviable", $"No se puede enviar «{plantilla.Descripcion}».", Titulo, noEnviable,
                 "Elige otra plantilla o revísala en el Administrador de WhatsApp de Meta y pulsa «Leer plantillas de Meta»."));
         if (plantilla.HuecosVacios(valores) is { Count: > 0 } vacios)
@@ -149,12 +161,29 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
                 vacios.Count == 1 ? $"Falta rellenar «{vacios[0].Rotulo}»." : $"Faltan {vacios.Count} huecos por rellenar: {string.Join(", ", vacios.Select(h => $"«{h.Rotulo}»"))}.",
                 Titulo, "Meta no acepta una plantilla con huecos vacíos.", "Escribe un valor en cada hueco de la plantilla."));
 
-        var texto = plantilla.Componer(valores);
-        var envio = await cliente.EnviarPlantillaAsync(c!.IdNumero!, c.Token!, destino, plantilla, valores, ct);
+        if (documento is not null && (documento.Contenido.Length == 0 || documento.Contenido.Length > TamanoMaximoDocumento))
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.DocumentoNoValido",
+                documento.Contenido.Length == 0 ? $"«{documento.NombreFichero}» está vacío." : $"«{documento.NombreFichero}» ocupa más de 100 MB.", Titulo,
+                "WhatsApp admite documentos de hasta 100 MB.", "Vuelve a generar el documento; si es demasiado grande, mándalo por correo."));
+
+        var texto = plantilla.Componer(valores, documento?.NombreFichero);
+        Resultado<string> envio;
+        if (documento is null) envio = await cliente.EnviarPlantillaAsync(c!.IdNumero!, c.Token!, destino, plantilla, valores, ct);
+        else
+        {
+            // El PDF se sube primero a Meta (lo guarda 30 días) y la plantilla lo lleva en la cabecera por su identificador.
+            var subida = await cliente.SubirFicheroAsync(c!.IdNumero!, c.Token!, documento.Contenido, documento.NombreFichero, documento.TipoContenido, ct);
+            envio = subida.EsCorrecto
+                ? await cliente.EnviarPlantillaAsync(c.IdNumero!, c.Token!, destino, plantilla, valores, ct, subida.Valor)
+                : Resultado<string>.Fallo(subida.Errores);
+        }
         var ahora = Ahora;
         var mensaje = new MensajeWhatsApp(0, idTercero, destino, true, "Plantilla", plantilla.Nombre, plantilla.Idioma, texto,
             envio.EsCorrecto ? envio.Valor : null, envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido,
-            envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora, envio.EsCorrecto ? null : ahora, operador);
+            envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora, envio.EsCorrecto ? null : ahora, operador)
+        {
+            TipoOrigen = documento?.TipoOrigen, IdOrigen = documento?.IdOrigen, IdDocumento = documento?.IdDocumento,
+        };
         if (idTercero is null)
         {
             // Desde la pantalla de WhatsApp, a un móvil sin tercero: va con la conversación (su reserva o su tercero, si ya está asignada).

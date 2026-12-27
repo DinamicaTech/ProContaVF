@@ -123,6 +123,9 @@
               <MenuItem InputGestureText="{pc:Tecla Facturas.RegenerarPdf}" Header="{Binding TextoRegenerarPdf}" Command="{Binding RegenerarPdfCommand}" ToolTip="Vuelve a crear el PDF de las facturas numeradas con la plantilla actual y sus datos congelados; el número y los importes no cambian" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.EnviarCorreo}" Header="{Binding TextoEnviarCorreo}" Command="{Binding EnviarCorreoCommand}" pc:Iconos.Icono="{StaticResource Icono.send}"
                         ToolTip="Envía por correo las facturas validadas seleccionadas con su PDF: con una, abre el compositor para revisarla; con varias, las envía sin abrir ventanas y al final muestra el resumen" />
+              <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}" pc:Iconos.Icono="{StaticResource Icono.send}"
+                        Visibility="{Binding WhatsAppActivo, Converter={StaticResource Visible}}"
+                        ToolTip="Manda el PDF de la factura por WhatsApp al móvil del cliente que tiene la casilla WhatsApp (solo con una validada seleccionada)" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.VerCorreo}" Header="Ver su correo" Command="{Binding VerCorreoCommand}" ToolTip="Muestra los correos enviados de esta factura, con su estado, contenido y adjuntos (solo con una seleccionada)" />
               <MenuItem Header="{Binding TextoEnviarVeriFactu}" Command="{Binding EnviarVeriFactuCommand}" Visibility="{Binding VeriFactuActivo, Converter={StaticResource Visible}}"
                         ToolTip="Envía a la AEAT las facturas seleccionadas que están numeradas y pendientes de validar: tras una comunicación dudosa reenvía el mismo registro, sin crear otro; las aceptadas pasan a Validada y se contabilizan" />
