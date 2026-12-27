@@ -24,3 +24,6 @@ API-EODHD.txt
 PayPalAPI.txt
 EudoraQuickMailMCP.txt
 TokenNuki.txt
+
+# Python (pruebas del intermediario de WhatsApp)
+__pycache__/

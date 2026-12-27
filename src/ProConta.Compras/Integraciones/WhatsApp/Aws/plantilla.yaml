@@ -1,0 +1,168 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ProContaVF - intermediario de WhatsApp de una sociedad (integraciones/whatsapp, entrega 1): bucket privado,
+  funcion Lambda con Function URL publica que recibe el webhook de Meta y su rol minimo. La instala el programa.
+
+Parameters:
+  CodigoClave:
+    Type: String
+    Default: ""
+    Description: Clave en el bucket del zip con el codigo de la funcion. Vacia, solo se crea el bucket (primer paso de la instalacion).
+  TokenVerificacion:
+    Type: String
+    NoEcho: true
+    Default: ""
+  SecretoApp:
+    Type: String
+    NoEcho: true
+    Default: ""
+  TokenAcceso:
+    Type: String
+    NoEcho: true
+    Default: ""
+  VersionGraph:
+    Type: String
+    Default: v23.0
+
+Conditions:
+  TieneCodigo: !Not [!Equals [!Ref CodigoClave, ""]]
+
+Resources:
+  Almacen:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: entrantes-90-dias
+            Status: Enabled
+            Prefix: entrantes/
+            ExpirationInDays: 90
+          - Id: estados-90-dias
+            Status: Enabled
+            Prefix: estados/
+            ExpirationInDays: 90
+      Tags:
+        - Key: proconta
+          Value: whatsapp
+
+  PoliticaAlmacen:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Almacen
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHttps
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt Almacen.Arn
+              - !Sub "${Almacen.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  Registro:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}"
+      RetentionInDays: 30
+
+  Rol:
+    Type: AWS::IAM::Role
+    Condition: TieneCodigo
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-lambda"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: guardar-en-su-bucket
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub "${Almacen.Arn}/entrantes/*"
+                  - !Sub "${Almacen.Arn}/estados/*"
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "${Registro.Arn}:*"
+
+  Funcion:
+    Type: AWS::Lambda::Function
+    Condition: TieneCodigo
+    DependsOn: Registro
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Description: ProContaVF - recibe el webhook de WhatsApp y guarda los mensajes en su bucket
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: lambda_function.lambda_handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !GetAtt Rol.Arn
+      Code:
+        S3Bucket: !Ref Almacen
+        S3Key: !Ref CodigoClave
+      Environment:
+        Variables:
+          ALMACEN: !Ref Almacen
+          TOKEN_VERIFICACION: !Ref TokenVerificacion
+          SECRETO_APP: !Ref SecretoApp
+          TOKEN_ACCESO: !Ref TokenAcceso
+          VERSION_GRAPH: !Ref VersionGraph
+
+  Url:
+    Type: AWS::Lambda::Url
+    Condition: TieneCodigo
+    Properties:
+      AuthType: NONE
+      TargetFunctionArn: !GetAtt Funcion.Arn
+
+  PermisoUrl:
+    Type: AWS::Lambda::Permission
+    Condition: TieneCodigo
+    Properties:
+      FunctionName: !Ref Funcion
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  PermisoInvocarDesdeUrl:
+    Type: AWS::Lambda::Permission
+    Condition: TieneCodigo
+    Properties:
+      FunctionName: !Ref Funcion
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  Bucket:
+    Value: !Ref Almacen
+  UrlWebhook:
+    Condition: TieneCodigo
+    Value: !GetAtt Url.FunctionUrl

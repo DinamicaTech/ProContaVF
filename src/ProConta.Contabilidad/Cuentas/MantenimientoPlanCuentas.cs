@@ -305,6 +305,7 @@ public sealed class MantenimientoPlanCuentasAccess(IBaseDatos bd, ICatalogoCuent
         ("MensajesRecibidosCorreo", "IdCuentaCorreo", "cuenta de correo, no una subcuenta"),
         ("Actividades", "SerieCuentaIva", "principio de código de la 472 de la actividad (4 cifras, p. ej. 4728), no una subcuenta"),
         ("PlantillasCuentasActivo", "RolCuenta", "papel de la cuenta en la plantilla del activo (texto fijo), no una subcuenta"),
+        ("ConexionesWhatsApp", "IdCuentaWhatsApp", "identificador de la cuenta de WhatsApp Business en Meta (WABA id), no una subcuenta"),
     ];
 
     /// <summary>Todas las columnas que cambiar el código o fusionar actualiza.</summary>

@@ -25,3 +25,4 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-12-11 12:20 · La idea «Remesas cuaderno 19» (creative-lab/remesas-cuaderno-19) sale del laboratorio como borrador: ahora es facturacion/remesas-sepa.
 - 2026-12-26 10:55 · Nueva idea creative-lab/cierre-mensual-guiado: lista de comprobación por mes que guía el cierre mensual; a debatir si basta con la salud de Inicio y una tarea repetida.
 - 2026-12-26 11:52 · La idea creative-lab/cierre-mensual-guiado sale del laboratorio como borrador contabilidad/procesos/cierre-mensual.
+- 2026-12-26 21:05 · La idea «Integración con Whatsapp» (creative-lab/integracion-con-whatsapp) sale del laboratorio para ejecutarse: ahora es integraciones/whatsapp.

@@ -11,6 +11,9 @@
     <PackageReference Include="PdfPig" Version="0.1.11" />
     <!-- OCR de los PDF sin texto nativo con Amazon Textract (aprobada por el propietario el 2026-11-07). -->
     <PackageReference Include="AWSSDK.Textract" Version="4.0.100.19" />
+    <!-- Intermediario de WhatsApp en la cuenta de AWS de la sociedad: pila de CloudFormation y bucket de S3 (integraciones/whatsapp 2026-12-26). -->
+    <PackageReference Include="AWSSDK.CloudFormation" Version="4.0.103.3" />
+    <PackageReference Include="AWSSDK.S3" Version="4.0.104.5" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ProConta.Nucleo\ProConta.Nucleo.csproj" />
@@ -22,5 +25,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProConta.Compras.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Integraciones\WhatsApp\Aws\lambda_function.py" LogicalName="ProConta.Compras.WhatsApp.lambda_function.py" />
+    <EmbeddedResource Include="Integraciones\WhatsApp\Aws\plantilla.yaml" LogicalName="ProConta.Compras.WhatsApp.plantilla.yaml" />
   </ItemGroup>
 </Project>
