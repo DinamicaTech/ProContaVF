@@ -1,7 +1,6 @@
 ---
 title: Web de contenidos
 depends_on: []
-status: draft
 threads:
   - 2026-12-27 20:45 · Valorar cómo alimentar la web de reservas | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5GEJRh5hcLjP9kdAVWQo6Rhr
 mockups:
@@ -10,7 +9,7 @@ mockups:
 ## Summary
 De dónde sale lo que enseña la web de reservas y con qué piezas se monta. Decidido con el propietario (2026-12-27): un contenedor diseñado a medida que se rellena solo desde Avaibook (textos, fotos, servicios, condiciones, calendario y precio de cada piso), sin gestor de contenidos; los textos propios de la web (portada, contacto, textos legales, botones y nombres de los servicios) van en ficheros por idioma en el repositorio de la web, de modo que más adelante se les pueda poner encima una pantalla de edición ligera. Armazón Astro sobre Cloudflare Workers, con Cally (calendario), PhotoSwipe (galería) y Leaflet (mapa).
 Comprobado con los datos reales: 2 pisos, con 13 y 19 fotos (hasta 4096 px, servidas por Avaibook) y textos en español, inglés, alemán, francés e italiano (catalán solo en uno).
-Hay una maqueta navegable (v1, 2026-12-27) de la portada, la ficha de piso y la reserva, con la marca Easy Book Spain, pendiente de la revisión del propietario. No hay sistema de traducción: la web sale en los idiomas rellenos en Avaibook y, si falta uno, enseña el inglés. Sigue en borrador hasta que el propietario revise la maqueta.
+Hay una maqueta navegable (v1, 2026-12-27) de la portada, la ficha de piso y la reserva, con la marca Easy Book Spain, validada por el propietario a falta de revisar algún texto. No hay sistema de traducción: la web sale en los idiomas rellenos en Avaibook y, si falta uno, enseña el inglés. Validado por el propietario (2026-12-27): con esto el nodo padre puede hacer su desglose en entregas.
 **Aceptación (de esta valoración):** el propietario elige escenario y piezas, y el nodo padre puede empezar su desglose en entregas sabiendo de dónde sale cada contenido.
 
 ## Decisions
@@ -29,6 +28,7 @@ Hay una maqueta navegable (v1, 2026-12-27) de la portada, la ficha de piso y la 
 - 2026-12-27 21:00 · Traducción de los idiomas que falten (propuesta, sin decidir). Con los datos reales el hueco es pequeño: de los seis idiomas de la web de huéspedes solo falta el portugués, unos 1.700 caracteres por piso, y el catalán de la introducción de uno. Opciones: A) rellenar esos idiomas en la propia ficha de Avaibook, con la traducción preparada en un hilo para pegarla (una sola fuente, sin desarrollo, y sirve también a lo demás que lea de Avaibook); B) traducción automática en la web: al refrescar la caché, si falta un idioma se traduce con un servicio externo (DeepL o similar, servicio y clave nuevos) y se guarda, marcada como automática; C) no traducir: si falta el idioma se enseña el inglés. Recomendación: A ahora y C como red de seguridad en la web; B solo compensa si se quieren muchos idiomas o los textos cambian a menudo.
 - 2026-12-27 21:05 · Maqueta v1 de la web (a petición del propietario, 20:46): un lienzo con tres pantallas enlazadas, portada con buscador y los dos pisos, ficha del piso de playa (galería, descripción, servicios, mapa, condiciones y caja de reserva con calendario, código de descuento y desglose del precio) y reserva (datos del titular, resumen y botón de pago hacia la pasarela). Marca «easybookspain», por el dominio que el propietario piensa usar; tipografías Space Grotesk e Inter, azul marino, verde azulado y botón de acción teja. Textos, servicios y precios, los reales de Avaibook (ejemplo: 9-12/2/2027, 3 noches a 128 € más 60 € de limpieza, código de ejemplo VUELVE10 del 10 %); el aviso temporal de obras de la descripción no se ha copiado. Las fotos son huecos donde el propietario puede soltar las suyas: no se han incrustado porque Avaibook rechaza las descargas que no vienen de un navegador. Enlace: https://claude.ai/artifact/4fB9NXUeGkwvDaKvjTMhtG
 - 2026-12-27 21:10 · Idiomas que faltan en Avaibook (propietario 20:49: «Ok, no traducimos»): no se monta ningún sistema de traducción. La web se ofrece en los idiomas que estén rellenos en la ficha de Avaibook y, donde falte uno, enseña el texto en inglés; un idioma nuevo se añade rellenándolo en Avaibook. Cierra la propuesta del 2026-12-27 21:00.
+- 2026-12-27 21:15 · Validado por el propietario (20:58: «A falta de revisar algún texto, la maqueta es ok»). La maqueta v1 queda como referencia de diseño para construir la web; los textos se repasan al construirla. El nodo deja de ser borrador.
 
 ## Requirements
 - 2026-12-27 20:26 · Valorar opciones de cómo alimentar la web de reservas (fotografías, descripciones, calendario, etc.).
@@ -48,4 +48,5 @@ Hay una maqueta navegable (v1, 2026-12-27) de la portada, la ficha de piso y la 
 - 2026-12-27 21:00 · [answered 2026-12-27 20:49] question: ¿Cómo se cubren los idiomas que no están en Avaibook (hoy, el portugués y el catalán de un piso)? A) se rellenan en la ficha de Avaibook, con la traducción preparada en un hilo; B) traducción automática en la web con un servicio externo; C) no se traducen y se enseña el inglés. Recomendación: A, con C como red de seguridad.
 - 2026-12-27 20:46 · A partir de aquí, construye una maqueta como primera propuesta de trabajo.
 - 2026-12-27 20:49 · answer: cómo se cubren los idiomas que no están en Avaibook → Ok, no traducimos
+- 2026-12-27 20:58 · A falta de revisar algún texto, la maqueta es ok
 - 2026-12-27 20:45 · draft: Decidir con el propietario de dónde sale el contenido de la web de reservas y con qué piezas se monta, según la valoración de este nodo, y pasar el resultado al desglose en entregas del nodo padre.
