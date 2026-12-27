@@ -407,6 +407,50 @@ public sealed class RemesasSepaAccessTests : IDisposable
         Assert.Equal(EstadosRemesaSepa.ReciboPendiente, await ValorAsync<string>("SELECT Estado FROM RecibosSEPA WHERE IdReciboSEPA = ?", r1));
         Assert.Empty(await Servicio.DevueltosAsync("T01"));
     }
+
+    [Fact]
+    public async Task El_aviso_del_devuelto_va_por_el_canal_del_cliente_con_el_iban_de_la_remesa_y_queda_anotado()
+    {
+        await RemesaEnviadaAsync();
+        var r1 = await ValorAsync<int>("SELECT IdReciboSEPA FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0001"]);
+        var r3 = await ValorAsync<int>("SELECT IdReciboSEPA FROM RecibosSEPA WHERE IdFactura = ?", _facturas["0003"]);
+        Assert.True((await Servicio.MarcarDevueltosAsync("T01", [new DevolucionRecibo(r1, new DateTime(2026, 12, 1), "AM04")], OrigenesDevolucionSepa.Manual)).EsCorrecto);
+        var tercero = await ValorAsync<int>("SELECT IdTercero FROM Clientes WHERE IdCliente = (SELECT IdCliente FROM Facturas WHERE IdFactura = ?)", _facturas["0001"]);
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("UPDATE Terceros SET AvisosPor = ? WHERE IdTercero = ?", "WhatsApp", tercero);
+            await s.EjecutarAsync("INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos) VALUES (?, 'EMAIL', ?, ?, True, True, False)",
+                tercero, "Principal", "cliente.uno@ejemplo.test");
+            return 0;
+        });
+
+        var (avisos, errores) = await Servicio.AvisosDevolucionAsync("T01", [r1, r3]);
+        Assert.Equal("Remesas.NoDevuelto", Assert.Single(errores).Codigo);
+        var a = Assert.Single(avisos);
+        Assert.True(a.Canal.PorWhatsApp);
+        Assert.Equal(tercero, a.Canal.IdTercero);
+        Assert.Equal(["Cliente Uno S.L.", "S0001", "121,50 €", "ES60 0049 1500 0512 3456 7892", "Sociedad sintética"], a.Valores);
+
+        // Por correo, el mismo texto, a los emails para facturas, con el recibo como origen.
+        var correo = await Servicio.PrepararCorreoDevolucionAsync(9001, a);
+        Assert.True(correo.EsCorrecto);
+        Assert.Equal("Recibo devuelto de la factura S0001", correo.Valor.Asunto);
+        Assert.Equal(ServicioRemesasSepa.OrigenAvisoDevolucion, correo.Valor.TipoOrigen);
+        Assert.Equal(r1, correo.Valor.IdOrigen);
+        Assert.Equal("cliente.uno@ejemplo.test", Assert.Single(correo.Valor.Destinatarios).Direccion);
+        Assert.Contains("hacer una transferencia a ES60 0049 1500 0512 3456 7892", correo.Valor.CuerpoTexto);
+
+        // El WhatsApp enviado queda en la columna «Avisado»; uno fallido no cuenta.
+        Assert.Null((await Servicio.DevueltosAsync("T01")).Single().Aviso);
+        await Bd.EjecutarAsync(async s =>
+        {
+            foreach (var (estado, fecha) in new[] { ("Fallido", new DateTime(2026, 12, 11)), ("Leido", new DateTime(2026, 12, 10, 9, 30, 0)) })
+                await s.EjecutarAsync("INSERT INTO MensajesWhatsApp (IdSociedad, IdTercero, Movil, Sentido, Tipo, Texto, Estado, FechaMensaje, TipoOrigen, IdOrigen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "T01", tercero, "34600000001", "Enviado", "Plantilla", "Aviso", estado, fecha, ServicioRemesasSepa.OrigenAvisoDevolucion, r1);
+            return 0;
+        });
+        Assert.Equal("WhatsApp 10/12/2026", (await Servicio.DevueltosAsync("T01")).Single().Aviso);
+    }
     [Fact]
     public async Task La_pestana_cobros_del_cliente_muestra_sus_recibos_conciliados_y_sus_movimientos_sin_la_remesa()
     {

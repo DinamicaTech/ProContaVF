@@ -991,26 +991,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                 await CargarMandatoSepaAsync();
                 if (!edicion.Imprimir) return;
             }
-            var acreedor = await lector.LeerAsync(sociedad);
-            var faltan = acreedor is null ? ["el nombre", "el NIF", "el domicilio fiscal", "la población fiscal"]
-                : new[] { (acreedor.Nombre, "el nombre"), (acreedor.Nif, "el NIF"), (acreedor.Domicilio.Direccion, "el domicilio fiscal"), (acreedor.Domicilio.Poblacion, "la población fiscal") }
-                    .Where(x => x.Item1.Length == 0).Select(x => x.Item2).ToArray();
-            if (faltan.Length > 0)
-            {
-                Dialogos.Preguntar("Faltan datos de la sociedad",
-                    $"Para el mandato falta {string.Join(", ", faltan)} de la sociedad {NombreSociedad}. Complétalos en Parámetros y tablas › Empresas y ejercicios › Empresas y vuelve a pulsar «Mandato SEPA…».",
-                    null, new OpcionMensaje("Entendido", "Cierra este mensaje", Principal: true, Cancelar: true));
-                return;
-            }
-            // El deudor es el titular de la cuenta si la ficha lo indica (terceros/roles/mandato-sepa 2026-12-26).
-            var titular = T.Roles.Cliente.IdTerceroTitularIban is int idTitular ? await Servicios.Repositorio.ObtenerAsync(idTitular) : null;
-            var (deudor, nifDeudor, domicilioDeudor) = DeudorMandato(T, NombreCabecera, titular);
-            var datos = new DatosMandatoSepa(edicion.Referencia.Trim(), deudor, domicilioDeudor, T.Roles.Cliente.Iban!, acreedor!, DateTime.Today, nifDeudor);
-            var pdf = await Task.Run(() => aPdf(MandatoSepa.Html(datos)));
-            var carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF", "Mandatos SEPA");
-            Directory.CreateDirectory(carpeta);
-            var ruta = Path.Combine(carpeta, MandatoSepa.NombreFichero(datos));
-            await File.WriteAllBytesAsync(ruta, pdf);
+            if (await PdfMandatoAsync(edicion.Referencia.Trim()) is not { } ruta) return;
             if (_modulo.AbrirFichero is { } abrir) abrir(ruta); else _modulo.Avisar($"Mandato SEPA guardado en {ruta}");
         }
         catch (Exception ex)
@@ -1023,6 +1004,37 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
                 "Cierra el PDF del mandato si lo tienes abierto y vuelve a pulsar «Mandato SEPA…». Si sigue fallando, pulsa «Copiar» y pásaselo a quien te da soporte.",
                 Titulo));
         }
+    }
+
+    /// <summary>
+    /// El PDF de la orden de domiciliación con la referencia dada y los datos guardados del cliente, en la carpeta temporal; null si a la sociedad le
+    /// faltan datos (ya se ha dicho cuáles).
+    /// </summary>
+    private async Task<string?> PdfMandatoAsync(string referencia)
+    {
+        if (_modulo?.HtmlAPdf is not { } aPdf || Servicios.AcreedorSepa is not { } lector || T.Roles.Cliente is null) return null;
+        var sociedad = Servicios.Contexto.IdSociedad;
+        var acreedor = await lector.LeerAsync(sociedad);
+        var faltan = acreedor is null ? ["el nombre", "el NIF", "el domicilio fiscal", "la población fiscal"]
+            : new[] { (acreedor.Nombre, "el nombre"), (acreedor.Nif, "el NIF"), (acreedor.Domicilio.Direccion, "el domicilio fiscal"), (acreedor.Domicilio.Poblacion, "la población fiscal") }
+                .Where(x => x.Item1.Length == 0).Select(x => x.Item2).ToArray();
+        if (faltan.Length > 0)
+        {
+            Dialogos.Preguntar("Faltan datos de la sociedad",
+                $"Para el mandato falta {string.Join(", ", faltan)} de la sociedad {NombreSociedad}. Complétalos en Parámetros y tablas › Empresas y ejercicios › Empresas y vuelve a pulsar «Mandato SEPA…».",
+                null, new OpcionMensaje("Entendido", "Cierra este mensaje", Principal: true, Cancelar: true));
+            return null;
+        }
+        // El deudor es el titular de la cuenta si la ficha lo indica (terceros/roles/mandato-sepa 2026-12-26).
+        var titular = T.Roles.Cliente.IdTerceroTitularIban is int idTitular ? await Servicios.Repositorio.ObtenerAsync(idTitular) : null;
+        var (deudor, nifDeudor, domicilioDeudor) = DeudorMandato(T, NombreCabecera, titular);
+        var datos = new DatosMandatoSepa(referencia, deudor, domicilioDeudor, T.Roles.Cliente.Iban!, acreedor!, DateTime.Today, nifDeudor);
+        var pdf = await Task.Run(() => aPdf(MandatoSepa.Html(datos)));
+        var carpeta = Path.Combine(Path.GetTempPath(), "ProContaVF", "Mandatos SEPA");
+        Directory.CreateDirectory(carpeta);
+        var ruta = Path.Combine(carpeta, MandatoSepa.NombreFichero(datos));
+        await File.WriteAllBytesAsync(ruta, pdf);
+        return ruta;
     }
 
     public string AyudaEnviarEmail => _modulo?.EnviarEmail is null
@@ -1653,7 +1665,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         RecalcularErrores();
         Avisar(nameof(AvisoFacturas), nameof(AvisoAdministrativos), nameof(MostrarEmailAntiguo), nameof(MostrarTelefonoAntiguo), nameof(TelefonoAntiguoValido), nameof(MostrarFichaAntigua), nameof(HayGrupos), nameof(HayRelaciones), nameof(MostrarNotaFacturas), nameof(EtiquetaZona));
         Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Marcas), nameof(Titulo), nameof(Ayuda), nameof(NombreCabecera), nameof(InicialesCabecera), nameof(TipoTexto),
-            nameof(LineaDatos), nameof(Insignias), nameof(PuedeActivarOperador), nameof(AyudaActivarOperador), nameof(NombreAccesoOperador), nameof(PuedePasarOperador), nameof(AyudaEnviarWhatsApp));
+            nameof(LineaDatos), nameof(Insignias), nameof(PuedeActivarOperador), nameof(AyudaActivarOperador), nameof(NombreAccesoOperador), nameof(PuedePasarOperador), nameof(AyudaEnviarWhatsApp), nameof(AvisosPor), nameof(AyudaAvisosPor));
     }
 
     private void CambiadoAqui(string campo)

@@ -16,6 +16,9 @@ public sealed record ReciboDevueltoSepa(int IdRecibo, int IdRemesa, string Remes
     public bool FaltaN43 => LineaN43Devolucion is null && (CobradoN43 || EstadoRemesa != EstadosRemesaSepa.Cargada);
     public string TextoN43 => LineaN43Devolucion is int l ? $"Conciliada (línea {l})" : FaltaN43 ? "Pendiente" : "No hace falta: el banco no lo abonó";
     public string TextoDecision => ReintentadoEn is { } r ? $"Reintentado en {r}" : DecisionesDevolucionSepa.Texto(Decision);
+
+    /// <summary>Último aviso al cliente (integraciones/whatsapp E4b): «WhatsApp 27/12/2026», «Correo 27/12/2026» o null si no se le ha avisado.</summary>
+    public string? Aviso { get; init; }
 }
 
 /// <summary>Recibo de una remesa enviada que se puede marcar como devuelto («Marcar una devolución…»).</summary>
@@ -71,9 +74,11 @@ public sealed partial class ServicioRemesasSepa
     public Task<IReadOnlyList<ReciboDevueltoSepa>> DevueltosAsync(string idSociedad) => bd.EjecutarAsync(async s =>
     {
         var todos = await RecibosEmitidosAsync(s, idSociedad);
+        var avisos = await AvisosDevueltosAsync(s, idSociedad);
         return (IReadOnlyList<ReciboDevueltoSepa>)todos.Where(r => r.Estado == EstadosRemesaSepa.ReciboDevuelto)
             .Select(r => new ReciboDevueltoSepa(r.Id, r.IdRemesa, r.Remesa, r.EstadoRemesa, r.IdFactura, r.Factura, r.Cliente, r.IdTercero, r.Importe, r.Intento, r.Iban,
-                r.ReferenciaMandato, r.Identificador, r.FechaDevolucion, r.Motivo, r.Origen, r.Decision, r.LineaN43 is not null, r.LineaN43Devolucion, Reintentado(r, todos)))
+                r.ReferenciaMandato, r.Identificador, r.FechaDevolucion, r.Motivo, r.Origen, r.Decision, r.LineaN43 is not null, r.LineaN43Devolucion, Reintentado(r, todos))
+                { Aviso = avisos.GetValueOrDefault(r.Id) })
             .OrderByDescending(r => r.FechaDevolucion).ThenByDescending(r => r.IdRecibo).ToList();
     });
 

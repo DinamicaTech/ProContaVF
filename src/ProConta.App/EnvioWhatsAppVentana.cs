@@ -15,6 +15,27 @@ internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp w
 
     public Task<bool> DisponibleAsync() => whatsApp.DisponibleAsync();
 
+    public async Task<ProConta.Nucleo.Resultados.Resultado<string>> EnviarAvisoAsync(AvisoEnvio a)
+    {
+        ProConta.WhatsApp.DocumentoWhatsApp? documento = null;
+        if (a.Documento is { } d)
+        {
+            try
+            {
+                var idDocumento = d.IdDocumento;
+                try { idDocumento ??= await documentos.IdEnRutaAsync(idSociedad, d.Ruta); }
+                catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { }
+                documento = new ProConta.WhatsApp.DocumentoWhatsApp(await File.ReadAllBytesAsync(d.Ruta), d.NombreFichero, d.Descripcion, d.TipoOrigen, d.IdOrigen, idDocumento);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return ProConta.Nucleo.Resultados.Resultado<string>.Fallo(new ProConta.Nucleo.Resultados.Error("WhatsApp.SinPdf", $"No he podido leer el PDF de {d.Descripcion}.", "WhatsApp",
+                    "Está abierto en otro programa que lo bloquea o no tienes permiso para leerlo.", "Ciérralo y repite el envío.", ex.Message));
+            }
+        }
+        return await whatsApp.EnviarAvisoAsync(a.IdTercero, a.Plantilla, a.Valores, a.TipoOrigen, a.IdOrigen, documento);
+    }
+
     public async Task<bool> EnviarDocumentoAsync(DocumentoEnvio d)
     {
         var ruta = d.Ruta;

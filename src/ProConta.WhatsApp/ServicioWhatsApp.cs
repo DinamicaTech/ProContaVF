@@ -146,7 +146,8 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     /// que se vea qué se intentó). Antes comprueba que estén todos los huecos.
     /// </summary>
     public async Task<Resultado<MensajeWhatsApp>> EnviarPlantillaAsync(string idSociedad, int? idTercero, string movil, PlantillaWhatsApp plantilla,
-        IReadOnlyDictionary<string, string> valores, string operador, CancellationToken ct = default, DocumentoWhatsApp? documento = null)
+        IReadOnlyDictionary<string, string> valores, string operador, CancellationToken ct = default, DocumentoWhatsApp? documento = null,
+        string? tipoOrigen = null, int? idOrigen = null)
     {
         var c = await ConexionAsync(idSociedad);
         if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<MensajeWhatsApp>.Fallo(motivo);
@@ -182,7 +183,7 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
             envio.EsCorrecto ? envio.Valor : null, envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido,
             envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora, envio.EsCorrecto ? null : ahora, operador)
         {
-            TipoOrigen = documento?.TipoOrigen, IdOrigen = documento?.IdOrigen, IdDocumento = documento?.IdDocumento,
+            TipoOrigen = tipoOrigen ?? documento?.TipoOrigen, IdOrigen = tipoOrigen is null ? documento?.IdOrigen : idOrigen, IdDocumento = documento?.IdDocumento,
         };
         if (idTercero is null)
         {
@@ -192,6 +193,49 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         }
         var id = await bd.EnTransaccionAsync(s => RepositorioWhatsApp.InsertarAsync(s, idSociedad, mensaje, valores));
         return envio.EsCorrecto ? Resultado<MensajeWhatsApp>.Correcto(mensaje with { Id = id }) : Resultado<MensajeWhatsApp>.Fallo(envio.Errores);
+    }
+
+    /// <summary>Código del error de <see cref="EnviarAvisoAsync"/> cuando el tercero no tiene ningún móvil activo con la casilla WhatsApp.</summary>
+    public const string ErrorSinMovil = "WhatsApp.SinMovil";
+
+    /// <summary>
+    /// Aviso sin ventana (integraciones/whatsapp E4b): busca la plantilla por su nombre, aprobada y en el idioma del móvil (español si es +34;
+    /// si no, inglés), y si no la hay en ese idioma, en el otro; rellena sus huecos numerados en orden ({{1}}, {{2}}…) y la manda al primer móvil
+    /// activo con la casilla WhatsApp del tercero. Queda en el historial con su origen, como los documentos.
+    /// </summary>
+    public async Task<Resultado<MensajeWhatsApp>> EnviarAvisoAsync(string idSociedad, int idTercero, string nombrePlantilla, IReadOnlyList<string> valores,
+        string tipoOrigen, int? idOrigen, string operador, DocumentoWhatsApp? documento = null, CancellationToken ct = default)
+    {
+        var moviles = await MovilesAsync(idTercero);
+        if (moviles.Count == 0)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error(ErrorSinMovil, "No tiene ningún móvil activo con la casilla WhatsApp.", Titulo,
+                "El WhatsApp solo va a los móviles cuyo titular ha aceptado recibirlo.", "Marca la casilla WhatsApp de su móvil en la ficha del tercero, o cambia «Avisos por» a Correo."));
+        var movil = moviles[0].Movil;
+        var idioma = PlantillaWhatsApp.IdiomaParaMovil(movil);
+        var candidatas = (await PlantillasAsync(idSociedad)).Where(p => string.Equals(p.Nombre, nombrePlantilla, StringComparison.OrdinalIgnoreCase)).ToList();
+        var plantilla = candidatas.Where(p => p.Aprobada).OrderByDescending(p => p.EsDelIdioma(idioma)).FirstOrDefault();
+        if (plantilla is null)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.SinPlantilla",
+                candidatas.Count == 0 ? $"No está la plantilla «{nombrePlantilla}»." : $"La plantilla «{nombrePlantilla}» no está aprobada por Meta.", Titulo,
+                candidatas.Count == 0 ? "Se da de alta en el Administrador de WhatsApp de Meta con ese nombre y el programa la lee con «Leer plantillas de Meta»."
+                                      : $"Estado en Meta: {string.Join(", ", candidatas.Select(p => $"{PlantillaWhatsApp.TextoIdioma(p.Idioma)} {PlantillaWhatsApp.TextoEstado(p.Estado)}"))}.",
+                "Créala o espera a que Meta la apruebe, pulsa «Leer plantillas de Meta» en la pantalla de WhatsApp y repite el aviso."));
+        var huecos = ValoresAviso(plantilla, valores);
+        var r = await EnviarPlantillaAsync(idSociedad, idTercero, movil, plantilla, huecos, operador, ct, documento, tipoOrigen, idOrigen);
+        return r;
+    }
+
+    /// <summary>Los valores del aviso en los huecos del cuerpo, por su número ({{1}} el primero) o, si tienen nombre, por su orden.</summary>
+    public static IReadOnlyDictionary<string, string> ValoresAviso(PlantillaWhatsApp plantilla, IReadOnlyList<string> valores)
+    {
+        var huecos = new Dictionary<string, string>();
+        var cuerpo = plantilla.Huecos.Where(h => h.Parte == ParteHueco.Cuerpo).ToList();
+        for (var i = 0; i < cuerpo.Count; i++)
+        {
+            var n = int.TryParse(cuerpo[i].Nombre, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var k) ? k - 1 : i;
+            if (n >= 0 && n < valores.Count) huecos[cuerpo[i].Clave] = valores[n];
+        }
+        return huecos;
     }
 
     /// <summary>

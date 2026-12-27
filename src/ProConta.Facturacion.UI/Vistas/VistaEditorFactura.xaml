@@ -264,9 +264,9 @@
                     <StackPanel Style="{StaticResource Bloque.Campo}">
                       <TextBlock Text="Cómo se avisa al inquilino" Style="{StaticResource Etiqueta.Campo}" />
                       <WrapPanel Margin="0,4,0,0">
-                        <RadioButton Content="Correo" IsChecked="{Binding AvisoCorreo}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision" Margin="0,0,14,0"
-                                     ToolTip="El aviso se envía por correo con la plantilla, a los emails del cliente marcados para facturas" />
-                        <RadioButton Content="A mano (WhatsApp…)" IsChecked="{Binding AvisoMano}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision"
+                        <RadioButton Content="Por el canal del cliente" IsChecked="{Binding AvisoCorreo}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision" Margin="0,0,14,0"
+                                     ToolTip="El aviso se envía por el canal de «Avisos por» de la ficha del cliente: por WhatsApp con la plantilla aviso_revision_renta, o por correo con la plantilla de Parámetros a los emails marcados para facturas" />
+                        <RadioButton Content="A mano" IsChecked="{Binding AvisoMano}" IsEnabled="{Binding Editable}" GroupName="AvisoRevision"
                                      ToolTip="El programa prepara un texto corto para copiarlo y enviarlo por WhatsApp, SMS o carta" />
                       </WrapPanel>
                     </StackPanel>

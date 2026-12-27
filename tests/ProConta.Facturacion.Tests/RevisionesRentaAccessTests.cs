@@ -272,4 +272,36 @@ public sealed class RevisionesRentaAccessTests : IDisposable
         Assert.Contains("01/04/2026", t.Valor.TextoCorto);
         Assert.DoesNotMatch("%[A-Z]+%", t.Valor.Asunto + t.Valor.Cuerpo + t.Valor.TextoCorto);
     }
+
+    [Fact]
+    public async Task ElAvisoPorWhatsAppSigueElCanalDelClienteConLosHuecosEnOrdenYLaDejaAvisada()
+    {
+        await PrepararAsync();
+        var p = await ProgramadaAsync(Programadas(), new DateTime(2026, 4, 1));
+        var servicio = Revisiones();
+        await servicio.ConsultarIndicesAsync(forzar: true);
+        await servicio.PrepararAsync("T01", _actor);
+        var id = Assert.Single(await servicio.DeProgramadaAsync(p.IdFacturaProgramada)).IdRevisionRenta;
+
+        Assert.False((await servicio.CanalesAsync([id]))[id].PorWhatsApp);
+        var tercero = await Bd.EjecutarAsync(async s => Convert.ToInt32(await s.EscalarAsync("SELECT IdTercero FROM Clientes WHERE IdCliente = ?", _idCliente)));
+        var cambiadas = await Bd.EnTransaccionAsync(s => s.EjecutarAsync("UPDATE Terceros SET AvisosPor = ? WHERE IdTercero = ?", "WhatsApp", tercero));
+        var canal = (await servicio.CanalesAsync([id]))[id];
+        Assert.True(canal.PorWhatsApp, $"filas {cambiadas}, canal {canal}");
+        Assert.Equal("Inquilina Sintética SL", canal.Nombre);
+
+        var v = await servicio.ValoresWhatsAppAsync("T01", id);
+        Assert.True(v.EsCorrecto, v.EsCorrecto ? "" : v.Errores[0].Mensaje);
+        Assert.Equal(8, v.Valor.Count);
+        Assert.Equal("Inquilina Sintética SL", v.Valor[0]);
+        Assert.Contains("IPC", v.Valor[2]);
+        Assert.Equal(["3,0 %", "01/04/2026", "1.130,00 €", "1.100,00 €", "Sociedad sintética SL"], v.Valor.Skip(3));
+
+        var r = await servicio.RegistrarWhatsAppAsync(id, "WhatsApp a +34600000001", _actor);
+        Assert.True(r.EsCorrecto);
+        var f = Assert.Single(await servicio.DeProgramadaAsync(p.IdFacturaProgramada));
+        Assert.Equal(EstadosRevision.Avisada, f.Revision.Estado);
+        Assert.Equal("WhatsApp a +34600000001", f.Revision.MedioAviso);
+        Assert.Equal("Canal del cliente", FormasAviso.Texto(f.Revision.FormaAviso));
+    }
 }

@@ -316,6 +316,60 @@ public sealed class ServicioRevisionesRenta
         });
     }
 
+    /// <summary>Plantilla de WhatsApp de la subida (integraciones/whatsapp E4b): huecos cliente, inmueble, índice, porcentaje, fecha de efecto, renta nueva, renta actual y empresa.</summary>
+    public const string PlantillaWhatsApp = "aviso_revision_renta";
+
+    /// <summary>El canal de los clientes de las revisiones dadas: id de revisión → canal (sin cliente con ficha de tercero no sale).</summary>
+    public async Task<IReadOnlyDictionary<int, Avisos.CanalAvisoCliente>> CanalesAsync(IReadOnlyCollection<int> idsRevision) => await _bd.EjecutarAsync(async s =>
+    {
+        var r = new Dictionary<int, Avisos.CanalAvisoCliente>();
+        foreach (var id in idsRevision)
+        {
+            if (await RepositorioRevisiones.CargarAsync(s, id) is not { } rev) continue;
+            if ((await RepositorioProgramadas.CargarAsync(s, rev.IdFacturaProgramada))?.Plantilla.IdCliente is not int idCliente) continue;
+            if ((await Avisos.CanalesAvisoClientes.DeClientesAsync(s, [idCliente])).TryGetValue(idCliente, out var c)) r[id] = c;
+        }
+        return (IReadOnlyDictionary<int, Avisos.CanalAvisoCliente>)r;
+    });
+
+    /// <summary>
+    /// Los valores del aviso por WhatsApp de una revisión, en el orden de los huecos de <see cref="PlantillaWhatsApp"/>, con las mismas
+    /// comprobaciones que el correo (que se avise por el canal del cliente, que esté pendiente y que tenga porcentaje).
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<string>>> ValoresWhatsAppAsync(string idSociedad, int idRevision)
+    {
+        var fila = (await ListarAsync(idSociedad)).FirstOrDefault(f => f.IdRevisionRenta == idRevision);
+        if (fila is null) return Resultado<IReadOnlyList<string>>.Fallo(NoExiste(idRevision));
+        var r = fila.Revision;
+        var rotulo = $"{fila.Cliente} · {fila.Inmueble}";
+        if (r.FormaAviso != FormasAviso.Correo)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("Revisiones.AvisoAMano", $"{rotulo}: se avisa a mano.", rotulo,
+                "En su programada, «Cómo se avisa» es «A mano».", "Usa «Copiar el texto» y «Marcar como avisado a mano…», o cambia «Cómo se avisa» en la programada."));
+        if (!r.Pendiente)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("Revisiones.NoPendiente", $"{rotulo}: la revisión está {r.TextoEstado.ToLowerInvariant()}.", rotulo,
+                "Solo se avisan las revisiones por avisar o ya avisadas que aún no se han aplicado.", "No hace falta enviar nada."));
+        if (r.Porcentaje is null)
+            return Resultado<IReadOnlyList<string>>.Fallo(new Error("Revisiones.SinPorcentaje", $"{rotulo}: aún no hay porcentaje del {r.Indice}.", rotulo,
+                "El INE no lo ha publicado o no se ha podido consultar.", "Pulsa «Volver a consultar» o escribe el porcentaje con «Modificar incremento…»."));
+        var empresa = await _bd.EjecutarAsync(s => s.EscalarAsync("SELECT Nombre FROM Sociedades WHERE IdSociedad = ?", idSociedad)) as string ?? "";
+        var v = PlantillaAviso.Valores(fila.Cliente, fila.Inmueble, r.Indice, r.MesIndice, r.Porcentaje, fila.RentaActual, fila.RentaNueva, r.FechaEfecto, empresa.Trim());
+        return Resultado<IReadOnlyList<string>>.Correcto(
+            [v["CLIENTE"], v["INMUEBLE"], v["INDICE"], v["PORCENTAJE"], v["FECHAEFECTO"], v["RENTANUEVA"], v["RENTAACTUAL"], v["EMPRESA"]]);
+    }
+
+    /// <summary>Después de mandar el aviso por WhatsApp: la marca como avisada con la fecha y el móvil.</summary>
+    public Task<Resultado<ResultadoRevisiones>> RegistrarWhatsAppAsync(int idRevision, string medio, Actor actor) =>
+        AccionAsync([idRevision], actor, async (s, r, p, ahora, res) =>
+        {
+            if (r.Estado == EstadosRevision.PorAvisar) r.Estado = EstadosRevision.Avisada;
+            r.FechaAviso = ahora;
+            r.MedioAviso = medio;
+            r.IdMensajeCorreo = null;
+            r.Anotar(ahora, actor.Nombre, $"Avisada por {medio}.");
+            await Task.CompletedTask;
+            return true;
+        });
+
     /// <summary>Después de enviar el lote de avisos: marca como avisadas las que el servidor ya ha aceptado. Devuelve cuántas.</summary>
     public Task<int> RegistrarCorreosEnviadosAsync(IReadOnlyCollection<int> ids) => _bd.EnTransaccionAsync(async s =>
     {

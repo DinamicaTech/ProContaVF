@@ -45,7 +45,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="{Binding TextoEnviarAvisos}" Command="{Binding EnviarAvisosCommand}" Style="{StaticResource Boton.Primario}"
-                  ToolTip="{pc:Tecla Revisiones.EnviarAvisos, Texto='Envía por correo el aviso de todas las revisiones por avisar que se avisan por correo, en un lote con resumen al final'}" />
+                  ToolTip="{pc:Tecla Revisiones.EnviarAvisos, Texto='Envía el aviso de todas las revisiones por avisar que no se avisan a mano, cada una por el canal de su cliente (WhatsApp o correo), con resumen al final'}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
@@ -130,7 +130,7 @@
           <pc:VistaEstado.ContextMenu>
             <ContextMenu>
               <MenuItem Header="{Binding TextoEnviarSeleccion}" Command="{Binding EnviarSeleccionCommand}" InputGestureText="{pc:Tecla Revisiones.EnviarAviso}"
-                        ToolTip="Envía por correo el aviso de las seleccionadas que se avisan por correo y aún no se han aplicado; a las ya avisadas, otra vez" />
+                        ToolTip="Envía el aviso de las seleccionadas que no se avisan a mano y aún no se han aplicado, por el canal de su cliente (WhatsApp o correo); a las ya avisadas, otra vez" />
               <MenuItem Header="{Binding TextoMarcarAvisada}" Command="{Binding MarcarAvisadaCommand}" InputGestureText="{pc:Tecla Revisiones.MarcarAvisada}"
                         ToolTip="Deja constancia de que avisaste al inquilino por otro medio (WhatsApp, carta…). Es opcional: el incremento se aplica igual" />
               <MenuItem Header="Copiar el texto" Command="{Binding CopiarTextoCommand}" InputGestureText="{pc:Tecla Revisiones.CopiarTexto}"

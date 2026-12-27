@@ -569,6 +569,14 @@ public partial class VentanaPrincipal : Window
         whatsApp.AbrirFichaTercero = id => _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.WhatsApp);
         whatsApp.AbrirDocumento = id => _ = _documentos.AbrirFicheroAsync(id);
         var envioWhatsApp = new EnvioWhatsAppVentana(whatsApp, servicioDocumentos, contexto.Contexto.IdSociedad);
+        // «Enviar mandato…» de la ficha del tercero (integraciones/whatsapp E4b): por WhatsApp sin ventana o, por correo, en el compositor con el PDF.
+        _terceros.EnvioWhatsApp = envioWhatsApp;
+        _terceros.ComponerCorreoConAdjunto = c => _correo.ComponerAsync(new MensajeNuevo
+        {
+            IdSociedadEjercicio = contexto.Contexto.IdSociedadEjercicio, TipoCorreo = TiposCorreo.Otro, TipoOrigen = c.TipoOrigen, IdOrigen = c.IdOrigen,
+            ReferenciaOrigen = $"Mandato SEPA · {c.Nombre}", Destinatarios = c.Para.Select(e => new Destinatario(TipoDestinatario.Para, e, c.Nombre)).ToList(),
+            Asunto = c.Asunto, CuerpoTexto = c.Texto, CuerpoHtml = ServicioPlantillasCorreo.HtmlDeTexto(c.Texto), Adjuntos = [AdjuntoNuevo.DesdeFichero(c.RutaAdjunto)],
+        });
         ProConta.Contabilidad.UI.Certificados.ContextoCertificados? contextoCertificados;
         _whatsApp = whatsApp;
         // El bloque de Inicio se vuelve a leer tras cada recogida (también para que «hace 5 min» siga al día) y cuando se ve o asigna un chat.

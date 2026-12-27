@@ -28,7 +28,7 @@ public static class FormasAviso
     public const string Correo = "CORREO";
     public const string Mano = "MANO";
 
-    public static string Texto(string forma) => forma == Mano ? "A mano" : "Correo";
+    public static string Texto(string forma) => forma == Mano ? "A mano" : "Canal del cliente";
 }
 
 /// <summary>Estados de una revisión (RevisionesRenta.Estado).</summary>

@@ -91,6 +91,13 @@ public sealed class ModuloTerceros
     public Func<int, string, string?, Task>? EnviarWhatsApp { get; set; }
 
     /// <summary>
+    /// «Enviar mandato…» (integraciones/whatsapp E4b), lo conecta el contenedor: el aviso por WhatsApp sin ventana (plantilla mandato_sepa con el PDF)
+    /// y el compositor de correo con el PDF adjunto. Sin ellos, el botón no se ve.
+    /// </summary>
+    public ProConta.UI.Base.Envios.IEnvioWhatsApp? EnvioWhatsApp { get; set; }
+    public Func<CorreoConAdjunto, Task>? ComponerCorreoConAdjunto { get; set; }
+
+    /// <summary>
     /// Rol «Operador ProConta» de la ficha (seguridad/pantallas 2026-11-24): lo conecta el contenedor con el servicio de operadores y el
     /// operador de la sesión; null, la ficha no muestra el rol.
     /// </summary>
@@ -208,3 +215,6 @@ public sealed class ModuloTerceros
         _buscador?.Refrescar();
     }
 }
+
+/// <summary>Correo con un PDF adjunto que se abre en el compositor para revisarlo y enviarlo (el mandato SEPA, integraciones/whatsapp E4b).</summary>
+public sealed record CorreoConAdjunto(int IdTercero, string Nombre, IReadOnlyList<string> Para, string Asunto, string Texto, string RutaAdjunto, string TipoOrigen, int? IdOrigen);

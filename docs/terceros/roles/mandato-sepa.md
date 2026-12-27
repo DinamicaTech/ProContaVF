@@ -13,6 +13,7 @@ Orden de domiciliación de adeudo directo SEPA Core que firma el cliente, en PDF
 - 2026-11-23 11:45 · Validado por el propietario (PR #133).
 
 - 2026-12-26 13:15 · Titular de la cuenta (terceros/roles 2026-12-26): si el cliente tiene titular, el mandato sale a su nombre, con su NIF (fila «NIF» del bloque del deudor) y su domicilio principal; sin titular, como hasta ahora, a nombre del cliente y sin NIF.
+- 2026-12-27 17:56 · Derived from integraciones/whatsapp: «Enviar mandato…» junto a «Mandato SEPA…» manda la orden de domiciliación del mandato guardado por el canal del cliente: por WhatsApp (plantilla mandato_sepa con el PDF) o en el compositor de correo con el PDF adjunto.
 ## Requirements
 - 2026-11-23 10:23 · También necesito un botón para imprimir un mandato SEPA al lado del IBAN para que lo firme el cliente.
 - 2026-11-23 10:23 · Te adjunto la plantilla actual que puedes modificar libremente, intentando que ocupe solo una página por simplicidad.
