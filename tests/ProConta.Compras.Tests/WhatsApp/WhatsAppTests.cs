@@ -6,6 +6,7 @@ using ProConta.Compras.Integraciones.WhatsApp;
 using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Resultados;
+using ProConta.WhatsApp;
 
 namespace ProConta.Compras.Tests.WhatsApp;
 
@@ -74,7 +75,7 @@ public sealed class WhatsAppTests
     [InlineData(100, "Identificador del número")]
     [InlineData(131030, "lista")]
     [InlineData(10, "whatsapp_business_messaging")]
-    [InlineData(132001, "hello_world")]
+    [InlineData(132001, "Plantillas de mensajes")]
     public void Los_errores_de_Meta_salen_explicados_con_que_hacer(int codigo, string pista)
     {
         var e = ClienteWhatsApp.ErrorDeMeta(400, $$$"""{"error":{"message":"Mensaje de Meta","type":"OAuthException","code":{{{codigo}}},"fbtrace_id":"x"}}""", "enviar el mensaje de prueba");

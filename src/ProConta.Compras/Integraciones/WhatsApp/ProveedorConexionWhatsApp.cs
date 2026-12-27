@@ -6,6 +6,7 @@ using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Resultados;
 using ProConta.Nucleo.Seguridad;
+using ProConta.WhatsApp;
 
 namespace ProConta.Compras.Integraciones.WhatsApp;
 

@@ -64,6 +64,8 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         AnadirEmailCommand = new ComandoDelegado(() => AnadirDato(TipoDatoContacto.Email));
         MandatoSepaCommand = new ComandoDelegado(() => _ = MandatoSepaAsync(),
             () => _modulo?.HtmlAPdf is not null && Servicios.AcreedorSepa is not null && ClienteActivo && !string.IsNullOrWhiteSpace(T.Roles.Cliente?.Iban));
+        EnviarWhatsAppCommand = new ComandoDelegado(p => { if (p is DatoContactoVM d) _ = EnviarWhatsAppAsync(d); },
+            p => _modulo?.EnviarWhatsApp is not null && !T.EsNuevo && p is DatoContactoVM { EsEmail: false, WhatsApp: true } && !TieneCambios);
         EnviarEmailCommand = new ComandoDelegado(p => { if (p is DatoContactoVM d) _ = EnviarEmailAsync(d); },
             p => _modulo?.EnviarEmail is not null && p is DatoContactoVM { EsEmail: true } d && d.Valor.Trim() is { Length: > 2 } v && v.Contains('@') && !v.Contains(' '));
         AnadirTelefonoCommand = new ComandoDelegado(() => AnadirDato(TipoDatoContacto.Telefono));
@@ -189,6 +191,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         _ = ActualizarNominasAsync();
         ActualizarDocumentos();
         ActualizarTareas();
+        _ = ActualizarWhatsAppAsync();
         OlvidarVentasYCompras();
         if (PestanaActiva == (int)PestanaFicha.Ventas) _ = ActualizarVentasAsync();
         if (PestanaActiva == (int)PestanaFicha.Cobros) _ = ActualizarCobrosAsync();
@@ -280,6 +283,54 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         _tareasDe = T.IdTercero;
         _tareas = crear(T.IdTercero, string.IsNullOrWhiteSpace(T.NombreCalculado()) ? $"Tercero {T.IdTercero}" : T.NombreCalculado());
         Avisar(nameof(PanelTareas), nameof(HayTareas));
+    }
+
+    // ---------- pestaña WhatsApp (integraciones/whatsapp E2): historial de mensajes con el tercero en la sociedad de trabajo ----------
+    private System.Windows.FrameworkElement? _whatsApp;
+    private int _whatsAppDe;
+    private bool _hayWhatsApp;
+
+    /// <summary>Hay conexión de WhatsApp activa en la sociedad de trabajo: se ven la pestaña y el botón de enviar.</summary>
+    public bool HayWhatsApp => _hayWhatsApp;
+
+    /// <summary>Contenido de la pestaña WhatsApp (lo crea el módulo de WhatsApp); null en una ficha nueva.</summary>
+    public System.Windows.FrameworkElement? PanelWhatsApp => _whatsApp;
+    public bool HayPanelWhatsApp => _whatsApp is not null;
+
+    private async Task ActualizarWhatsAppAsync()
+    {
+        try { _hayWhatsApp = _modulo?.WhatsAppDisponible is { } disponible && await disponible(); }
+        catch { _hayWhatsApp = false; }
+        Avisar(nameof(HayWhatsApp));
+        if (!HayWhatsApp || _modulo?.WhatsAppEmbebido is not { } crear || T.EsNuevo || T.IdTercero == _whatsAppDe) return;
+        _whatsAppDe = T.IdTercero;
+        _whatsApp = crear(T.IdTercero, string.IsNullOrWhiteSpace(T.NombreCalculado()) ? $"Tercero {T.IdTercero}" : T.NombreCalculado());
+        Avisar(nameof(PanelWhatsApp), nameof(HayPanelWhatsApp));
+    }
+
+    public string AyudaEnviarWhatsApp => _modulo?.EnviarWhatsApp is null
+        ? "Enviar WhatsApp no está disponible en esta pantalla."
+        : T.EsNuevo || TieneCambios
+            ? "Guarda primero la ficha: el WhatsApp se envía a los móviles ya guardados con la casilla WhatsApp"
+            : "Envía a este móvil un WhatsApp con una plantilla aprobada por Meta (marca antes la casilla WhatsApp si el titular lo ha aceptado)";
+
+    /// <summary>Botón «Enviar WhatsApp» de un móvil: abre la ventana de envío con una plantilla.</summary>
+    public System.Windows.Input.ICommand EnviarWhatsAppCommand { get; }
+
+    private async Task EnviarWhatsAppAsync(DatoContactoVM d)
+    {
+        if (_modulo?.EnviarWhatsApp is not { } enviar) return;
+        try
+        {
+            await enviar(T.IdTercero, Titulo, d.Valor.Trim());
+        }
+        catch (Exception ex)
+        {
+            MostrarError("No he podido abrir el envío de WhatsApp", ErrorDeExcepcion.Explicar(ex, "Terceros.AbrirWhatsApp",
+                $"No he podido preparar el WhatsApp para {d.Valor.Trim()}.",
+                "Puede que la conexión de WhatsApp de la sociedad falte o no esté bien configurada.",
+                "Revisa la conexión en Configuración › Parámetros y tablas › Integraciones › «WhatsApp» y vuelve a pulsar el botón junto al móvil."));
+        }
     }
 
     // ---------- pestaña Nóminas (nominas/pantallas): solo si el tercero es empleado de la sociedad activa ----------
@@ -1602,7 +1653,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         RecalcularErrores();
         Avisar(nameof(AvisoFacturas), nameof(AvisoAdministrativos), nameof(MostrarEmailAntiguo), nameof(MostrarTelefonoAntiguo), nameof(TelefonoAntiguoValido), nameof(MostrarFichaAntigua), nameof(HayGrupos), nameof(HayRelaciones), nameof(MostrarNotaFacturas), nameof(EtiquetaZona));
         Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Marcas), nameof(Titulo), nameof(Ayuda), nameof(NombreCabecera), nameof(InicialesCabecera), nameof(TipoTexto),
-            nameof(LineaDatos), nameof(Insignias), nameof(PuedeActivarOperador), nameof(AyudaActivarOperador), nameof(NombreAccesoOperador), nameof(PuedePasarOperador));
+            nameof(LineaDatos), nameof(Insignias), nameof(PuedeActivarOperador), nameof(AyudaActivarOperador), nameof(NombreAccesoOperador), nameof(PuedePasarOperador), nameof(AyudaEnviarWhatsApp));
     }
 
     private void CambiadoAqui(string campo)
@@ -1634,7 +1685,7 @@ public sealed partial class FichaTerceroVM : Observable, IPestanaTrabajo, INotif
         Avisar(nameof(Marcas), nameof(Cabeceras));
     }
 
-    private static readonly string[] _nombresPestanas = ["Tercero", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Tareas", "Historial"];
+    private static readonly string[] _nombresPestanas = ["Tercero", "Roles", "Perfiles", "Ventas", "Cobros", "Compras", "Nóminas", "Contabilidad", "Notas", "Documentos", "Tareas", "WhatsApp", "Historial"];
 
     /// <summary>Título, número (perfiles, movimientos) y marca de cada pestaña.</summary>
     public IReadOnlyList<CabeceraPestana> Cabeceras

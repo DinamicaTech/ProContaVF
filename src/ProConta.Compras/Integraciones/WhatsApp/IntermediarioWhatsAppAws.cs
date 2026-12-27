@@ -9,6 +9,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using ProConta.Compras.Reconocimiento;
 using ProConta.Nucleo.Resultados;
+using ProConta.WhatsApp;
 
 namespace ProConta.Compras.Integraciones.WhatsApp;
 

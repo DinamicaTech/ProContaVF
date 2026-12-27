@@ -8,6 +8,7 @@ using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
 using ProConta.Pruebas.Access;
+using ProConta.WhatsApp;
 
 namespace ProConta.Compras.Tests.WhatsApp;
 

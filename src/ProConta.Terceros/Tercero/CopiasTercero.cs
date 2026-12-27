@@ -63,7 +63,7 @@ public static class CopiasTercero
         foreach (var d in origen.DatosContacto)
             copia.DatosContacto.Add(new DatoContacto
             {
-                Tipo = d.Tipo, Etiqueta = d.Etiqueta, Valor = d.Valor, Activo = d.Activo, EnvioFacturas = d.EnvioFacturas, EnviosAdministrativos = d.EnviosAdministrativos,
+                Tipo = d.Tipo, Etiqueta = d.Etiqueta, Valor = d.Valor, Activo = d.Activo, EnvioFacturas = d.EnvioFacturas, EnviosAdministrativos = d.EnviosAdministrativos, WhatsApp = d.WhatsApp,
                 ContactoLibre = d.ContactoLibre is { } g && grupos.TryGetValue(g, out var cg) ? cg : null,
             });
         // Solo los perfiles asignados que el catálogo aún admite: uno retirado del catálogo no se puede asignar a una ficha nueva.

@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using ProConta.Nucleo.Resultados;
 
-namespace ProConta.Compras.Integraciones.WhatsApp;
+namespace ProConta.WhatsApp;
 
 /// <summary>Lo que dice Meta del número de la sociedad (GET /&lt;phone_number_id&gt;).</summary>
 public sealed record DatosNumeroWhatsApp(string NumeroVisible, string? NombreVerificado, string? Calidad);
@@ -49,6 +49,36 @@ public sealed class ClienteWhatsApp(HttpClient http)
         return p;
     }
 
+    internal static HttpRequestMessage PeticionPlantillas(string idCuenta, string token, string? siguiente = null)
+    {
+        var url = siguiente ?? $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idCuenta.Trim())}/message_templates" +
+            "?fields=name,language,status,category,id,parameter_format,components&limit=100";
+        var p = new HttpRequestMessage(HttpMethod.Get, url);
+        p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        return p;
+    }
+
+    internal static HttpRequestMessage PeticionPlantilla(string idNumero, string token, string movil, PlantillaWhatsApp plantilla, IReadOnlyDictionary<string, string> valores)
+    {
+        var componentes = plantilla.ComponentesEnvio(valores);
+        var template = new Dictionary<string, object> { ["name"] = plantilla.Nombre, ["language"] = new { code = plantilla.Idioma } };
+        if (componentes.Count > 0) template["components"] = componentes;
+        var cuerpo = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = movil,
+            ["type"] = "template",
+            ["template"] = template,
+        });
+        var p = new HttpRequestMessage(HttpMethod.Post, $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idNumero.Trim())}/messages")
+        {
+            Content = new StringContent(cuerpo, Encoding.UTF8, "application/json"),
+        };
+        p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        return p;
+    }
+
     internal static Uri UrlVerificacion(string urlWebhook, string tokenVerificacion, string reto) =>
         new($"{urlWebhook.TrimEnd('/')}/?hub.mode=subscribe&hub.verify_token={Uri.EscapeDataString(tokenVerificacion)}&hub.challenge={Uri.EscapeDataString(reto)}");
 
@@ -79,6 +109,55 @@ public sealed class ClienteWhatsApp(HttpClient http)
             ? Resultado<string>.Fallo(new Error("WhatsApp.SinIdMensaje", "Meta ha aceptado la petición, pero no ha dado el id del mensaje.", Titulo,
                 "Puede ser un cambio en la respuesta de Meta.", "Comprueba en el móvil si ha llegado el mensaje y vuelve a probar.", cuerpo))
             : Resultado<string>.Correcto(id);
+    }
+
+    /// <summary>Lee todas las plantillas de la cuenta de WhatsApp Business (todas las páginas), aprobadas o no.</summary>
+    public async Task<Resultado<IReadOnlyList<PlantillaWhatsApp>>> LeerPlantillasAsync(string idCuenta, string token, CancellationToken ct = default)
+    {
+        var todas = new List<PlantillaWhatsApp>();
+        string? siguiente = null;
+        for (var pagina = 0; pagina < 50; pagina++)
+        {
+            var (ok, cuerpo, error) = await EnviarAsync(PeticionPlantillas(idCuenta, token, siguiente), "leer las plantillas de WhatsApp", ct);
+            if (!ok) return Resultado<IReadOnlyList<PlantillaWhatsApp>>.Fallo(error!);
+            try
+            {
+                todas.AddRange(PlantillaWhatsApp.DeRespuesta(cuerpo));
+                siguiente = PlantillaWhatsApp.SiguientePagina(cuerpo);
+            }
+            catch (JsonException e)
+            {
+                return Resultado<IReadOnlyList<PlantillaWhatsApp>>.Fallo(new Error("WhatsApp.PlantillasIlegibles", "Meta ha contestado, pero no entiendo la lista de plantillas.", Titulo,
+                    "Puede ser un cambio en la respuesta de Meta.", "Vuelve a probar más tarde; si sigue, copia este mensaje para consultarlo.", e.Message));
+            }
+            if (siguiente is null) break;
+        }
+        return Resultado<IReadOnlyList<PlantillaWhatsApp>>.Correcto(todas);
+    }
+
+    /// <summary>Envía una plantilla aprobada con sus huecos rellenos y devuelve el id del mensaje (wamid).</summary>
+    public async Task<Resultado<string>> EnviarPlantillaAsync(string idNumero, string token, string movil, PlantillaWhatsApp plantilla,
+        IReadOnlyDictionary<string, string> valores, CancellationToken ct = default)
+    {
+        var (ok, cuerpo, error) = await EnviarAsync(PeticionPlantilla(idNumero, token, movil, plantilla, valores), "enviar el WhatsApp", ct);
+        if (!ok) return Resultado<string>.Fallo(error!);
+        return IdMensaje(cuerpo) is { } id
+            ? Resultado<string>.Correcto(id)
+            : Resultado<string>.Fallo(new Error("WhatsApp.SinIdMensaje", "Meta ha aceptado el mensaje, pero no ha dado su identificador.", Titulo,
+                "Puede ser un cambio en la respuesta de Meta.", "Comprueba con el cliente si le ha llegado antes de volver a enviarlo.", cuerpo));
+    }
+
+    private static string? IdMensaje(string cuerpo)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(cuerpo);
+            return json.RootElement.TryGetProperty("messages", out var m) && m.ValueKind == JsonValueKind.Array && m.GetArrayLength() > 0 ? Texto(m[0], "id") : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Hace a la URL del intermediario la misma verificación que hará Meta (hub.mode, hub.verify_token, hub.challenge).</summary>
@@ -157,8 +236,14 @@ public sealed class ClienteWhatsApp(HttpClient http)
                     "En developers.facebook.com › tu app › WhatsApp › Configuración de la API, añade el móvil en «Para» (lista de destinatarios) y confírmalo con el código que llega a ese móvil."),
             131026 => ("Meta no ha podido entregar el mensaje: el móvil no tiene WhatsApp o no ha aceptado las condiciones nuevas.",
                     "Comprueba el número (con prefijo de país) y que tenga WhatsApp instalado."),
-            132001 => ("La plantilla hello_world no existe en esta cuenta o no está en inglés (en_US).",
-                    "En WhatsApp Manager › Plantillas de mensajes comprueba que está hello_world; si no, pide a Meta que la restaure o crea una."),
+            132001 => ("La plantilla no existe en esta cuenta de WhatsApp o no está en ese idioma.",
+                    "En business.facebook.com › WhatsApp Manager › Plantillas de mensajes comprueba el nombre y el idioma, y pulsa «Leer plantillas de Meta» en el programa."),
+            132000 or 132012 => ("Los datos de los huecos no casan con la plantilla: falta alguno, sobra alguno o tiene un formato que Meta no admite.",
+                    "Pulsa «Leer plantillas de Meta» para traer la versión actual de la plantilla y rellena todos sus huecos."),
+            132015 or 132016 => ("Meta ha pausado o desactivado la plantilla, normalmente por quejas o por baja calidad.",
+                    "Revisa su estado en business.facebook.com › WhatsApp Manager › Plantillas de mensajes, o usa otra plantilla."),
+            131049 => ("Meta no ha entregado este mensaje de marketing para no saturar al cliente.", "Prueba más adelante o usa una plantilla de categoría «Utilidad»."),
+            131051 => ("Meta no admite ese tipo de mensaje.", "Usa una plantilla o un mensaje de texto."),
             133010 => ("El número de la sociedad aún no está registrado en la API de WhatsApp.",
                     "Termina de dar de alta el número en developers.facebook.com › tu app › WhatsApp › Configuración de la API (paso «Añadir número de teléfono»)."),
             131047 => ("Han pasado más de 24 horas desde el último mensaje del cliente: solo se le puede escribir con una plantilla aprobada.", "Usa una plantilla aprobada."),

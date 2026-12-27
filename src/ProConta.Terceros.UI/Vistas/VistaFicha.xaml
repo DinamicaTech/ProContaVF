@@ -490,23 +490,32 @@
                     <StackPanel>
                       <TextBlock Text="Teléfonos" Style="{StaticResource Seccion.Ficha}" Margin="0,0,0,10" />
                       <Grid Margin="0,0,0,4" TextElement.FontSize="{StaticResource Letra.Pequena}" TextElement.FontWeight="SemiBold" TextElement.Foreground="{StaticResource Pincel.Texto2}">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="200" /><ColumnDefinition Width="64" /><ColumnDefinition Width="200" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="200" /><ColumnDefinition Width="64" /><ColumnDefinition Width="86" /><ColumnDefinition Width="200" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="Etiqueta" />
                         <TextBlock Grid.Column="1" Text="Número" />
                         <TextBlock Grid.Column="2" Text="Activo" HorizontalAlignment="Center" ToolTip="Un número inactivo se conserva, pero no se propone" />
-                        <TextBlock Grid.Column="3" Text="Persona" Margin="10,0,0,0" ToolTip="Persona de contacto a la que pertenece el número; «General» si es de la organización" />
+                        <TextBlock Grid.Column="3" Text="WhatsApp" HorizontalAlignment="Center" ToolTip="Móvil con WhatsApp cuyo titular ha aceptado recibir mensajes de la sociedad por WhatsApp" />
+                        <TextBlock Grid.Column="4" Text="Persona" Margin="10,0,0,0" ToolTip="Persona de contacto a la que pertenece el número; «General» si es de la organización" />
                       </Grid>
                       <ItemsControl ItemsSource="{Binding Telefonos}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
                             <Grid Margin="0,0,0,6">
-                              <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="200" /><ColumnDefinition Width="64" /><ColumnDefinition Width="200" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="200" /><ColumnDefinition Width="64" /><ColumnDefinition Width="86" /><ColumnDefinition Width="200" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                               <TextBox Text="{Binding Etiqueta, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" MaxLength="100" ToolTip="Para qué es este número (Centralita, Taller, Móvil…)" />
                               <TextBox Grid.Column="1" Text="{Binding Valor, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Tag="Valor" MaxLength="254" ToolTip="{Binding AyudaValor}" />
                               <CheckBox Grid.Column="2" IsChecked="{Binding Activo}" HorizontalAlignment="Center" ToolTip="Un número inactivo se conserva, pero no se propone" />
-                              <ComboBox Grid.Column="3" Margin="10,0,0,0" ItemsSource="{Binding DataContext.OpcionesGrupo, RelativeSource={RelativeSource AncestorType=UserControl}}" SelectedItem="{Binding Grupo}"
+                              <CheckBox Grid.Column="3" IsChecked="{Binding WhatsApp}" HorizontalAlignment="Center" AutomationProperties.Name="WhatsApp"
+                                        ToolTip="Márcalo si el titular tiene WhatsApp en este móvil y ha aceptado recibir mensajes de la sociedad por WhatsApp: solo a estos números se les puede enviar" />
+                              <ComboBox Grid.Column="4" Margin="10,0,0,0" ItemsSource="{Binding DataContext.OpcionesGrupo, RelativeSource={RelativeSource AncestorType=UserControl}}" SelectedItem="{Binding Grupo}"
                                         ToolTip="Persona de contacto a la que pertenece este número; «General» si es de la organización" />
-                              <Button Grid.Column="4" Margin="8,0,0,0" Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.trash}" Command="{Binding QuitarCommand}" ToolTip="Quita este número (al guardar la ficha)" />
+                              <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.send}" ToolTipService.ShowOnDisabled="True"
+                                        Command="{Binding DataContext.EnviarWhatsAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        Visibility="{Binding DataContext.HayWhatsApp, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}"
+                                        ToolTip="{Binding DataContext.AyudaEnviarWhatsApp, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Enviar WhatsApp" />
+                                <Button Style="{StaticResource Boton.Icono}" pc:Iconos.Icono="{StaticResource Icono.trash}" Command="{Binding QuitarCommand}" ToolTip="Quita este número (al guardar la ficha)" />
+                              </StackPanel>
                             </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -1116,9 +1125,21 @@
           </Grid>
         </TabItem>
 
+        <!-- ===================== WhatsApp (integraciones/whatsapp E2) ===================== -->
+        <TabItem ToolTip="Mensajes de WhatsApp con el tercero en la sociedad de trabajo: enviados, con su estado de entrega y lectura"
+                 Visibility="{Binding HayWhatsApp, Converter={StaticResource Visible}}">
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[11]}" /></TabItem.Header>
+          <Grid>
+            <ContentControl Content="{Binding PanelWhatsApp}" FontWeight="Normal" Visibility="{Binding HayPanelWhatsApp, Converter={StaticResource Visible}}" />
+            <pc:VistaEstado Estado="Vacio" Titulo="Guarda primero la ficha"
+                            Mensaje="Los mensajes de WhatsApp son de un tercero ya guardado. Guarda la ficha y vuelve a esta pestaña."
+                            Visibility="{Binding HayPanelWhatsApp, Converter={StaticResource Visible}, ConverterParameter=invertir}" />
+          </Grid>
+        </TabItem>
+
         <!-- ===================== Historial ===================== -->
         <TabItem ToolTip="Cambios guardados de la ficha: fecha, operador, sección, campo, antes y después">
-          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[11]}" /></TabItem.Header>
+          <TabItem.Header><ContentControl ContentTemplate="{StaticResource CabeceraPestana}" Content="{Binding Cabeceras[12]}" /></TabItem.Header>
           <DockPanel Margin="0">
             <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
               <StackPanel Orientation="Horizontal">

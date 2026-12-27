@@ -39,13 +39,19 @@ public sealed class DatoContacto
     public bool EnvioFacturas { get; set; }
     public bool EnviosAdministrativos { get; set; }
 
+    /// <summary>
+    /// Móvil con WhatsApp cuyo titular ha aceptado recibir mensajes de la sociedad por WhatsApp: la casilla la marca el operador
+    /// (integraciones/whatsapp 2026-12-26 21:05). Solo en teléfonos.
+    /// </summary>
+    public bool WhatsApp { get; set; }
+
     /// <summary>Contacto libre al que pertenece; null si es un dato general del tercero.</summary>
     public ContactoLibre? ContactoLibre { get; set; }
 
     internal DatoContacto Clonar(ContactoLibre? grupo) => new()
     {
         IdDatoContacto = IdDatoContacto, Tipo = Tipo, Etiqueta = Etiqueta, Valor = Valor, Activo = Activo,
-        EnvioFacturas = EnvioFacturas, EnviosAdministrativos = EnviosAdministrativos, ContactoLibre = grupo
+        EnvioFacturas = EnvioFacturas, EnviosAdministrativos = EnviosAdministrativos, WhatsApp = WhatsApp, ContactoLibre = grupo
     };
 
     internal Error? Validar()
@@ -58,6 +64,12 @@ public sealed class DatoContacto
         if (Tipo == TipoDatoContacto.Email && (!valor.Contains('@') || valor.StartsWith('@') || valor.EndsWith('@') || valor.Contains(' ')))
             return new Error("Contactos.EmailNoValido", $"«{valor}» no parece una dirección de email.", null,
                 "Un email tiene la forma nombre@dominio.", "Corrige la dirección.");
+        if (WhatsApp && Tipo == TipoDatoContacto.Email)
+            return new Error("Contactos.WhatsAppEnEmail", $"«{valor}» es un email: la casilla WhatsApp solo vale en teléfonos.", null,
+                "WhatsApp va a un número de móvil.", "Quita la casilla WhatsApp de esa dirección.");
+        if (WhatsApp && valor.Count(char.IsAsciiDigit) < 9)
+            return new Error("Contactos.WhatsAppSinMovil", $"«{valor}» no parece un móvil: le faltan cifras para mandarle WhatsApp.", null,
+                "Un móvil tiene al menos 9 cifras; si es del extranjero, con su prefijo (+44…).", "Corrige el número o quita la casilla WhatsApp.");
         return null;
     }
 }
