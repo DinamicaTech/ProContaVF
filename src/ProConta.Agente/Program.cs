@@ -59,7 +59,8 @@ try
     entornoRegistro = (await InfoEntorno.LeerAsync(bd)).Nombre;
     // Acciones reales (cada una desde su nodo): el envío del enlace de la tasa (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped).
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-    var acciones = new List<IAccionAutomatizada>(CatalogoAutomatizaciones.Todas) { ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, http) };
+    var acciones = new List<IAccionAutomatizada>(CatalogoAutomatizaciones.Todas) { ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, http,
+        new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http)))) };
     var motor = new MotorAutomatizaciones(bd, acciones, avisos: new EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: registro,
         propietario: $"Agente/{Environment.MachineName}/{Environment.ProcessId}")
     {

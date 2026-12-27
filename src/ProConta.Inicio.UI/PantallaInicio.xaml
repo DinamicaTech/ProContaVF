@@ -446,6 +446,57 @@
           </StackPanel>
         </Border>
 
+        <!-- Mensajes de Avaibook sin ver (integraciones/whatsapp E5): debajo de WhatsApp, por la misma razón -->
+        <Border Style="{StaticResource Tarjeta.Inicio}" Margin="0,0,0,14" Visibility="{Binding VerAvaibook, Converter={StaticResource Visible}, FallbackValue=Collapsed}"
+                AutomationProperties.Name="Mensajes de Avaibook">
+          <StackPanel DataContext="{Binding Fase4}">
+            <DockPanel Margin="0,0,0,6">
+              <TextBlock Text="Mensajes de Avaibook" Style="{StaticResource Titulo.Tarjeta}" />
+              <TextBlock Text="{Binding TituloAvaibook}" Style="{StaticResource Nota.Tarjeta}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding MensajesAvaibook}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Command="{Binding Abrir}" ToolTip="{Binding Ayuda}" Cursor="Hand" Padding="0" Margin="0,1" Height="Auto" MinHeight="0" HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="{Binding Nombre}" Background="Transparent" BorderThickness="0">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Fondo" Background="Transparent" CornerRadius="6" Padding="6,5">
+                          <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Fondo" Property="Background" Value="{StaticResource Pincel.Hover}" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Nombre, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Reserva, Mode=OneWay}" Foreground="{StaticResource Pincel.Apagado}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding Extracto}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Pincel.Apagado}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding Hace}" Foreground="{StaticResource Pincel.Azul}" FontSize="11" HorizontalAlignment="Right" />
+                        <Border Background="{StaticResource Pincel.Azul}" CornerRadius="10" MinWidth="20" Height="20" Padding="5,0" HorizontalAlignment="Right" Margin="0,2,0,0">
+                          <TextBlock Text="{Binding Insignia}" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding MasAvaibook}" Style="{StaticResource Texto.Apagado}" Margin="6,4,0,0" Visibility="{Binding MasAvaibook, Converter={StaticResource Visible}}" />
+          </StackPanel>
+        </Border>
+
         <!-- Revisiones de renta IPC/IRAV por avisar (facturacion/contratos 2026-12-04 19:12): solo si hay alguna -->
         <Border Style="{StaticResource Tarjeta.Inicio}" Margin="0,0,0,14" DataContext="{Binding Fase4}" Visibility="{Binding HayRevisiones, Converter={StaticResource Visible}, FallbackValue=Collapsed}"
                 AutomationProperties.Name="Revisiones de renta IPC/IRAV">

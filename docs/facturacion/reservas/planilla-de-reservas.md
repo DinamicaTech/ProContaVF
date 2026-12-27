@@ -37,3 +37,4 @@ Entregas: 1) Calendario, en este nodo, sin cambio de esquema (hecha y validada e
 
 ## Hand-over
 - 2026-12-26 14:40 · Entrega 1 hecha, validada por el propietario y fusionada (PR #531): compila sin errores y `probar.cmd cambios` da 742 pruebas superadas (Facturacion 518, UIBase 224), entre ellas `CalendarioReservasTests`; después solo cambiaron dos detalles de pantalla (combo de piso y ancho de la etiqueta del carril), recompilados sin relanzar las pruebas. Visto en pantalla con una copia de pruebas (esquema 136): pestañas, dibujo, colores, filtros e indicadores. Sin comprobar en pantalla: clic, panel de detalle, doble clic y menú contextual.. Quedan las entregas 2 (borrador `planning`) y 3 (integraciones/nuki).
+- 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): «Enviar WhatsApp…» y «Mensajes de la reserva…» en el menú contextual de las reservas del Calendario y del Planning (y del Listado).

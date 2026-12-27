@@ -575,6 +575,21 @@ public sealed partial class ServicioVentas
     // ---------- ocupación para el impuesto turístico ----------
 
     /// <summary>
+    /// Guarda a mano el móvil de WhatsApp de la reserva (integraciones/whatsapp E5): vale en cualquier estado porque no cambia lo que se factura, y
+    /// desde ese momento la importación de Avaibook ya no lo toca, tampoco si se deja vacío. Se guarda como «+» y las cifras con su prefijo.
+    /// </summary>
+    public async Task<Resultado> GuardarMovilWhatsAppAsync(int id, string? movil)
+    {
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return Resultado.Fallo(SinPermiso<VentaPorFacturar>("cambiar el WhatsApp de las reservas", VentaPorFacturar.RotuloDe(id)).Errores);
+        string? normalizado = null;
+        if (!string.IsNullOrWhiteSpace(movil) && (normalizado = MovilesReserva.Normalizar(movil)) is null)
+            return Resultado.Fallo(new Error("Ventas.WhatsAppNoValido", $"«{movil.Trim()}» no parece un móvil.", VentaPorFacturar.RotuloDe(id),
+                "Para WhatsApp hace falta el móvil con su prefijo de país.", "Escríbelo con el prefijo, por ejemplo +34 600 000 001 o +44 7700 900123, o deja el campo vacío."));
+        await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarMovilWhatsAppAsync(s, id, normalizado); return true; });
+        return Resultado.Correcto();
+    }
+
+    /// <summary>
     /// Guarda a mano las personas, los menores y la exención de una venta (facturacion/reservas/impuesto-turistico): vale en cualquier estado,
     /// también facturada o anulada, porque no cambia lo que se factura. Lo que cambia queda «a mano» y ninguna importación lo pisa; vaciar un
     /// número lo devuelve a «sin dato» para que la siguiente importación lo rellene.

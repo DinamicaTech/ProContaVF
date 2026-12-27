@@ -16,6 +16,9 @@ public sealed record FilaOcupacionVM(string Alojamiento, string Noches, string O
 /// <summary>Un chat del bloque «WhatsApp sin leer»: quién, extracto, hace cuánto e insignia; al pulsarlo abre la conversación.</summary>
 public sealed record FilaWhatsAppInicioVM(string Nombre, string Iniciales, string Extracto, string Hace, string Insignia, bool SinAsignar, string Ayuda, ICommand Abrir);
 
+/// <summary>Una reserva del bloque «Mensajes de Avaibook»: huésped, piso y fechas, extracto, hace cuánto e insignia; al pulsarla abre sus mensajes.</summary>
+public sealed record FilaAvaibookInicioVM(string Nombre, string Reserva, string Extracto, string Hace, string Insignia, string Ayuda, ICommand Abrir);
+
 /// <summary>Una fecha de la agenda.</summary>
 public sealed record EntradaAgendaVM(string Dia, string Texto, string? Importe, string Ayuda, bool PuedeAbrir, ICommand? Abrir, DateTime Fecha, decimal? ImporteValor)
 {
@@ -189,6 +192,48 @@ public sealed class BloquesFase4VM : ModeloVista
         return partes.Count == 0 ? "?" : string.Concat(partes.Select(p => char.ToUpper(p[0], Es)));
     }
 
+    // ------------------------------------------------------------ Mensajes de Avaibook
+
+    /// <summary>Reservas con mensajes del huésped sin ver en Avaibook (integraciones/whatsapp E5), las de mensaje más reciente primero.</summary>
+    public ObservableCollection<FilaAvaibookInicioVM> MensajesAvaibook { get; } = [];
+    private bool _hayAvaibook;
+    public bool HayAvaibook { get => _hayAvaibook; private set => Fijar(ref _hayAvaibook, value); }
+    private string _tituloAvaibook = "";
+    public string TituloAvaibook { get => _tituloAvaibook; private set => Fijar(ref _tituloAvaibook, value); }
+    private string? _masAvaibook;
+    public string? MasAvaibook { get => _masAvaibook; private set => Fijar(ref _masAvaibook, value); }
+
+    /// <summary>Máximo de reservas que enseña el bloque.</summary>
+    public const int MaxReservasAvaibook = 6;
+
+    /// <summary>Vuelve a leer lo guardado (al abrir Inicio, con «Actualizar», tras cada lectura de Avaibook y al ver los mensajes de una reserva).</summary>
+    public async Task AvaibookAsync(DateTime? ahora = null)
+    {
+        if (_acciones.LeerMensajesAvaibook is null) return;
+        IReadOnlyList<MensajeAvaibookInicio>? mensajes;
+        try { mensajes = await _acciones.LeerMensajesAvaibook(); }
+        catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { mensajes = null; }
+        AplicarAvaibook(mensajes ?? [], ahora ?? DateTime.Now);
+    }
+
+    internal void AplicarAvaibook(IReadOnlyList<MensajeAvaibookInicio> reservas, DateTime ahora)
+    {
+        MensajesAvaibook.Clear();
+        foreach (var r in reservas.OrderByDescending(r => r.Fecha).Take(MaxReservasAvaibook))
+        {
+            var id = r.IdReserva;
+            var fechas = r.Entrada.ToString("dd/MM", Es) + (r.Salida is DateTime s ? $"–{s.ToString("dd/MM", Es)}" : "");
+            var reserva = string.IsNullOrWhiteSpace(r.Piso) ? fechas : $"{r.Piso} · {fechas}";
+            MensajesAvaibook.Add(new FilaAvaibookInicioVM(r.Huesped, reserva, r.Extracto, Hace(r.Fecha, ahora), r.NoVistos > 99 ? "99+" : r.NoVistos.ToString(Es),
+                $"{r.Huesped} ({reserva}): {r.NoVistos} sin ver, el último {r.Fecha.ToString("dd/MM/yyyy HH:mm", Es)}. Pulsa para abrir los mensajes de la reserva.",
+                new ComandoDelegado(() => _acciones.AbrirMensajesReserva?.Invoke(id), () => _acciones.AbrirMensajesReserva is not null)));
+        }
+        var mensajes = reservas.Sum(r => r.NoVistos);
+        TituloAvaibook = reservas.Count == 0 ? "" : $"{mensajes} {(mensajes == 1 ? "mensaje" : "mensajes")} en {reservas.Count} {(reservas.Count == 1 ? "reserva" : "reservas")}";
+        MasAvaibook = reservas.Count > MaxReservasAvaibook ? $"… y {reservas.Count - MaxReservasAvaibook} {(reservas.Count - MaxReservasAvaibook == 1 ? "reserva más" : "reservas más")}." : null;
+        HayAvaibook = reservas.Count > 0;
+    }
+
     // ------------------------------------------------------------ carga
 
     /// <summary>Carga los dos bloques (al abrir Inicio y con «Actualizar», que antes olvida lo leído).</summary>
@@ -200,6 +245,7 @@ public sealed class BloquesFase4VM : ModeloVista
         var certificado = CertificadoAsync(mia);
         await RevisionesAsync();
         await WhatsAppAsync();
+        await AvaibookAsync();
         await AgendaAsync(mia);
         await ocupacion;
         await certificado;

@@ -48,6 +48,15 @@ public sealed class VentaPorFacturar
     public string? TelefonoTitular { get; set; }
 
     /// <summary>
+    /// Móvil de WhatsApp del huésped («+34…»; integraciones/whatsapp E5): la importación de Avaibook lo rellena desde su teléfono si está vacío,
+    /// y el operador lo puede cambiar o quitar; con él, el enlace de la tasa y el código de acceso salen también por WhatsApp.
+    /// </summary>
+    public string? MovilWhatsApp { get; set; }
+
+    /// <summary>El móvil de WhatsApp lo ha puesto o quitado el operador: la importación de Avaibook ya no lo toca.</summary>
+    public bool MovilWhatsAppManual { get; set; }
+
+    /// <summary>
     /// Personas de la reserva que pagan el impuesto turístico antes de restar los menores (adultos más niños, sin bebés); null: sin dato, la
     /// reserva no entra en el cálculo (facturacion/reservas/impuesto-turistico).
     /// </summary>

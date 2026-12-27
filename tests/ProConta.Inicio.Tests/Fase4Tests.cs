@@ -411,6 +411,30 @@ public sealed class Fase4Tests
         Assert.Empty(vm.ChatsWhatsApp);
     }
 
+    [Fact]
+    public void Mensajes_de_Avaibook_enseña_las_reservas_con_mensajes_sin_ver_y_abre_sus_mensajes()
+    {
+        var abiertas = new List<int>();
+        var vm = new BloquesFase4VM(new ServicioBloques(new FuenteBloquesVacia()), new ContextoInicio("T01", 2026, "Prueba", _ => { }),
+            new AccionesInicio { AbrirMensajesReserva = abiertas.Add });
+        var ahora = new DateTime(2027, 1, 10, 13, 0, 0);
+        vm.AplicarAvaibook([
+            new MensajeAvaibookInicio(7, "Jane Doe", "Piso sintético", new DateTime(2027, 1, 12), new DateTime(2027, 1, 15), "Can I arrive at 22:00?", ahora.AddHours(-26), 1),
+            new MensajeAvaibookInicio(9, "Ana Prueba", "", new DateTime(2027, 1, 9), null, "¿Dónde aparco?", ahora.AddMinutes(-20), 2),
+        ], ahora);
+        Assert.True(vm.HayAvaibook);
+        Assert.Equal("3 mensajes en 2 reservas", vm.TituloAvaibook);
+        Assert.Equal(["Ana Prueba", "Jane Doe"], vm.MensajesAvaibook.Select(m => m.Nombre));
+        Assert.Equal("09/01", vm.MensajesAvaibook[0].Reserva);
+        Assert.Equal("Piso sintético · 12/01–15/01", vm.MensajesAvaibook[1].Reserva);
+        Assert.Equal("ayer 11:00", vm.MensajesAvaibook[1].Hace);
+        vm.MensajesAvaibook[1].Abrir.Execute(null);
+        Assert.Equal([7], abiertas);
+
+        vm.AplicarAvaibook([], ahora);
+        Assert.False(vm.HayAvaibook);
+    }
+
     [Theory]
     [InlineData(0, "ahora")]
     [InlineData(42, "hace 42 min")]

@@ -78,3 +78,4 @@ Entregas, todas caso b: 1) la web, en este hilo, probada con el entorno de prueb
 - 2026-12-23 12:12 · answer: ¿cómo protegernos de que pongan menos adultos para ahorrar tasas? → No bajar de lo reservado
 - 2026-12-23 12:33 · answer: abrir un borrador para el NIF del titular → Sí
 2026-12-26 15:05 · Derived from facturacion/reservas/planilla-de-reservas/planning: decir a ProContaVF qué reservas tienen la tasa pagada, con una consulta firmada; tasa cobrada en metálico marcada a mano en la venta.
+- 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): el enlace de cobro también sale por WhatsApp (plantilla enlace_tasa_turistica, en el idioma del móvil) si la reserva tiene móvil de WhatsApp, a la vez que por Avaibook, también desde la automatización; si un canal falla el otro sigue y queda enviado si ha salido por alguno.

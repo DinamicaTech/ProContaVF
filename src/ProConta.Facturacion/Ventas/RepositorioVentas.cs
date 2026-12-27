@@ -10,7 +10,7 @@ internal static class RepositorioVentas
         "v.IdVentaPorFacturar, v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia, v.FechaFin, v.Cantidad, v.Importe, " +
         "v.Comision, v.TipoIva, v.CausaExencion, v.Descripcion, v.Referencia, v.Titular, v.EmailTitular, v.TelefonoTitular, " +
         "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.CodigoAcceso, v.CodigoAccesoEnviado, v.IdAutorizacionNuki, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
-        "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, " +
+        "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, v.MovilWhatsApp, v.MovilWhatsAppManual, " +
         "f.EstadoFactura AS EstadoFacturaEnlazada, f.NumeroFactura AS NumeroFacturaEnlazada";
 
     private const string Desde = "VentasPorFacturar AS v LEFT JOIN Facturas AS f ON v.IdFactura = f.IdFactura";
@@ -37,6 +37,8 @@ internal static class RepositorioVentas
             Titular = r.Texto("Titular"),
             EmailTitular = r.Texto("EmailTitular"),
             TelefonoTitular = r.Texto("TelefonoTitular"),
+            MovilWhatsApp = r.Texto("MovilWhatsApp")?.Trim() is { Length: > 0 } wa ? wa : null,
+            MovilWhatsAppManual = r.Logico("MovilWhatsAppManual"),
             Personas = r.EnteroNulo("Personas"),
             PersonasAvaibook = r.EnteroNulo("PersonasAvaibook"),
             OrigenPersonas = r.Texto("OrigenPersonas")?.Trim(),
@@ -139,6 +141,31 @@ internal static class RepositorioVentas
                         "MotivoExencion = ?, IdAvaibook = ? WHERE IdVentaPorFacturar = ?",
             v.Personas, v.PersonasAvaibook, Recortar(v.OrigenPersonas, 10), v.Menores, Recortar(v.OrigenMenores, 10), v.EstanciaExenta,
             Recortar(v.MotivoExencion, 255), Recortar(v.IdAvaibook, 20), v.IdVentaPorFacturar);
+
+    /// <summary>
+    /// Guarda el móvil de WhatsApp que pone o quita el operador (integraciones/whatsapp E5), sin tocar nada más ni la versión: no cambia lo que se
+    /// factura, así que vale también en ventas facturadas o anuladas. Queda marcado como puesto a mano y la importación ya no lo toca.
+    /// </summary>
+    public static Task GuardarMovilWhatsAppAsync(ISesionDatos s, int id, string? movil) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET MovilWhatsApp = ?, MovilWhatsAppManual = True WHERE IdVentaPorFacturar = ?", Recortar(movil, 20), id);
+
+    /// <summary>
+    /// Rellena el móvil de WhatsApp de las reservas de la sociedad que no lo tienen ni lo ha quitado el operador, desde el teléfono que da Avaibook,
+    /// si parece un móvil (integraciones/whatsapp E5). Devuelve cuántas ha rellenado.
+    /// </summary>
+    public static async Task<int> RellenarMovilesWhatsAppAsync(ISesionDatos s, string idSociedad)
+    {
+        var filas = await s.ConsultarAsync("SELECT IdVentaPorFacturar, TelefonoTitular FROM VentasPorFacturar WHERE IdSociedad = ? AND MovilWhatsApp IS NULL " +
+            "AND MovilWhatsAppManual = False AND TelefonoTitular IS NOT NULL", f => (Id: f.Entero("IdVentaPorFacturar"), Telefono: f.Texto("TelefonoTitular")), idSociedad);
+        var n = 0;
+        foreach (var (id, telefono) in filas)
+            if (MovilesReserva.Normalizar(telefono) is { } movil)
+            {
+                await s.EjecutarAsync("UPDATE VentasPorFacturar SET MovilWhatsApp = ? WHERE IdVentaPorFacturar = ?", movil, id);
+                n++;
+            }
+        return n;
+    }
 
     /// <summary>Pone el id de la reserva en el API de Avaibook sin tocar nada más ni la versión (enlace-para-el-huesped).</summary>
     public static Task GuardarIdApiAvaibookAsync(ISesionDatos s, int id, string idApi) =>

@@ -147,7 +147,7 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
     /// </summary>
     public async Task<Resultado<MensajeWhatsApp>> EnviarPlantillaAsync(string idSociedad, int? idTercero, string movil, PlantillaWhatsApp plantilla,
         IReadOnlyDictionary<string, string> valores, string operador, CancellationToken ct = default, DocumentoWhatsApp? documento = null,
-        string? tipoOrigen = null, int? idOrigen = null)
+        string? tipoOrigen = null, int? idOrigen = null, int? idReserva = null)
     {
         var c = await ConexionAsync(idSociedad);
         if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<MensajeWhatsApp>.Fallo(motivo);
@@ -185,7 +185,8 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         {
             TipoOrigen = tipoOrigen ?? documento?.TipoOrigen, IdOrigen = tipoOrigen is null ? documento?.IdOrigen : idOrigen, IdDocumento = documento?.IdDocumento,
         };
-        if (idTercero is null)
+        if (idReserva is not null) mensaje = mensaje with { IdReserva = idReserva };
+        else if (idTercero is null)
         {
             // Desde la pantalla de WhatsApp, a un móvil sin tercero: va con la conversación (su reserva o su tercero, si ya está asignada).
             var asignaciones = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.AsignacionesAsync(s, idSociedad));
@@ -211,19 +212,49 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
             return Resultado<MensajeWhatsApp>.Fallo(new Error(ErrorSinMovil, "No tiene ningún móvil activo con la casilla WhatsApp.", Titulo,
                 "El WhatsApp solo va a los móviles cuyo titular ha aceptado recibirlo.", "Marca la casilla WhatsApp de su móvil en la ficha del tercero, o cambia «Avisos por» a Correo."));
         var movil = moviles[0].Movil;
+        var plantilla = await PlantillaParaAsync(idSociedad, nombrePlantilla, movil);
+        if (!plantilla.EsCorrecto) return Resultado<MensajeWhatsApp>.Fallo(plantilla.Errores);
+        var huecos = ValoresAviso(plantilla.Valor, valores);
+        var r = await EnviarPlantillaAsync(idSociedad, idTercero, movil, plantilla.Valor, huecos, operador, ct, documento, tipoOrigen, idOrigen);
+        return r;
+    }
+
+    /// <summary>La plantilla aprobada de ese nombre en el idioma del móvil (español si es +34; si no, inglés) o, si no la hay, en el otro.</summary>
+    public async Task<Resultado<PlantillaWhatsApp>> PlantillaParaAsync(string idSociedad, string nombrePlantilla, string movil)
+    {
         var idioma = PlantillaWhatsApp.IdiomaParaMovil(movil);
         var candidatas = (await PlantillasAsync(idSociedad)).Where(p => string.Equals(p.Nombre, nombrePlantilla, StringComparison.OrdinalIgnoreCase)).ToList();
         var plantilla = candidatas.Where(p => p.Aprobada).OrderByDescending(p => p.EsDelIdioma(idioma)).FirstOrDefault();
-        if (plantilla is null)
-            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.SinPlantilla",
-                candidatas.Count == 0 ? $"No está la plantilla «{nombrePlantilla}»." : $"La plantilla «{nombrePlantilla}» no está aprobada por Meta.", Titulo,
-                candidatas.Count == 0 ? "Se da de alta en el Administrador de WhatsApp de Meta con ese nombre y el programa la lee con «Leer plantillas de Meta»."
-                                      : $"Estado en Meta: {string.Join(", ", candidatas.Select(p => $"{PlantillaWhatsApp.TextoIdioma(p.Idioma)} {PlantillaWhatsApp.TextoEstado(p.Estado)}"))}.",
-                "Créala o espera a que Meta la apruebe, pulsa «Leer plantillas de Meta» en la pantalla de WhatsApp y repite el aviso."));
-        var huecos = ValoresAviso(plantilla, valores);
-        var r = await EnviarPlantillaAsync(idSociedad, idTercero, movil, plantilla, huecos, operador, ct, documento, tipoOrigen, idOrigen);
-        return r;
+        return plantilla is not null ? Resultado<PlantillaWhatsApp>.Correcto(plantilla) : Resultado<PlantillaWhatsApp>.Fallo(new Error("WhatsApp.SinPlantilla",
+            candidatas.Count == 0 ? $"No está la plantilla «{nombrePlantilla}»." : $"La plantilla «{nombrePlantilla}» no está aprobada por Meta.", Titulo,
+            candidatas.Count == 0 ? "Se da de alta en el Administrador de WhatsApp de Meta con ese nombre y el programa la lee con «Leer plantillas de Meta»."
+                                  : $"Estado en Meta: {string.Join(", ", candidatas.Select(p => $"{PlantillaWhatsApp.TextoIdioma(p.Idioma)} {PlantillaWhatsApp.TextoEstado(p.Estado)}"))}.",
+            "Créala o espera a que Meta la apruebe, pulsa «Leer plantillas de Meta» en la pantalla de WhatsApp y repite el envío."));
     }
+
+    /// <summary>
+    /// Manda una plantilla al móvil de una reserva (integraciones/whatsapp E5: enlace de la tasa, código de acceso, saludo) y la deja en la conversación
+    /// de esa reserva. Si la plantilla no está guardada, se leen las de Meta una vez.
+    /// </summary>
+    public async Task<Resultado<MensajeWhatsApp>> EnviarPlantillaAReservaAsync(string idSociedad, int idReserva, string movil, string nombrePlantilla,
+        IReadOnlyList<string> valores, string tipoOrigen, string operador, CancellationToken ct = default)
+    {
+        if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.MovilNoValido", $"«{movil}» no parece un móvil.", Titulo,
+                "Para WhatsApp hace falta un móvil con su prefijo de país (+34 si es de España).", "Corrige el móvil de WhatsApp en la ficha de la reserva."));
+        var plantilla = await PlantillaParaAsync(idSociedad, nombrePlantilla, destino);
+        if (!plantilla.EsCorrecto && plantilla.Errores[0].Codigo == "WhatsApp.SinPlantilla" && (await ActualizarPlantillasAsync(idSociedad, ct)).EsCorrecto)
+            plantilla = await PlantillaParaAsync(idSociedad, nombrePlantilla, destino);
+        if (!plantilla.EsCorrecto) return Resultado<MensajeWhatsApp>.Fallo(plantilla.Errores);
+        return await EnviarPlantillaAsync(idSociedad, null, destino, plantilla.Valor, ValoresAviso(plantilla.Valor, valores), operador, ct, null, tipoOrigen, idReserva, idReserva);
+    }
+
+    /// <summary>
+    /// Los mensajes de WhatsApp de una reserva (E5): los asignados a ella y los de su móvil entre un mes antes de la entrada y un mes después de la
+    /// salida, del más antiguo al más reciente.
+    /// </summary>
+    public Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeReservaAsync(string idSociedad, int idReserva, string? movil, DateTime entrada, DateTime salida) =>
+        bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.MensajesDeReservaAsync(s, idSociedad, idReserva, ClienteWhatsApp.NormalizarMovil(movil), entrada.AddDays(-31), salida.AddDays(32)));
 
     /// <summary>Los valores del aviso en los huecos del cuerpo, por su número ({{1}} el primero) o, si tienen nombre, por su orden.</summary>
     public static IReadOnlyDictionary<string, string> ValoresAviso(PlantillaWhatsApp plantilla, IReadOnlyList<string> valores)

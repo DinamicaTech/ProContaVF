@@ -31,6 +31,10 @@
         <MenuItem Header="{Binding Calendario.Listado.TextoTasaMetalico}" Command="{Binding Calendario.Listado.TasaMetalicoCommand}"
                   ToolTip="{Binding Calendario.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
         <Separator />
+        <MenuItem Header="Enviar WhatsApp…" Command="{Binding Calendario.Listado.EnviarWhatsAppCommand}" Visibility="{Binding Calendario.Listado.HayWhatsApp, Converter={StaticResource Visible}}"
+                  ToolTip="Escribe al huésped por WhatsApp: texto libre si ha escrito en las últimas 24 horas; si no, el saludo contacto_reserva" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem Header="Mensajes de la reserva…" Command="{Binding Calendario.Listado.MensajesReservaCommand}" Visibility="{Binding Calendario.Listado.HayMensajesReserva, Converter={StaticResource Visible}}"
+                  ToolTip="La conversación de Avaibook (también Airbnb y Booking) y los WhatsApp de la reserva, por fecha" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="Copiar el teléfono" Command="{Binding Calendario.Listado.CopiarTelefonoCommand}" ToolTip="Copia el teléfono del titular, para llamarle o escribirle" />
         <MenuItem Header="Ver en el planning" Command="{Binding Calendario.VerEnPlanningCommand}" ToolTip="Abre la pestaña «Planning» con esta reserva elegida" />
         <Separator />

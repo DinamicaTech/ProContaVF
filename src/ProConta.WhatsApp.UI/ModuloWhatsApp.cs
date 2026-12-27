@@ -215,6 +215,72 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
         }
     }
 
+    /// <summary>
+    /// «Enviar WhatsApp…» desde una reserva (integraciones/whatsapp E5). Dentro de las 24 horas desde el último mensaje del huésped, asigna su móvil a la
+    /// reserva y abre su conversación para escribir texto libre. Fuera, enseña la plantilla de saludo contacto_reserva con sus datos y la manda si se
+    /// confirma; queda en la conversación de la reserva. Devuelve true si se ha enviado o abierto la conversación.
+    /// </summary>
+    public async Task<bool> EnviarAReservaAsync(int idReserva, string nombre, string movil, IReadOnlyList<string> valoresContacto, Action<string>? abrirChat)
+    {
+        const string titulo = "Enviar WhatsApp";
+        try
+        {
+            if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino)
+            {
+                dialogos.MostrarErrores(titulo, [new Error("WhatsApp.MovilNoValido", $"«{movil}» no parece un móvil.", titulo,
+                    "Para WhatsApp hace falta un móvil con su prefijo de país (+34 si es de España).", "Corrige el campo «WhatsApp» de la reserva.")]);
+                return false;
+            }
+            var ahora = contexto.Servicio.Ahora;
+            if (abrirChat is not null && Ventana24h.Restante(await contexto.Servicio.UltimoRecibidoAsync(contexto.IdSociedad, destino), ahora) is not null)
+            {
+                await contexto.Servicio.AsignarAsync(contexto.IdSociedad, destino, null, idReserva);
+                abrirChat(destino);
+                return true;
+            }
+            var plantilla = await contexto.Servicio.PlantillaParaAsync(contexto.IdSociedad, PlantillaContacto, destino);
+            if (!plantilla.EsCorrecto && (await contexto.Servicio.ActualizarPlantillasAsync(contexto.IdSociedad)).EsCorrecto)
+                plantilla = await contexto.Servicio.PlantillaParaAsync(contexto.IdSociedad, PlantillaContacto, destino);
+            if (!plantilla.EsCorrecto)
+            {
+                dialogos.MostrarErrores(titulo, plantilla.Errores, "Han pasado más de 24 horas desde su último mensaje (o no ha escrito nunca): WhatsApp solo deja empezar con una plantilla aprobada.");
+                return false;
+            }
+            var texto = plantilla.Valor.Componer(ServicioWhatsApp.ValoresAviso(plantilla.Valor, valoresContacto));
+            if (dialogos.Preguntar($"Enviar WhatsApp a {nombre}",
+                    $"Han pasado más de 24 horas desde su último mensaje (o no ha escrito nunca), así que WhatsApp solo deja empezar con una plantilla aprobada. " +
+                    $"Irá este mensaje a {ConversacionWhatsApp.MovilVisible(destino)} y no se puede deshacer; cuando conteste, podrás escribirle lo que quieras:", [texto],
+                    new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Manda el saludo", Principal: true)) != 1) return false;
+            var r = await contexto.Servicio.EnviarPlantillaAReservaAsync(contexto.IdSociedad, idReserva, destino, PlantillaContacto, valoresContacto, "Reserva", contexto.Operador);
+            if (!r.EsCorrecto) { dialogos.MostrarErrores(titulo, r.Errores, "El huésped no ha recibido nada."); return false; }
+            contexto.Avisar($"WhatsApp enviado a {ConversacionWhatsApp.MovilVisible(destino)}: cuando conteste, saldrá en Correo › WhatsApp con su reserva.");
+            Cambiado?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            dialogos.MostrarErrores(titulo, [ErrorDeExcepcion.Explicar(ex, "WhatsApp.ErrorInesperado", "No he podido preparar el WhatsApp a la reserva.",
+                "Ha fallado la lectura de las plantillas o de la conversación.", "Vuelve a pulsar «Enviar WhatsApp…»; si sigue, copia este mensaje para consultarlo.")]);
+            return false;
+        }
+    }
+
+    /// <summary>Plantilla de saludo para escribir a un huésped fuera de las 24 horas (integraciones/whatsapp E5).</summary>
+    public const string PlantillaContacto = "contacto_reserva";
+
+    /// <summary>Los WhatsApp de una reserva, para su historial conjunto con Avaibook (E5).</summary>
+    public Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeReservaAsync(int idReserva, string? movil, DateTime entrada, DateTime salida) =>
+        contexto.Servicio.MensajesDeReservaAsync(contexto.IdSociedad, idReserva, movil, entrada, salida);
+
+    /// <summary>El estado de un mensaje enviado, en palabras: enviado, entregado, leído o fallido (con el motivo).</summary>
+    public static string TextoEstado(MensajeWhatsApp m) => m.Estado switch
+    {
+        EstadoMensajeWhatsApp.Entregado => "Entregado",
+        EstadoMensajeWhatsApp.Leido => "Leído",
+        EstadoMensajeWhatsApp.Fallido => "No entregado" + (string.IsNullOrWhiteSpace(m.Error) ? "" : $": {m.Error}"),
+        _ => "Enviado",
+    };
+
     /// <summary>Descarga del intermediario el fichero de un mensaje recibido a una carpeta temporal y lo abre.</summary>
     internal void AbrirFichero(MensajeWhatsApp m) => _ = AbrirFicheroAsync(m);
 
