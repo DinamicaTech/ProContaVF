@@ -51,3 +51,4 @@ Construido el 2026-12-23 en la rama del hilo «Construir el motor de automatizac
 - 2026-12-23 11:35 · Ejecutar ahora no debería ejecutar las acciones apagadas, no ?
 - 2026-12-23 11:35 · Pantalla probada, parece que funciona todo
 - 2026-12-23 18:30 · Diría que ya está actualizada producción,  pero me aparece esto:
+- 2026-12-28 10:20 · Derived from integraciones/avaibook: la acción «Cerrar las reservas del día» enganchada al motor, con su horario (20:00 por defecto) y la liberación al día siguiente.
