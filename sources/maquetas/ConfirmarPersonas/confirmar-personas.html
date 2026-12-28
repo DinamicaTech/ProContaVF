@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirmar las personas · maqueta</title>
+<meta name="claude:search" content="Maqueta de una página web móvil donde el huésped de un piso turístico confirma cuántos adultos, niños, bebés y mascotas vienen, con los valores de su reserva ya puestos. Tiene tres estados (por confirmar, confirmada, tasa pagada en el check-in), un panel con lo que se apuntaría en la reserva y las decisiones del diseño.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#E9EDF1,#0B141C);--ink:light-dark(#13212E,#E6EDF3);--soft:light-dark(#4A5A68,#9DB0C0);--card:light-dark(#fff,#13212E);--line:light-dark(#DCE3E9,#26394A);--navy:#0E3B5C;--amber:#F2A541}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button{font:inherit}
+.maq{max-width:1180px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:18px}
+.maq>h1{margin:0;font-size:34px;line-height:1.1;color:light-dark(var(--navy),#fff)}
+.maq>p{margin:0;max-width:760px;color:var(--soft)}
+.estados{display:flex;gap:8px;flex-wrap:wrap}
+.estados button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.estados button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.estados button:focus-visible,.web button:focus-visible,.web a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.cols{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.movil{border-radius:28px;overflow:hidden;box-shadow:0 10px 40px rgba(14,59,92,.25);border:8px solid #0B1620;background:#F4F6F8}
+.lado{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--card);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-size:18px}
+.panel p{margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th:not(:first-child){text-align:right}
+th{font-weight:600;color:var(--soft);font-size:13px}
+td.n{text-align:right;font-weight:700;white-space:nowrap}
+.marca{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;background:light-dark(#FFF1DC,#3B2A10);color:light-dark(#7A4A00,#F7C77A)}
+.preg{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px}
+.preg b{display:block}
+.preg span{color:var(--soft);font-size:14px}
+.nota{font-size:13px;color:var(--soft)}
+
+/* La web, con el estilo de la web de la tasa (src/pagina.js) */
+.web{color:#13212E;font-size:15px;line-height:1.45}
+.web a{color:#0B5CAD}
+.web header{background:#0E3B5C;color:#fff;padding:18px 18px 20px;display:flex;flex-direction:column;gap:12px}
+.web .piso{display:flex;align-items:center;gap:8px;font-weight:600}
+.web .idiomas{display:flex;gap:4px;flex-wrap:wrap}
+.web .idiomas button{min-width:44px;height:36px;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:none;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+.web .idiomas button[aria-current]{background:#F2A541;border-color:#F2A541;color:#0E1B2B}
+.web main{padding:14px;display:flex;flex-direction:column;gap:12px}
+.web h1{margin:4px 0 0;font-size:25px;line-height:1.2;color:#0E3B5C}
+.web .intro{margin:0;color:#4A5A68}
+.caja{background:#fff;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(14,59,92,.08)}
+.caja h2{margin:0;font-size:18px;color:#0E3B5C}
+.etiqueta{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#4A5A68}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dato{display:flex;flex-direction:column;gap:2px}.dato span:first-child,.suave{font-size:12px;color:#4A5A68}.dato span:last-child{font-size:16px;font-weight:600}
+.web p{margin:0}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fila>span{display:flex;flex-direction:column}
+.contador{display:flex;align-items:center;gap:10px;flex:none}
+.contador button{width:44px;height:44px;border-radius:22px;border:1px solid #B8C4CE;background:#fff;font-size:22px;color:#0E3B5C;cursor:pointer}
+.contador button:disabled{opacity:.35;cursor:default}
+.contador output{min-width:24px;text-align:center;font-size:20px;font-weight:700}
+.cambiado{color:#B4610A}
+.linea{display:flex;justify-content:space-between;gap:12px;font-size:14px}.linea b{white-space:nowrap}
+.total{border-top:1px solid #DCE3E9;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.total span{font-weight:700}.total b{font-size:22px;color:#0E3B5C;white-space:nowrap}
+.primario{min-height:50px;border-radius:25px;border:0;background:#0E3B5C;color:#fff;font-size:16px;font-weight:700;cursor:pointer;width:100%}
+.secundario{min-height:46px;border-radius:23px;border:1px solid #0E3B5C;background:#fff;color:#0E3B5C;font-size:15px;font-weight:700;cursor:pointer;width:100%}
+.aviso{background:#FFF6E8;color:#6B3E00;border-radius:10px;padding:10px 12px;font-size:13px}
+.ok{align-items:center;text-align:center}
+.web footer{display:flex;gap:16px;justify-content:center;font-size:13px;padding:6px 0 20px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px}
+.chk input{width:22px;height:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="maq">
+<h1>Confirmar las personas de la reserva</h1>
+<p>Maqueta de la página que abre el enlace del mensaje 1b. Es la misma web de la tasa, con su aspecto, y se abre con lo que sabemos de la reserva. No habla de la tasa, que se paga en el check-in. Los contadores funcionan; pulsa los estados para ver cada momento. Datos ficticios. <b>Versión 2 · 28/12/2026.</b></p>
+<div class="estados" role="group" aria-label="Estado">
+<button type="button" data-estado="pendiente" aria-pressed="true">1 · Por confirmar</button>
+<button type="button" data-estado="confirmada" aria-pressed="false">2 · Confirmada</button>
+<button type="button" data-estado="pagada" aria-pressed="false">3 · Tasa ya pagada en el check-in</button>
+</div>
+<div class="cols">
+<div class="movil"><div class="web" id="web"></div></div>
+<div class="lado">
+<section class="panel">
+<h2>Lo que apunta ProConta en la reserva</h2>
+<p class="nota" id="nota-pc"></p>
+<table>
+<thead><tr><th>Dato</th><th>Avaibook</th><th>Huésped</th></tr></thead>
+<tbody id="tabla-pc"></tbody>
+</table>
+<p class="nota">ProConta lo lee como hoy lee las tasas pagadas: al abrir el calendario o el planning y al pulsar «Actualizar». Bebés y mascotas son datos nuevos de la reserva. Si alguien lo ha corregido a mano en ProConta, no se pisa. Avaibook no se entera.</p>
+</section>
+<section class="panel">
+<h2>Lo que has decidido (v2)</h2>
+<ul class="preg">
+<li><b>Sin la tasa en la página.</b><span>Ni importe ni botón de pago, para que nadie apunte un adulto como niño para pagar menos. La tasa se paga en el check-in.</span></li>
+<li><b>Tres edades.</b><span>Adultos (17 o más), niños (2 a 16) y bebés (menos de 2).</span></li>
+<li><b>Nunca menos adultos que en la reserva inicial.</b><span>Ni al confirmar ni al cambiar después; el botón «−» se para ahí. Para menos, por el chat.</span></li>
+<li><b>4 plazas por piso.</b><span>Dos habitaciones: una con cama de matrimonio y otra con dos camas. Un bebé con cuna no ocupa plaza.</span></li>
+<li><b>Mascotas, sí.</b><span>Con sus normas a la vista al poner una: ni sofá ni camas, y sin ruido.</span></li>
+<li><b>Cuna, sí.</b><span>Al poner un bebé sale «Necesitamos cuna». Supongo una cuna por piso; dime si tenéis más.</span></li>
+<li><b>Cambios hasta la entrada.</b><span>Puede volver al enlace y cambiarlo mientras la tasa no esté pagada.</span></li>
+</ul>
+</section>
+</div>
+</div>
+</div>
+
+<script>
+{
+const T = {
+  es: {
+    titulo: "¿Cuántos sois?", intro: "Confírmenos quién viene para preparar el piso. Hemos rellenado lo que sabemos por su reserva.",
+    estancia: "Su estancia", entrada: "Entrada", salida: "Salida", noches: "Noches", reserva: "Reserva",
+    personas: "Personas", adultos: "Adultos", adultosN: "17 años o más", ninos: "Niños", ninosN: "De 2 a 16 años", bebes: "Bebés", bebesN: "Menos de 2 años",
+    mascotas: "Mascotas", mascotasN: "Perros o gatos", cuna: "Necesitamos cuna", cunaN: "El bebé en cuna no ocupa plaza.",
+    normasMascota: "Las mascotas no pueden subir al sofá ni a las camas, y no deben hacer ruido.",
+    menosAdultos: "Para indicar menos adultos de los reservados, escríbanos por el chat de la reserva.",
+    tope: (n) => `El piso tiene ${n} plazas: dos habitaciones, una con cama de matrimonio y otra con dos camas.`,
+    confirmar: "Confirmar", confirmadaTitulo: "¡Gracias! Lo tenemos apuntado", confirmadaTexto: "Si cambia algo antes de llegar, vuelva a abrir este enlace (nunca menos adultos de los reservados).",
+    cambiar: "Cambiar las personas",
+    pagadaTitulo: "Gracias, ya estáis registrados", pagadaTexto: "La tasa turística se pagó en el check-in. Para cambiar las personas, escríbanos por el chat de su reserva.",
+    contacto: "¿Algo no cuadra? Escríbanos por el chat de su reserva.", avisoLegal: "Aviso legal", privacidad: "Privacidad",
+    resumen: (a, n, b, m) => [a + (a === 1 ? " adulto" : " adultos"), n && n + (n === 1 ? " niño" : " niños"), b && b + (b === 1 ? " bebé" : " bebés"), m && m + (m === 1 ? " mascota" : " mascotas")].filter(Boolean).join(", "),
+  },
+  en: {
+    titulo: "How many of you are coming?", intro: "Let us know who is coming so we can get the flat ready. We have filled in what we know from your booking.",
+    estancia: "Your stay", entrada: "Check-in", salida: "Check-out", noches: "Nights", reserva: "Booking",
+    personas: "Guests", adultos: "Adults", adultosN: "17 or over", ninos: "Children", ninosN: "Aged 2 to 16", bebes: "Infants", bebesN: "Under 2",
+    mascotas: "Pets", mascotasN: "Dogs or cats", cuna: "We need a cot", cunaN: "An infant in a cot does not take up a place.",
+    normasMascota: "Pets must stay off the sofa and the beds, and must not make noise.",
+    menosAdultos: "To report fewer adults than booked, please message us in your booking chat.",
+    tope: (n) => `The flat sleeps ${n}: two bedrooms, one with a double bed and one with two single beds.`,
+    confirmar: "Confirm", confirmadaTitulo: "Thank you! We have it noted", confirmadaTexto: "If anything changes before you arrive, just open this link again (never fewer adults than booked).",
+    cambiar: "Change guests",
+    pagadaTitulo: "Thank you, you are checked in", pagadaTexto: "The tourist tax was paid at check-in. To change the number of guests, please message us in your booking chat.",
+    contacto: "Something not right? Message us in your booking chat.", avisoLegal: "Legal notice", privacidad: "Privacy",
+    resumen: (a, n, b, m) => [a + (a === 1 ? " adult" : " adults"), n && n + (n === 1 ? " child" : " children"), b && b + (b === 1 ? " infant" : " infants"), m && m + (m === 1 ? " pet" : " pets")].filter(Boolean).join(", "),
+  },
+};
+const IDIOMAS = ["es", "en", "fr", "de", "it", "pt"];
+const LOC = { es: "es-ES", en: "en-GB" };
+const R = { piso: "Castelldefels 133", codigo: "AV-48213", e: "2027-01-14", s: "2027-01-19", a: 2, n: 1, plazas: 4, cunas: 1, mascotasOk: true };
+const est = { estado: "pendiente", idioma: "es", a: R.a, n: R.n, b: 0, m: 0, cuna: false, hora: "" };
+const $ = (i) => document.getElementById(i);
+const noches = Math.round((Date.parse(R.s) - Date.parse(R.e)) / 864e5);
+const fecha = (iso) => new Intl.DateTimeFormat(LOC[est.idioma], { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+const total = () => est.a + est.n + Math.max(0, est.b - (est.cuna ? R.cunas : 0));
+
+function contador(k, t, nota, min) {
+  const v = est[k], cambio = (k === "a" && v !== R.a) || (k === "n" && v !== R.n) || ((k === "b" || k === "m") && v > 0);
+  const lleno = k !== "m" && total() >= R.plazas && !(k === "b" && est.cuna && est.b < R.cunas);
+  return `<div class="fila"><span>${t}<span class="suave">${nota}</span></span><div class="contador">
+<button type="button" data-c="${k}:-1" aria-label="− ${t}" ${v <= min ? "disabled" : ""}>−</button>
+<output class="${cambio ? "cambiado" : ""}">${v}</output>
+<button type="button" data-c="${k}:1" aria-label="+ ${t}" ${lleno || v >= 9 ? "disabled" : ""}>+</button></div></div>`;
+}
+
+function estancia(t) {
+  return `<section class="caja"><h2 class="etiqueta">${t.estancia}</h2><div class="tres">
+<div class="dato"><span>${t.entrada}</span><span>${fecha(R.e)}</span></div>
+<div class="dato"><span>${t.salida}</span><span>${fecha(R.s)}</span></div>
+<div class="dato"><span>${t.noches}</span><span>${noches}</span></div></div>
+<p class="suave">${t.reserva} ${R.codigo}</p></section>`;
+}
+
+function pinta() {
+  const t = T[est.idioma];
+  const casa = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F2A541" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg>`;
+  const idiomas = IDIOMAS.map((c) => `<button type="button" data-l="${c}" ${c === est.idioma ? 'aria-current="true"' : ""} ${T[c] ? "" : 'title="Sin traducir en la maqueta"'}>${c.toUpperCase()}</button>`).join("");
+  let cuerpo;
+  if (est.estado === "pendiente") {
+    cuerpo = `<h1>${t.titulo}</h1><p class="intro">${t.intro}</p>${estancia(t)}
+<section class="caja"><h2>${t.personas}</h2>
+${contador("a", t.adultos, t.adultosN, R.a)}
+${contador("n", t.ninos, t.ninosN, 0)}
+${contador("b", t.bebes, t.bebesN, 0)}
+${est.b ? `<label class="chk"><input type="checkbox" id="cuna" ${est.cuna ? "checked" : ""}> ${t.cuna}</label><p class="suave">${t.cunaN}</p>` : ""}
+${R.mascotasOk ? contador("m", t.mascotas, t.mascotasN, 0) : ""}
+${est.m ? `<p class="aviso">${t.normasMascota}</p>` : ""}
+<p class="suave">${t.menosAdultos}</p>
+${total() >= R.plazas ? `<p class="aviso">${t.tope(R.plazas)}</p>` : ""}
+</section>
+<button type="button" class="primario" data-ir="confirmada">${t.confirmar}</button>
+<p class="suave" style="text-align:center">${t.contacto}</p>`;
+  } else {
+    const pagada = est.estado === "pagada";
+    cuerpo = `<section class="caja ok">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#1C7C54" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="OK"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>
+<h1>${pagada ? t.pagadaTitulo : t.confirmadaTitulo}</h1><p>${pagada ? t.pagadaTexto : t.confirmadaTexto}</p></section>
+${estancia(t)}
+<section class="caja"><div class="linea"><span>${t.personas}</span><b>${t.resumen(est.a, est.n, est.b, est.m)}</b></div>
+${est.b && est.cuna ? `<div class="linea"><span>${t.cuna}</span><b>✓</b></div>` : ""}</section>
+${est.m ? `<p class="aviso">${t.normasMascota}</p>` : ""}
+${pagada ? "" : `<button type="button" class="secundario" data-ir="pendiente">${t.cambiar}</button>`}
+<p class="suave" style="text-align:center">${t.contacto}</p>`;
+  }
+  $("web").innerHTML = `<header><div class="piso">${casa}${R.piso}</div><nav class="idiomas" aria-label="Language">${idiomas}</nav></header>
+<main>${cuerpo}</main><footer><a href="#">${t.avisoLegal}</a><a href="#">${t.privacidad}</a></footer>`;
+  document.querySelectorAll("[data-estado]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.estado === est.estado));
+  pintaPc();
+}
+
+function pintaPc() {
+  const conf = est.estado !== "pendiente";
+  const h = (v) => (conf ? v : "—");
+  const filas = [
+    ["Adultos", R.a, h(est.a)], ["Niños (2 a 16)", R.n, h(est.n)], ["Bebés", "—", h(est.b)], ["Mascotas", "—", h(est.m)],
+    ["Cuna", "—", h(est.b ? (est.cuna ? "Sí" : "No") : "—")],
+  ];
+  $("tabla-pc").innerHTML = filas.map(([d, a, g]) => `<tr><td>${d}</td><td class="n">${a}</td><td class="n">${g}</td></tr>`).join("");
+  $("nota-pc").innerHTML = est.estado === "pendiente"
+    ? 'Aún sin confirmar: ProConta solo tiene lo que dio Avaibook.'
+    : est.estado === "pagada"
+      ? '<span class="marca">Tasa pagada en el check-in</span> Las personas ya no se pueden cambiar desde la web.'
+      : '<span class="marca">Confirmada por el huésped</span> Con fecha y hora. Si la reserva tenía el recordatorio del 1b pendiente, ya no sale.';
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button,input");
+  if (!b) return;
+  if (b.id === "cuna") { est.cuna = b.checked; pinta(); return; }
+  if (b.dataset.estado) { est.estado = b.dataset.estado; pinta(); }
+  else if (b.dataset.ir) { est.estado = b.dataset.ir; pinta(); $("web").scrollIntoView({ block: "nearest" }); }
+  else if (b.dataset.l) { if (T[b.dataset.l]) { est.idioma = b.dataset.l; pinta(); } }
+  else if (b.dataset.c) {
+    const [k, d] = b.dataset.c.split(":"), v = est[k] + Number(d);
+    if (v < 0) return;
+    est[k] = v; if (k === "b" && !v) est.cuna = false; pinta();
+  }
+});
+pinta();
+}
+</script>
+</body>
+</html>
