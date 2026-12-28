@@ -22,6 +22,11 @@ internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp w
 
     public Task<bool> DisponibleAsync() => whatsApp.DisponibleAsync();
 
+    public Task<string?> MotivoSinTextoLibreAsync(string movil) => whatsApp.MotivoSinTextoLibreAsync(movil);
+
+    public Task<ProConta.Nucleo.Resultados.Resultado<string>> ResponderAReservaAsync(int idReserva, string movil, string texto) =>
+        whatsApp.ResponderAReservaAsync(idReserva, movil, texto);
+
     public async Task<ProConta.Nucleo.Resultados.Resultado<string>> EnviarAvisoAsync(AvisoEnvio a)
     {
         ProConta.WhatsApp.DocumentoWhatsApp? documento = null;

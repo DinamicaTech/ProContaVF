@@ -221,25 +221,23 @@ public sealed class ModuloFacturacion
                 Dialogos.MostrarErrores("Mensajes de la reserva", [new ProConta.Nucleo.Resultados.Error("Ventas.NoExiste", "La reserva ya no existe.", VentaPorFacturar.RotuloDe(idVenta), null, "Actualiza la pantalla.")]);
                 return;
             }
-            var avisos = new List<string>();
-            if (r.EnAvaibook)
-            {
-                var leida = await m.ActualizarReservaAsync(idVenta);
-                if (!leida.EsCorrecto) avisos.Add($"No he podido leer Avaibook ahora ({leida.Errores[0].Mensaje}); enseño lo que ya estaba guardado.");
-            }
-            else avisos.Add("La reserva no viene del API de Avaibook: no tiene conversación allí.");
-            // Avaibook da muchos mensajes en HTML: se enseñan en texto plano y los que quedan vacíos no salen.
-            var lineas = (await m.MensajesAsync(idVenta)).Select(x => (x, Texto: TextoMensajeAvaibook.Plano(x.Texto))).Where(x => x.Texto.Length > 0)
-                .Select(x => new LineaMensajeReserva(x.x.Fecha, LineaMensajeReserva.Avaibook, x.x.DelHuesped, x.Texto,
-                    x.x.Remitente == MensajeAvaibook.Automatico ? "Automático" : null)).ToList();
-            if (WhatsApp is { } w && await w.DisponibleAsync())
-                lineas.AddRange((await w.MensajesDeReservaAsync(idVenta, r.Movil, r.Entrada, r.Salida ?? r.Entrada))
-                    .Select(x => new LineaMensajeReserva(x.Fecha, LineaMensajeReserva.WhatsApp, x.DelHuesped, x.Texto, x.Estado)));
-            await m.MarcarVistosAsync(idVenta);
-            MensajesAvaibookVistos?.Invoke();
+            var conWhatsApp = WhatsApp is { } w0 && await w0.DisponibleAsync();
+            var contenido = await LeerMensajesReservaAsync(m, r, conWhatsApp);
             var resumen = $"{r.Titular ?? "Sin titular"} · {r.Piso ?? "sin piso"} · {ProConta.UI.Base.Formato.Formatos.Fecha(r.Entrada)}" +
                 (r.Salida is DateTime s ? $" – {ProConta.UI.Base.Formato.Formatos.Fecha(s)}" : "") + (r.Movil is { } mv ? $" · WhatsApp {mv}" : " · sin WhatsApp");
-            var vm = new MensajesReservaVM($"Mensajes de la reserva {r.Rotulo}", resumen, lineas, avisos, WhatsApp is not null && !r.Anulada);
+            // Caja de respuesta (propietario 2026-12-28 12:04): por Avaibook si la reserva viene de su API, por WhatsApp si tiene móvil y hay conexión.
+            var canales = new List<string>();
+            if (!r.Anulada && r.EnAvaibook) canales.Add(LineaMensajeReserva.Avaibook);
+            if (!r.Anulada && conWhatsApp && r.Movil is not null) canales.Add(LineaMensajeReserva.WhatsApp);
+            var vm = new MensajesReservaVM($"Mensajes de la reserva {r.Rotulo}", resumen, contenido.Lineas, contenido.Avisos, WhatsApp is not null && !r.Anulada)
+            {
+                Canales = canales,
+                Recargar = () => LeerMensajesReservaAsync(m, r, conWhatsApp),
+                MotivoSinWhatsApp = WhatsApp is { } w1 && r.Movil is { } movil1 ? () => w1.MotivoSinTextoLibreAsync(movil1) : null,
+                Responder = (canal, texto) => canal == LineaMensajeReserva.WhatsApp && WhatsApp is { } w2 && r.Movil is { } movil2
+                    ? w2.ResponderAReservaAsync(idVenta, movil2, texto)
+                    : m.ResponderAsync(idVenta, texto),
+            };
             if (Dialogos.MostrarMensajesReserva(vm)) await EnviarWhatsAppReservaAsync(idVenta);
         }
         catch (Exception ex)
@@ -247,6 +245,31 @@ public sealed class ModuloFacturacion
             Dialogos.MostrarErrores("Mensajes de la reserva", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Ventas.ErrorMensajes", "No he podido enseñar los mensajes de la reserva.",
                 "Ha fallado la lectura de los mensajes guardados.", "Vuelve a pulsar «Mensajes de la reserva…»; si sigue, copia este mensaje para consultarlo.")]);
         }
+    }
+
+    /// <summary>
+    /// Lee de Avaibook la conversación de la reserva (si no puede, enseña lo guardado y lo dice), la junta con sus WhatsApp y da por vistos los
+    /// mensajes del huésped. Se usa al abrir «Mensajes de la reserva…» y cada minuto mientras está abierta.
+    /// </summary>
+    private async Task<ContenidoMensajesReserva> LeerMensajesReservaAsync(ServicioMensajesAvaibook m, ReservaMensajes r, bool conWhatsApp)
+    {
+        var avisos = new List<string>();
+        if (r.EnAvaibook)
+        {
+            var leida = await m.ActualizarReservaAsync(r.Id);
+            if (!leida.EsCorrecto) avisos.Add($"No he podido leer Avaibook ahora ({leida.Errores[0].Mensaje}); enseño lo que ya estaba guardado.");
+        }
+        else avisos.Add("La reserva no viene del API de Avaibook: no tiene conversación allí.");
+        // Avaibook da muchos mensajes en HTML: se enseñan en texto plano y los que quedan vacíos no salen.
+        var lineas = (await m.MensajesAsync(r.Id)).Select(x => (x, Texto: TextoMensajeAvaibook.Plano(x.Texto))).Where(x => x.Texto.Length > 0)
+            .Select(x => new LineaMensajeReserva(x.x.Fecha, LineaMensajeReserva.Avaibook, x.x.DelHuesped, x.Texto,
+                x.x.Remitente == MensajeAvaibook.Automatico ? "Automático" : null)).ToList();
+        if (conWhatsApp && WhatsApp is { } w)
+            lineas.AddRange((await w.MensajesDeReservaAsync(r.Id, r.Movil, r.Entrada, r.Salida ?? r.Entrada))
+                .Select(x => new LineaMensajeReserva(x.Fecha, LineaMensajeReserva.WhatsApp, x.DelHuesped, x.Texto, x.Estado)));
+        await m.MarcarVistosAsync(r.Id);
+        MensajesAvaibookVistos?.Invoke();
+        return new ContenidoMensajesReserva(lineas, avisos);
     }
 
     /// <summary>
