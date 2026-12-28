@@ -49,6 +49,19 @@ public interface IEnvioWhatsApp
     /// <summary>La sociedad tiene la conexión de WhatsApp activa y lista para enviar.</summary>
     Task<bool> DisponibleAsync();
 
+    /// <summary>
+    /// Ventana de 24 horas del móvil de una reserva: null si se le puede escribir texto libre ahora; si no, el motivo para enseñarlo junto a la caja
+    /// de respuesta de «Mensajes de la reserva…».
+    /// </summary>
+    Task<string?> MotivoSinTextoLibreAsync(string movil) => Task.FromResult<string?>("No se puede escribir por WhatsApp desde aquí.");
+
+    /// <summary>
+    /// Responde con texto libre al móvil de una reserva desde «Mensajes de la reserva…» (dentro de las 24 horas): lo deja en la conversación de la
+    /// reserva. Devuelve el medio («WhatsApp a +34…») o el error.
+    /// </summary>
+    Task<ProConta.Nucleo.Resultados.Resultado<string>> ResponderAReservaAsync(int idReserva, string movil, string texto) =>
+        Task.FromResult(ProConta.Nucleo.Resultados.Resultado<string>.Fallo(new ProConta.Nucleo.Resultados.Error("WhatsApp.NoDisponible", "WhatsApp no está disponible.", "WhatsApp", null, null)));
+
     /// <summary>Abre «Enviar por WhatsApp…» con el documento en la cabecera de la plantilla; true si se ha enviado.</summary>
     Task<bool> EnviarDocumentoAsync(DocumentoEnvio documento);
 

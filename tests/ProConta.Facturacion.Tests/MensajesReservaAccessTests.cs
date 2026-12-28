@@ -143,6 +143,47 @@ public sealed class MensajesReservaAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task LaRespuestaSeEnviaAlChatDeLaReservaYSaleEnLaConversacion()
+    {
+        var origen = await PrepararAsync();
+        var id = await VentaAsync(origen, new DateTime(2027, 1, 12), 3, "998877");
+        var avaibook = new AvaibookFalso { FechaEnvio = _reloj.Ahora };
+        avaibook.Conversaciones["998877"] = [new(new DateTime(2027, 1, 9, 18, 0, 0), "GUEST", "¿Puedo llegar a las 22:00?")];
+        var servicio = new ServicioMensajesAvaibook(Bd, avaibook, _reloj);
+        await servicio.ActualizarReservaAsync(id);
+        Assert.Single(await servicio.NoVistosAsync("T01"));
+
+        var r = await servicio.ResponderAsync(id, "  Sí, sin problema.  ");
+        Assert.True(r.EsCorrecto, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
+        Assert.Equal("Enviado por Avaibook.", r.Valor);
+        Assert.Equal(("998877", "Sí, sin problema."), Assert.Single(avaibook.Enviados));
+        var mensajes = await servicio.MensajesAsync(id);
+        Assert.Equal(2, mensajes.Count);
+        Assert.Equal((MensajeAvaibook.Nosotros, "Sí, sin problema."), (mensajes[^1].Remitente, mensajes[^1].Texto));
+        Assert.Empty(await servicio.NoVistosAsync("T01"));
+    }
+
+    [Fact]
+    public async Task LaRespuestaVaciaLargaSinApiOSinConexionNoSeEnvia()
+    {
+        var origen = await PrepararAsync();
+        var conApi = await VentaAsync(origen, new DateTime(2027, 1, 12), 3, "998877");
+        var sinApi = await VentaAsync(origen, new DateTime(2027, 1, 14), 2, null);
+        var avaibook = new AvaibookFalso();
+        var servicio = new ServicioMensajesAvaibook(Bd, avaibook, _reloj);
+
+        Assert.Equal("Avaibook.RespuestaVacia", (await servicio.ResponderAsync(conApi, "   ")).Errores.Single().Codigo);
+        Assert.Equal("Avaibook.RespuestaLarga", (await servicio.ResponderAsync(conApi, new string('a', ServicioMensajesAvaibook.LongitudMaximaRespuesta + 1))).Errores.Single().Codigo);
+        Assert.Equal("Avaibook.SinIdReserva", (await servicio.ResponderAsync(sinApi, "Hola")).Errores.Single().Codigo);
+        Assert.Equal("Ventas.NoExiste", (await servicio.ResponderAsync(999999, "Hola")).Errores.Single().Codigo);
+        avaibook.FalloEnvio = new Error("Avaibook.TokenNoValido", "No vale.", null, null, null);
+        Assert.Equal("Avaibook.TokenNoValido", (await servicio.ResponderAsync(conApi, "Hola")).Errores.Single().Codigo);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ConexionesAvaibook SET Activa = False"));
+        Assert.Equal("Avaibook.SinConexion", (await servicio.ResponderAsync(conApi, "Hola")).Errores.Single().Codigo);
+        Assert.Empty(avaibook.Enviados);
+    }
+
+    [Fact]
     public async Task CadaDiezMinutosSeLeenLasLlegadasDeUnMesLasEnCursoYLasSalidasDeUnaSemana()
     {
         var origen = await PrepararAsync();
@@ -195,8 +236,19 @@ public sealed class MensajesReservaAccessTests : IDisposable
         public Task<Resultado<IReadOnlyList<ReservaAvaibook>>> ReservasAsync(string direccion, string token, DateTime d, DateTime h, CancellationToken c = default) =>
             throw new InvalidOperationException("La prueba no importa.");
 
-        public Task<Resultado> EnviarMensajeAsync(string direccion, string token, string idReserva, string mensaje, CancellationToken c = default) =>
-            throw new InvalidOperationException("La prueba no envía.");
+        /// <summary>Lo «enviado»: no sale nada a Avaibook, se apunta y, si no falla, aparece en la conversación como nuestro.</summary>
+        public List<(string IdReserva, string Mensaje)> Enviados { get; } = [];
+        public Error? FalloEnvio { get; set; }
+        public DateTime FechaEnvio { get; set; }
+
+        public Task<Resultado> EnviarMensajeAsync(string direccion, string token, string idReserva, string mensaje, CancellationToken c = default)
+        {
+            if (FalloEnvio is { } f) return Task.FromResult(Resultado.Fallo(f));
+            Enviados.Add((idReserva, mensaje));
+            if (!Conversaciones.TryGetValue(idReserva, out var conv)) Conversaciones[idReserva] = conv = [];
+            conv.Add(new(FechaEnvio, "OWNER", mensaje));
+            return Task.FromResult(Resultado.Correcto());
+        }
 
         public Task<Resultado<PaginaMensajesAvaibook>> MensajesAsync(string direccion, string token, string idReserva, int pagina, CancellationToken c = default)
         {

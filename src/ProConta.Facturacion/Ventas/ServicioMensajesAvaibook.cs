@@ -97,6 +97,40 @@ public sealed class ServicioMensajesAvaibook(IBaseDatos bd, IClienteAvaibook ava
         return r.EsCorrecto ? Resultado<ResumenMensajesAvaibook>.Correcto(new(1, r.Valor.Nuevos, r.Valor.DelHuesped, [])) : Resultado<ResumenMensajesAvaibook>.Fallo(r.Errores);
     }
 
+    /// <summary>Longitud máxima de una respuesta por Avaibook (el chat de Avaibook, Airbnb y Booking).</summary>
+    public const int LongitudMaximaRespuesta = 4000;
+
+    /// <summary>
+    /// Responde al huésped por el chat de Avaibook de la reserva (POST /messages/, que llega a Airbnb o Booking si la reserva viene de allí), sin
+    /// confirmación (propietario 2026-12-28 12:05, 2A). Después vuelve a leer la conversación para que la respuesta salga ya en «Mensajes de la
+    /// reserva…» y da por vistos los mensajes del huésped. Si la relectura falla, el envío vale igual y se dice.
+    /// </summary>
+    public async Task<Resultado<string>> ResponderAsync(int idVentaPorFacturar, string texto, CancellationToken cancelacion = default)
+    {
+        texto = (texto ?? "").Trim();
+        if (texto.Length == 0)
+            return Resultado<string>.Fallo(new Error("Avaibook.RespuestaVacia", "Escribe el mensaje antes de enviarlo.", null, "El mensaje está vacío.", "Escribe el texto en la caja de abajo."));
+        if (texto.Length > LongitudMaximaRespuesta)
+            return Resultado<string>.Fallo(new Error("Avaibook.RespuestaLarga", $"El mensaje tiene {texto.Length} caracteres y el chat admite {LongitudMaximaRespuesta}.", null,
+                "Las plataformas cortan o rechazan los mensajes muy largos.", "Acórtalo o pártelo en dos mensajes."));
+        var venta = await bd.EjecutarAsync(s => s.ConsultarPrimeroAsync("SELECT IdSociedad, IdApiAvaibook, Anulada FROM VentasPorFacturar WHERE IdVentaPorFacturar = ?",
+            f => (Sociedad: (f.Texto("IdSociedad") ?? "").Trim(), IdApi: f.Texto("IdApiAvaibook")?.Trim(), Anulada: f.Logico("Anulada")), idVentaPorFacturar));
+        if (string.IsNullOrEmpty(venta.Sociedad))
+            return Resultado<string>.Fallo(new Error("Ventas.NoExiste", "La reserva ya no existe.", VentaPorFacturar.RotuloDe(idVentaPorFacturar), null, "Actualiza la pantalla."));
+        if (string.IsNullOrEmpty(venta.IdApi))
+            return Resultado<string>.Fallo(new Error("Avaibook.SinIdReserva", "Esta reserva no viene del API de Avaibook: no tiene chat allí.", VentaPorFacturar.RotuloDe(idVentaPorFacturar),
+                "Solo las reservas importadas por el API de Avaibook tienen conversación.", "Respóndele por WhatsApp o desde la plataforma de la reserva."));
+        if (await ImportadorAvaibook.LeerConexionAsync(bd, venta.Sociedad) is not { Activa: true, Token: { Length: > 0 } token } conexion)
+            return Resultado<string>.Fallo(new Error("Avaibook.SinConexion", "La conexión con Avaibook no está activa.", null, null,
+                "Actívala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
+        var envio = await avaibook.EnviarMensajeAsync(conexion.Direccion, token, venta.IdApi, texto, cancelacion);
+        if (!envio.EsCorrecto) return Resultado<string>.Fallo(envio.Errores);
+        await MarcarVistosAsync(idVentaPorFacturar);
+        var leida = await LeerYGuardarAsync(venta.Sociedad, idVentaPorFacturar, conexion.Direccion, token, cancelacion);
+        return Resultado<string>.Correcto(leida.EsCorrecto ? "Enviado por Avaibook."
+            : $"Enviado por Avaibook; aún no lo he podido volver a leer ({leida.Errores[0].Mensaje}), saldrá en la próxima actualización.");
+    }
+
     /// <summary>
     /// Lee la conversación de las reservas que llegan en los próximos 30 días, las que están en curso y las que salieron hace menos de 7, y guarda lo
     /// nuevo. Un fallo de una reserva no para las demás, salvo que el token no valga.
