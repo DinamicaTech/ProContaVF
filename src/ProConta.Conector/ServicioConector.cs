@@ -16,7 +16,7 @@ namespace ProConta.Conector;
 /// Lo que el conector de Claude Desktop puede hacer sobre la BD (plataforma/conector-claude): leer, proponer asientos manuales validándolos
 /// con el motor sin grabar, y grabar una propuesta ya validada. No tiene reglas contables propias: todas son las del motor de asientos.
 /// </summary>
-public sealed class ServicioConector
+public sealed partial class ServicioConector
 {
     public const string MarcaAsistente = "Propuesto por el asistente IA (Claude)";
     public const int MaximoAsientos = 50;

@@ -44,6 +44,16 @@ public sealed class VistaPrevia : ContentControl
     public static readonly DependencyProperty RutaProperty = DependencyProperty.Register(nameof(Ruta), typeof(string), typeof(VistaPrevia),
         new PropertyMetadata(null, (d, _) => ((VistaPrevia)d).Mostrar()));
 
+    public static readonly DependencyProperty AvisoVacioProperty = DependencyProperty.Register(nameof(AvisoVacio), typeof(string), typeof(VistaPrevia),
+        new PropertyMetadata("", (d, _) => ((VistaPrevia)d).Mostrar()));
+
+    /// <summary>Texto que se ve sin fichero (p. ej. «Elige un documento de la lista»); vacío por defecto.</summary>
+    public string AvisoVacio
+    {
+        get => (string)GetValue(AvisoVacioProperty);
+        set => SetValue(AvisoVacioProperty, value);
+    }
+
     /// <summary>Ruta del fichero que se ve; null deja la vista vacía.</summary>
     public string? Ruta
     {
@@ -59,7 +69,7 @@ public sealed class VistaPrevia : ContentControl
         _imagen.Visibility = Visibility.Collapsed;
         if (_web is not null) _web.Visibility = Visibility.Collapsed;
         _aviso.Visibility = Visibility.Visible;
-        if (string.IsNullOrWhiteSpace(ruta)) { _aviso.Text = ""; return; }
+        if (string.IsNullOrWhiteSpace(ruta)) { _aviso.Text = AvisoVacio; return; }
         if (!File.Exists(ruta)) { _aviso.Text = "No encuentro el fichero en la carpeta de documentos."; return; }
         switch (Path.GetExtension(ruta).ToLowerInvariant())
         {

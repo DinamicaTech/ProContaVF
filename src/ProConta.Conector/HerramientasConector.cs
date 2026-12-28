@@ -8,7 +8,7 @@ namespace ProConta.Conector;
 
 /// <summary>Herramientas MCP que ve Claude Desktop (plataforma/conector-claude). Cada una devuelve JSON o el texto de los errores para el operador.</summary>
 [McpServerToolType]
-public sealed class HerramientasConector(ServicioConector servicio)
+public sealed partial class HerramientasConector(ServicioConector servicio)
 {
     internal static readonly JsonSerializerOptions Json = new()
     {

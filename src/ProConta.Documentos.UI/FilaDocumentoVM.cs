@@ -106,7 +106,16 @@ public sealed class FilaDocumentoVM : ModeloVista, ProConta.UI.Base.Tablas.IFila
 
     /// <summary>En el panel de una ficha, el registro de la ficha: sus otros vínculos se ven aparte.</summary>
     public Vinculo? Excluir { get; init; }
-    public string TextoOtros => Vinculos.Where(v => Excluir is null || !v.Vinculo.MismoDestino(Excluir)).Select(v => v.Etiqueta) is var o && o.Any() ? string.Join(" · ", o) : "—";
+    /// <summary>En el panel del contrato, su activo: también se ve aparte, en la columna «De».</summary>
+    public Vinculo? ExcluirTambien { get; init; }
+    /// <summary>De cuál de los dos registros del panel es el documento (o de los dos).</summary>
+    public string TextoDe => (Excluir is not null && Datos.Vinculos.Any(v => v.MismoDestino(Excluir)), ExcluirTambien is not null && Datos.Vinculos.Any(v => v.MismoDestino(ExcluirTambien))) switch
+    {
+        (true, true) => $"{TiposEntidad.Nombre(Excluir!.TipoEntidad)} y {TiposEntidad.Nombre(ExcluirTambien!.TipoEntidad).ToLowerInvariant()}",
+        (false, true) => TiposEntidad.Nombre(ExcluirTambien!.TipoEntidad),
+        _ => Excluir is null ? "" : TiposEntidad.Nombre(Excluir.TipoEntidad),
+    };
+    public string TextoOtros => Vinculos.Where(v => (Excluir is null || !v.Vinculo.MismoDestino(Excluir)) && (ExcluirTambien is null || !v.Vinculo.MismoDestino(ExcluirTambien))).Select(v => v.Etiqueta) is var o && o.Any() ? string.Join(" · ", o) : "—";
     public int NumeroVersiones => Datos.NumeroVersiones;
     public string Tamano => Datos.Vigente is { } v ? (v.TamanoBytes >= 1024 * 1024 ? $"{v.TamanoBytes / 1024m / 1024m:0.0} MB" : $"{Math.Max(1, v.TamanoBytes / 1024)} KB") : "";
 

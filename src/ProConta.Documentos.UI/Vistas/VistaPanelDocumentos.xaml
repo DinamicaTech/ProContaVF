@@ -63,6 +63,8 @@
                         IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow" AutomationProperties.Name="Documentos de la ficha"
                         HorizontalScrollBarVisibility="Auto" ContextMenu="{StaticResource Menu.Panel}" MouseDoubleClick="Tabla_MouseDoubleClick" MinHeight="120">
         <pc:TablaProConta.Columns>
+          <DataGridTextColumn x:Name="ColumnaDe" Header="De" Binding="{Binding TextoDe}" Width="130" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="de" Visibility="Collapsed"
+                              pc:TablaProConta.Ayuda="De qué registro es el documento: del contrato, de su activo o de los dos" />
           <DataGridTextColumn Header="Fecha" Binding="{Binding FechaTexto}" SortMemberPath="FechaOrden" Width="96" ElementStyle="{StaticResource Texto.Celda.Mono}" pc:TablaProConta.Clave="fecha" />
           <DataGridTextColumn Header="Tipo" Binding="{Binding NombreTipo}" Width="170" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="tipo" />
           <DataGridTextColumn Header="Título" Binding="{Binding Datos.Titulo}" Width="*" MinWidth="200" ElementStyle="{StaticResource Texto.Celda}" pc:TablaProConta.Clave="titulo" />

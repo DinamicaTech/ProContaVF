@@ -556,6 +556,8 @@ public partial class VentanaPrincipal : Window
             _area, new ProConta.Tareas.UI.Vistas.DialogosTareas(() => this));
         _terceros.TareasEmbebidas = (id, nombre) => _tareas.CrearPanel(new ProConta.Tareas.VinculoTarea(ProConta.Tareas.TipoVinculoTarea.Tercero, id, nombre)).Vista;
         _facturacion.TareasDeContrato = (id, codigo) => _tareas.CrearPanel(new ProConta.Tareas.VinculoTarea(ProConta.Tareas.TipoVinculoTarea.Contrato, id, codigo)).Vista;
+        _facturacion.DocumentosDeContrato = (id, codigo, idActivo, activo) => _documentos.CrearPanelConPrevia(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Contrato, id, null, codigo),
+            idActivo is int a ? new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Activo, a, null, activo ?? "") : null);
 
         // Correo (correo/envio y correo/pantallas): cola durable procesada mientras la aplicación está abierta, compositor común,
         // lotes con resumen y registro de correo enviado. Facturas y Terceros lo usan sin duplicar transporte ni historial.

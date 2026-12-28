@@ -460,7 +460,14 @@ public sealed partial class ServicioContratos
         }
 
         var ahora = _reloj.Ahora;
-        // Un contrato ya de baja sigue de baja aunque se vuelva a generar su documento.
+        // Un contrato ya de baja sigue de baja aunque se vuelva a generar su documento, y uno firmado sigue firmado: su documento es el PDF firmado.
+        if (c.Estado == EstadosContrato.Firmado)
+        {
+            await _bd.EjecutarAsync(s => s.EjecutarAsync(
+                "UPDATE ContratosAlquiler SET DocumentoGenerado = ?, FechaGeneracion = ?, OperadorGeneracion = ?, GeneradoComoBorrador = ?, Version = Version + 1 WHERE IdContratoAlquiler = ?",
+                doc.ComoJson(), _reloj.Ahora, actor.Nombre, doc.EsBorrador, c.Id));
+            return Resultado<ContratoGenerado>.Correcto(new ContratoGenerado(rutas, doc.EsBorrador, doc.Faltan.Count));
+        }
         var estado = c.EstaDeBaja ? EstadosContrato.Baja : doc.EsBorrador ? EstadosContrato.Borrador : EstadosContrato.Generado;
         await _bd.EjecutarAsync(s => s.EjecutarAsync(
             "UPDATE ContratosAlquiler SET DocumentoGenerado = ?, FechaGeneracion = ?, OperadorGeneracion = ?, GeneradoComoBorrador = ?, IdDocumento = ?, Estado = ?, " +

@@ -14,6 +14,7 @@ Pantalla para generar un contrato desde su ficha: datos propuestos desde el acti
 - 2026-12-10 11:30 · Orden del documento (facturacion/contratos 2026-12-10 11:30): Título (su primer párrafo es el título y el segundo el subtítulo, sin encabezado), Reunidos y Manifiestan sin numerar; después «Cláusulas» y las secciones numeradas en el orden del tipo, con sus cláusulas n.m y las propias detrás; cierre, resumen y recuadros de firma. Un salto de línea dentro de una cláusula sale como salto en PDF, Word y la vista previa. Faltan solo los datos que usan las cláusulas que salen.
 - 2026-12-10 12:40 · Validado por el propietario (facturacion/contratos 2026-12-10 12:29).
 - 2026-12-10 18:50 · Ir al dato que falta (activos 2026-12-10 18:50): en «Faltan», un dato del activo abre su ficha en Datos con el cursor en su campo; la dirección y el municipio se completan en el bloque «Dirección» de la ficha, y el nombre del tipo de vía sale de la tabla oficial de la AEAT (validado por el propietario el 2026-12-11 09:09).
+- 2026-12-28 19:16 · Hijo nuevo facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf (borrador): incorporar los contratos vigentes ya firmados, con su PDF, por el conector de Claude.
 
 ## Requirements
 - 2026-12-08 14:06 · Los datos del contrato se obtendrán del activo y del tercero, principalmente.

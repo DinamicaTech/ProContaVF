@@ -7,7 +7,12 @@ namespace ProConta.Documentos.UI.Vistas;
 /// <summary>Panel Documentos de una ficha: se carga la primera vez que se enseña; doble clic abre el documento; los ficheros soltados se vinculan aquí.</summary>
 public partial class VistaPanelDocumentos : UserControl
 {
-    public VistaPanelDocumentos() => InitializeComponent();
+    public VistaPanelDocumentos()
+    {
+        InitializeComponent();
+        // La columna «De» solo tiene sentido en el panel que junta dos registros (el contrato y su activo).
+        DataContextChanged += (_, _) => ColumnaDe.Visibility = Vm?.ConTambien == true ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private PanelDocumentosVM? Vm => DataContext as PanelDocumentosVM;
 

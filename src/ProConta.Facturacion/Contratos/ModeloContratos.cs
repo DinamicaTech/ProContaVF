@@ -23,6 +23,8 @@ public static class EstadosContrato
 {
     public const string Borrador = "BORRADOR";
     public const string Generado = "GENERADO";
+    /// <summary>Contrato con su PDF firmado adjunto, que es su documento (facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf).</summary>
+    public const string Firmado = "FIRMADO";
     /// <summary>Contrato terminado: su baja está confirmada (facturacion/contratos/baja-de-contrato).</summary>
     public const string Baja = "BAJA";
 }
@@ -386,6 +388,7 @@ public sealed record ResumenContrato(
     public bool EstaDeBaja => Estado == EstadosContrato.Baja;
     public string TextoEstado => EstaDeBaja ? "De baja"
         : EsBaja && BajaConfirmada ? "Baja confirmada"
+        : Estado == EstadosContrato.Firmado ? "Firmado"
         : Estado == EstadosContrato.Generado ? (GeneradoComoBorrador ? "Generado (borrador)" : "Generado") : "Borrador";
     public string Programada => IdFacturaProgramada is int p ? Programadas.FacturaProgramada.RotuloDe(p) : "";
 }

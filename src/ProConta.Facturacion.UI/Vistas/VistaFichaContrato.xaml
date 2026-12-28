@@ -72,9 +72,14 @@
                     ToolTip="{pc:Tecla Contrato.EnviarCorreo, Texto='Abre el correo con el documento adjunto para los emails de los arrendatarios'}" />
             <!-- Lo menos usado en «Más ▾», para que la barra no tape nada en una ventana estrecha (propietario 2026-12-27 14:09). -->
             <Button Content="Más ▾" Margin="8,0,0,0" Click="Mas_Click"
-                    ToolTip="Enviar el contrato por WhatsApp y el certificado de alquiler para el empadronamiento">
+                    ToolTip="Adjuntar el contrato firmado, enlazarlo con su factura programada, enviarlo por WhatsApp y el certificado de alquiler para el empadronamiento">
               <Button.ContextMenu>
                 <ContextMenu>
+                  <MenuItem Header="Adjuntar el contrato firmado…" Command="{Binding AdjuntarFirmadoCommand}"
+                            ToolTip="Guarda el PDF del contrato firmado en Documentos, vinculado al contrato, a los firmantes y al activo; pasa a ser el documento del contrato y el contrato queda «Firmado»" />
+                  <MenuItem Header="Enlazar con la programada…" Command="{Binding EnlazarProgramadaCommand}"
+                            ToolTip="Para un contrato ya vigente: lo une con la factura programada que ya existe de su activo, sin crear otra ni la primera factura" />
+                  <Separator />
                   <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}"
                             Visibility="{Binding WhatsAppActivo, Converter={StaticResource Visible}}"
                             ToolTip="Manda el contrato en PDF al móvil con la casilla WhatsApp del arrendatario, con una plantilla aprobada con cabecera «Documento»" />
@@ -93,9 +98,9 @@
 
       <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="560" MinWidth="420" />
+          <ColumnDefinition x:Name="ColumnaIzquierda" Width="560" MinWidth="420" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" MinWidth="420" />
+          <ColumnDefinition x:Name="ColumnaDerecha" Width="*" MinWidth="420" />
         </Grid.ColumnDefinitions>
 
         <!-- IZQUIERDA: Datos, Cláusulas y Faltan -->
@@ -535,6 +540,12 @@
             </ScrollViewer>
           </TabItem>
 
+          <!-- Documentos (generar-contratos-a-partir-de-pdf 2026-12-28): los del contrato y los de su activo -->
+          <TabItem Header="Documentos" Visibility="{Binding HayDocumentos, Converter={StaticResource Visible}}"
+                   ToolTip="Documentos del contrato y de su activo (contrato firmado, certificado energético, cédula…); lo que añadas aquí queda vinculado a los dos">
+            <ContentControl Content="{Binding PanelDocumentos}" Margin="12,8" />
+          </TabItem>
+
           <!-- Tareas (tareas 2026-12-15): recordatorios vinculados al contrato -->
           <TabItem Header="{Binding PanelTareas.DataContext.TituloPestana, FallbackValue=Tareas, TargetNullValue=Tareas}" Visibility="{Binding HayTareas, Converter={StaticResource Visible}}"
                    ToolTip="Tareas y recordatorios del contrato: avisan en la agenda de Inicio con la antelación de cada una">
@@ -542,11 +553,17 @@
           </TabItem>
         </TabControl>
 
-        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
+        <GridSplitter x:Name="Divisor" Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{StaticResource Pincel.Linea}" ResizeBehavior="PreviousAndNext"
                       ToolTip="Arrastra para repartir el ancho entre los datos y el documento" />
 
+        <!-- DERECHA, en Documentos: el documento elegido (generar-contratos-a-partir-de-pdf 2026-12-28) -->
+        <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}" Visibility="{Binding VerDocumentoElegido, Converter={StaticResource Visible}}">
+          <TextBlock DockPanel.Dock="Top" Text="Documento elegido" FontWeight="SemiBold" Margin="14,10" />
+          <ContentControl Content="{Binding PreviaDocumento}" Margin="14,0,14,14" />
+        </DockPanel>
+
         <!-- DERECHA: el documento en vivo -->
-        <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}">
+        <DockPanel Grid.Column="2" Background="{StaticResource Pincel.Fondo}" Visibility="{Binding VerContrato, Converter={StaticResource Visible}}">
           <DockPanel DockPanel.Dock="Top" Margin="14,10">
             <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Resaltar}" Content="Resaltar datos y cláusulas propias"
                       ToolTip="Marca en amarillo lo que viene de los datos y con una raya naranja las cláusulas propias; no sale en el documento final" />

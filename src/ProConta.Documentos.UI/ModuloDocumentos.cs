@@ -147,11 +147,24 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
     }
 
     /// <summary>Panel Documentos para la ficha de un registro (un tercero, un activo, un modelo…). Se carga al enseñarse.</summary>
-    public FrameworkElement CrearPanel(Vinculo destino)
+    public FrameworkElement CrearPanel(Vinculo destino, Vinculo? tambien = null)
     {
-        var vm = new PanelDocumentosVM(this, destino);
+        var vm = new PanelDocumentosVM(this, destino, tambien);
         _paneles.Add(new WeakReference<PanelDocumentosVM>(vm));
         return new Vistas.VistaPanelDocumentos { DataContext = vm };
+    }
+
+    /// <summary>
+    /// Panel Documentos y, aparte, la vista previa del documento que se elige en él (la ficha del contrato la pone en su panel derecho,
+    /// generar-contratos-a-partir-de-pdf 2026-12-28).
+    /// </summary>
+    public (FrameworkElement Panel, FrameworkElement Previa) CrearPanelConPrevia(Vinculo destino, Vinculo? tambien = null)
+    {
+        var panel = CrearPanel(destino, tambien);
+        var previa = new Vistas.VistaPrevia { AvisoVacio = "Elige un documento de la lista para verlo aquí." };
+        System.Windows.Data.BindingOperations.SetBinding(previa, Vistas.VistaPrevia.RutaProperty,
+            new System.Windows.Data.Binding("Actual.Ruta") { Source = panel.DataContext, Mode = System.Windows.Data.BindingMode.OneWay });
+        return (panel, previa);
     }
 
     /// <summary>Lo llama cualquier parte tras cambiar documentos: la pantalla y los paneles abiertos vuelven a leer.</summary>
@@ -171,11 +184,11 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
     /// Añade ficheros: a la bandeja (pantalla) o, con <paramref name="destino"/>, vinculados a ese registro y archivados si la propuesta está completa
     /// (panel de una ficha). Avisa de lo añadido, lo repetido y los errores.
     /// </summary>
-    internal async Task<IReadOnlyList<int>> AnadirAsync(IReadOnlyList<string> rutas, bool mover, Vinculo? destino)
+    internal async Task<IReadOnlyList<int>> AnadirAsync(IReadOnlyList<string> rutas, bool mover, Vinculo? destino, Vinculo? tambien = null)
     {
         if (rutas.Count == 0) return [];
         if (!await contexto.Servicio.PuedeAsync()) { SinPermiso(); return []; }
-        var r = await contexto.Servicio.AnadirABandejaAsync(contexto.IdSociedad, rutas, mover, destino is null ? null : [destino], archivarSiListo: destino is not null);
+        var r = await contexto.Servicio.AnadirABandejaAsync(contexto.IdSociedad, rutas, mover, destino is null ? null : tambien is null ? [destino] : [destino, tambien], archivarSiListo: destino is not null);
         if (!r.EsCorrecto)
         {
             dialogos.MostrarErrores("No he podido añadir los documentos", r.Errores);
@@ -191,8 +204,8 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
                 var docs = await contexto.Servicio.DeAsync(contexto.IdSociedad, destino);
                 var pendientes = docs.Count(d => v.Anadidos.Contains(d.IdDocumento) && d.PorClasificar);
                 contexto.Avisar(pendientes == 0
-                    ? $"{Plural(v.Anadidos.Count, "documento archivado", "documentos archivados")} y vinculado{(v.Anadidos.Count == 1 ? "" : "s")} a {destino.Etiqueta}."
-                    : $"Vinculado{(v.Anadidos.Count == 1 ? "" : "s")} a {destino.Etiqueta}. {Plural(pendientes, "queda", "quedan")} en Documentos › Por clasificar porque falta el tipo o la fecha.");
+                    ? $"{Plural(v.Anadidos.Count, "documento archivado", "documentos archivados")} y vinculado{(v.Anadidos.Count == 1 ? "" : "s")} a {destino.Etiqueta}{(tambien is null ? "" : " y " + tambien.Etiqueta)}."
+                    : $"Vinculado{(v.Anadidos.Count == 1 ? "" : "s")} a {destino.Etiqueta}{(tambien is null ? "" : " y " + tambien.Etiqueta)}. {Plural(pendientes, "queda", "quedan")} en Documentos › Por clasificar porque falta el tipo o la fecha.");
                 if (contexto.TrasAnadir is { } tras)
                 {
                     try { await tras(destino, [.. docs.Where(d => v.Anadidos.Contains(d.IdDocumento))]); }
