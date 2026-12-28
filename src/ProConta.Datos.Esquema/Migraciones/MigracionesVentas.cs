@@ -520,4 +520,35 @@ public static class MigracionesVentas
             new("CerradurasNuki", "FechaEstado", "Cuándo se leyó de Nuki este estado (al abrir la pestaña «Cerraduras», con «Actualizar de Nuki» o tras importar de Avaibook)."),
         ],
     };
+    /// <summary>
+    /// Cierre de las reservas del día (integraciones/avaibook): cada noche que el programa bloquea en el calendario de Avaibook (la acción de las 20:00 o
+    /// el comando «bloquea» por WhatsApp), para liberar después solo esas y no tocar nunca los cierres que pone el propietario. Solo añade.
+    /// </summary>
+    public static Migracion BloqueosAvaibook { get; } = new(
+        "20261228_1030_BLOQUEOS_AVAIBOOK", 261228103,
+        "Avaibook: noches que el programa ha bloqueado en el calendario para cerrar las reservas del día, y cuándo las liberó.",
+        "integraciones/avaibook",
+        // Sin relación con Sociedades (máximo de Access), como ConexionesAvaibook.
+        new CrearTabla("BloqueosAvaibook",
+            "CREATE TABLE BloqueosAvaibook (IdBloqueoAvaibook COUNTER CONSTRAINT PK_BloqueosAvaibook PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdAlojamientoAvaibook LONG NOT NULL CONSTRAINT FK_BloqueosAvaibook_Alojamiento REFERENCES AlojamientosAvaibook (IdAlojamientoAvaibook), " +
+            "Noche DATETIME NOT NULL, Origen TEXT(20) NOT NULL, FechaBloqueo DATETIME NOT NULL, Operador TEXT(100), FechaLiberado DATETIME, Nota TEXT(255))"),
+        new CrearIndice("BloqueosAvaibook", "UX_BloqueosAvaibook_Noche",
+            "CREATE UNIQUE INDEX UX_BloqueosAvaibook_Noche ON BloqueosAvaibook (IdAlojamientoAvaibook, Noche)"),
+        new CrearIndice("BloqueosAvaibook", "IX_BloqueosAvaibook_Pendientes", "CREATE INDEX IX_BloqueosAvaibook_Pendientes ON BloqueosAvaibook (IdSociedad, FechaLiberado)"))
+    {
+        Descripciones =
+        [
+            new("BloqueosAvaibook", null, "Noches que el programa ha bloqueado en el calendario de Avaibook para cerrar las reservas del día (integraciones/avaibook). Solo se liberan estas: los cierres del propietario no están aquí y nunca se tocan."),
+            new("BloqueosAvaibook", "IdBloqueoAvaibook", "Número interno del bloqueo."),
+            new("BloqueosAvaibook", "IdSociedad", "Sociedad de la conexión con Avaibook."),
+            new("BloqueosAvaibook", "IdAlojamientoAvaibook", "Piso (alojamiento de Avaibook) cuya noche se bloqueó."),
+            new("BloqueosAvaibook", "Noche", "Noche bloqueada: la que empieza ese día, en hora de Madrid. Las reservas que entran al día siguiente no se ven afectadas."),
+            new("BloqueosAvaibook", "Origen", "Quién la bloqueó: AUTOMATICO (la acción «Cerrar las reservas del día» de Automatizaciones) o COMANDO (el comando «bloquea» por WhatsApp)."),
+            new("BloqueosAvaibook", "FechaBloqueo", "Cuándo se bloqueó en Avaibook."),
+            new("BloqueosAvaibook", "Operador", "Operador o proceso que la bloqueó (Agente, o el tercero que mandó el comando)."),
+            new("BloqueosAvaibook", "FechaLiberado", "Cuándo se liberó en Avaibook, ya pasada la noche; vacío, sigue bloqueada."),
+            new("BloqueosAvaibook", "Nota", "Lo último que pasó al liberarla, si Avaibook no la quiso liberar."),
+        ],
+    };
 }

@@ -77,6 +77,24 @@ public interface IClienteAvaibook
     Task<Resultado<PaginaMensajesAvaibook>> MensajesAsync(string direccion, string token, string idReserva, int pagina, CancellationToken cancelacion = default) =>
         Task.FromResult(Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.SinMensajes", "Este acceso a Avaibook no lee mensajes.", null, null,
             "Consulta la conversación en Avaibook.")));
+
+    /// <summary>
+    /// Si un alojamiento está libre la noche que empieza en <paramref name="noche"/> (GET /accommodations/{id}/availability/ con la salida al día siguiente:
+    /// 1 libre, 0 ocupado, 2 parcial; integraciones/avaibook). Por defecto no está disponible.
+    /// </summary>
+    Task<Resultado<int>> DisponibilidadAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default) =>
+        Task.FromResult(Resultado<int>.Fallo(SinCalendario()));
+
+    /// <summary>Bloquea esa noche en el calendario (POST /accommodations/{id}/calendar/ con la misma fecha de inicio y fin; 201). Por defecto no está disponible.</summary>
+    Task<Resultado> BloquearNocheAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default) =>
+        Task.FromResult(Resultado.Fallo(SinCalendario()));
+
+    /// <summary>Libera esa noche (DELETE /accommodations/{id}/calendar/?startDate=&amp;endDate=, la misma fecha; 200). Por defecto no está disponible.</summary>
+    Task<Resultado> LiberarNocheAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default) =>
+        Task.FromResult(Resultado.Fallo(SinCalendario()));
+
+    private static Error SinCalendario() => new("Avaibook.SinCalendario", "Este acceso a Avaibook no cambia el calendario.", null, null,
+        "Cierra la noche a mano en el calendario de Avaibook.");
 }
 
 /// <summary>Un mensaje de la conversación de una reserva en Avaibook: solo trae fecha, remitente (GUEST, OWNER o DEFAULT) y texto.</summary>
@@ -188,6 +206,77 @@ public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
         {
             return Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.RespuestaNoValida", "Los mensajes de Avaibook no tienen el formato esperado.", null,
                 "Puede que Avaibook haya cambiado la forma en que entrega los mensajes.", "Pulsa «Copiar» en este aviso y envíaselo a quien te da soporte.", ErrorDeExcepcion.Tecnico(ex)));
+        }
+    }
+
+    public Task<Resultado<int>> DisponibilidadAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default) =>
+        CalendarioAsync(HttpMethod.Get, $"{Alojamiento(direccion, idAlojamiento)}/availability/?startDate={noche:yyyy-MM-dd}&endDate={noche.AddDays(1):yyyy-MM-dd}",
+            token, null, idAlojamiento, noche, "ver si está libre", LeerDisponibilidad, cancelacion);
+
+    public async Task<Resultado> BloquearNocheAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default)
+    {
+        var cuerpo = JsonSerializer.Serialize(new Dictionary<string, string> { ["startDate"] = $"{noche:yyyy-MM-dd}", ["endDate"] = $"{noche:yyyy-MM-dd}" });
+        var r = await CalendarioAsync(HttpMethod.Post, $"{Alojamiento(direccion, idAlojamiento)}/calendar/", token, cuerpo, idAlojamiento, noche, "bloquear la noche",
+            _ => 0, cancelacion);
+        return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
+    }
+
+    public async Task<Resultado> LiberarNocheAsync(string direccion, string token, string idAlojamiento, DateTime noche, CancellationToken cancelacion = default)
+    {
+        var r = await CalendarioAsync(HttpMethod.Delete, $"{Alojamiento(direccion, idAlojamiento)}/calendar/?startDate={noche:yyyy-MM-dd}&endDate={noche:yyyy-MM-dd}",
+            token, null, idAlojamiento, noche, "liberar la noche", _ => 0, cancelacion);
+        return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
+    }
+
+    private static string Alojamiento(string direccion, string id) => $"{direccion.TrimEnd('/')}/accommodations/{Uri.EscapeDataString(id)}";
+
+    /// <summary>La disponibilidad es un número suelto (1, 0 o 2); se admite también entre comillas o dentro de un objeto con «availability».</summary>
+    public static int LeerDisponibilidad(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var e = doc.RootElement;
+        if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("availability", out var v)) e = v;
+        if (e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n)) return n;
+        if (e.ValueKind == JsonValueKind.String && int.TryParse(e.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return n;
+        throw new JsonException("La disponibilidad no es un número.");
+    }
+
+    /// <summary>Una llamada al calendario de un alojamiento, con los errores en palabras del operador (qué piso, qué noche y qué hacer).</summary>
+    private async Task<Resultado<int>> CalendarioAsync(HttpMethod metodo, string url, string token, string? cuerpo, string idAlojamiento, DateTime noche, string que,
+        Func<string, int> leer, CancellationToken cancelacion)
+    {
+        using var peticion = new HttpRequestMessage(metodo, url);
+        peticion.Headers.Add("X-AUTH-TOKEN", token);
+        peticion.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (cuerpo is not null) peticion.Content = new StringContent(cuerpo, Encoding.UTF8, "application/json");
+        var cual = $"el alojamiento {idAlojamiento} la noche del {noche:dd/MM/yyyy}";
+        try
+        {
+            using var respuesta = await http.SendAsync(peticion, cancelacion);
+            var texto = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            if (respuesta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return Resultado<int>.Fallo(new Error("Avaibook.TokenNoValido", $"Avaibook no acepta el token para {que} en {cual}.", null,
+                    "El token no es el de producción, ha caducado o no tiene permiso para el calendario.",
+                    "Copia la clave «owner» de app.avaibook.com › API y pégala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+                return Resultado<int>.Fallo(new Error("Avaibook.AlojamientoNoEncontrado", $"Avaibook no encuentra el alojamiento {idAlojamiento} para {que}.", null,
+                    "Puede que el alojamiento se haya borrado en Avaibook.",
+                    "Desactívalo en Parámetros y tablas › Integraciones › Avaibook · Alojamientos si ya no se alquila.", Recortar(texto, 500)));
+            if (!respuesta.IsSuccessStatusCode)
+                return Resultado<int>.Fallo(new Error("Avaibook.Error", $"Avaibook no ha dejado {que} en {cual}: ha respondido {(int)respuesta.StatusCode} ({respuesta.ReasonPhrase}).", null, null,
+                    "Vuelve a intentarlo en unos minutos; si sigue, ciérrala a mano en el calendario de Avaibook.", Recortar(texto, 500)));
+            return Resultado<int>.Correcto(leer(texto));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return Resultado<int>.Fallo(new Error("Avaibook.SinConexion", $"No he podido conectar con Avaibook para {que} en {cual}.", null,
+                ex is TaskCanceledException ? "Avaibook no ha contestado a tiempo." : "No hay conexión a Internet o Avaibook no está disponible ahora.",
+                "Comprueba la conexión a Internet; se reintenta en el siguiente latido.", ErrorDeExcepcion.Tecnico(ex)));
+        }
+        catch (JsonException ex)
+        {
+            return Resultado<int>.Fallo(new Error("Avaibook.RespuestaNoValida", $"La respuesta de Avaibook al intentar {que} no tiene el formato esperado.", null,
+                "Puede que Avaibook haya cambiado su API.", "Pulsa «Copiar» en este aviso y envíaselo a quien te da soporte.", ErrorDeExcepcion.Tecnico(ex)));
         }
     }
 

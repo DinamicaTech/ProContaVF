@@ -326,7 +326,9 @@ public partial class VentanaPrincipal : Window
         _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
         ProConta.Automatizaciones.MotorAutomatizaciones MotorAutomatizaciones() => new(bd,
             [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal,
-                new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp))))],
+                new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp)))),
+                // Cierre de las reservas del día (integraciones/avaibook).
+                ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, HttpPayPal)],
             avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
             MotorAutomatizaciones(),

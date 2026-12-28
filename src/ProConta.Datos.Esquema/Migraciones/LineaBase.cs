@@ -193,6 +193,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.DocumentosWhatsApp,
         MigracionesPlataforma.AvisosPorTercero,
         MigracionesPlataforma.MensajesReservas,
+        MigracionesVentas.BloqueosAvaibook,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
