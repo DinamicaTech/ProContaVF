@@ -14,6 +14,13 @@
     <ProjectReference Include="..\ProConta.Mantenimiento\ProConta.Mantenimiento.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Firma electrónica de los certificados en PDF (contabilidad/modelos-tributarios/certificados/firma-digital-pdf). Fijada en la 6.2.4, la última
+         con licencia MIT: desde la 6.5 PDFsharp es AGPL, así que no se actualiza sin decidirlo antes. Su Pkcs 8.0.1 tiene un aviso de seguridad:
+         se fuerza la 10.0.16, ya corregida. -->
+    <PackageReference Include="PDFsharp" Version="[6.2.4]" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Catálogo de plantillas de serie, el mismo fichero que siembra la migración: «Volver a la versión de serie» y «está cambiada» lo leen de aquí. -->
     <!-- Tablas auxiliares de domicilios de la AEAT (activos/ficha-de-activo 2026-12-10): tipos de vía, municipios y provincias. -->
     <EmbeddedResource Include="Modelos\Tablas\*.txt" />

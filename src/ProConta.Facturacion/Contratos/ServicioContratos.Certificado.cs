@@ -13,6 +13,12 @@ public sealed record CertificadoGenerado(string Ruta, int IdDocumento, string No
 public sealed partial class ServicioContratos
 {
     /// <summary>
+    /// Firma electrónica del certificado de empadronamiento (contabilidad/modelos-tributarios/certificados/firma-digital-pdf), si la empresa tiene marcada
+    /// «Firmar los certificados al generarlos»; null: la de la empresa con su certificado del almacén de Windows. Las pruebas ponen una con un certificado de prueba.
+    /// </summary>
+    public ProConta.Contabilidad.Certificados.FirmaCertificados? Firma { get; set; }
+
+    /// <summary>
     /// Genera el certificado de alquiler para el empadronamiento de un contrato (facturacion/contratos/certificado-empadronamiento): PDF con los
     /// datos de la sociedad, del inmueble, de los arrendatarios y del contrato, guardado en el gestor documental (tipo Certificado) vinculado al
     /// contrato, a los arrendatarios y al activo. Cada vez se guarda una versión nueva del mismo documento, con la fecha del día.
@@ -57,10 +63,32 @@ public sealed partial class ServicioContratos
         try
         {
             var bytes = await Task.Run(() => HtmlAPdf(CertificadoEmpadronamiento.Html(certificado)));
+            // Siempre es definitivo: se firma si la empresa lo tiene activado; si no se puede, no se guarda (se espera firmado).
+            var firma = Firma ?? new ProConta.Contabilidad.Certificados.FirmaCertificados(_bd, _reloj);
+            ProConta.Contabilidad.Certificados.PdfFirmado? firmado = null;
+            if (await firma.AlGenerarAsync(c.IdSociedad))
+            {
+                var f = await firma.FirmarAsync(c.IdSociedad, ProConta.Contabilidad.Certificados.TipoCertificado.Empadronamiento, bytes, c.Rotulo,
+                    string.IsNullOrWhiteSpace(certificado.Lugar) ? null : certificado.Lugar);
+                if (!f.EsCorrecto)
+                    return Resultado<CertificadoGenerado>.Fallo(f.Error! with
+                    {
+                        Mensaje = "No he generado el certificado de empadronamiento porque no he podido firmarlo. " + f.Error!.Mensaje,
+                        AccionCorrectora = f.Error.AccionCorrectora + " Si lo quieres sin firma, desmarca «Firmar los certificados al generarlos» en la ficha de la empresa.",
+                    });
+                firmado = f.Valor;
+                bytes = firmado.Pdf;
+            }
             var g = await new ProConta.Documentos.ServicioDocumentos(_bd, actor.Nombre, _reloj).GuardarAsync(new ProConta.Documentos.SolicitudDocumento(
-                c.IdSociedad, "CERTIFICADO", titulo, "Contratos", nombre, hoy, hoy.Year, "CONTRATO", vinculos, Motivo: "Certificado de empadronamiento generado",
-                VersionSiMismoNombre: true), bytes);
+                c.IdSociedad, "CERTIFICADO", titulo, "Contratos", nombre, hoy, hoy.Year, "CONTRATO", vinculos,
+                Motivo: firmado is null ? "Certificado de empadronamiento generado" : "Certificado de empadronamiento generado y firmado", VersionSiMismoNombre: true), bytes);
             if (!g.EsCorrecto) return Resultado<CertificadoGenerado>.Fallo(g.Errores);
+            // Los certificados de Contabilidad › Certificados con este documento dicen si su versión vigente está firmada.
+            await _bd.EjecutarAsync(async s =>
+            {
+                await ProConta.Contabilidad.Certificados.FirmaCertificados.AnotarAsync(s, g.Valor.IdDocumento, firmado?.Fecha, firmado?.Firmante);
+                return true;
+            });
             return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(g.Valor.RutaCompleta, g.Valor.IdDocumento, nombre, arrendatarios));
         }
         catch (ErrorMotorPdf ex)

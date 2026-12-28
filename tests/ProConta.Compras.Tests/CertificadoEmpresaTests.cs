@@ -91,6 +91,34 @@ public sealed class CertificadoEmpresaAccessTests : IDisposable
         Assert.Equal(Convert.ToInt32(antes), Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion"))));
     }
 
+    [Fact]
+    public async Task Marcar_la_firma_con_el_mismo_certificado_no_crea_otra_fila()
+    {
+        var bd = _copia.Bd();
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética", Documentos.NifSociedad);
+        var complemento = new ComplementoCertificadoEmpresa(bd, "ident", certificados: () => [new CertificadoEquipo("AA11", "EMISOR", "B12345674", new DateTime(2030, 1, 1))]);
+        var r = new RegistroMantenimiento("T01") { ["Huella"] = "AA11" };
+        Assert.True((await complemento.GuardarAsync("T01", r, _c)).EsCorrecto);
+
+        // La ficha guardada se vuelve a abrir, se marca la casilla y se guarda: antes intentaba insertar otra vez la fila de la empresa.
+        var leida = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([leida], _c);
+        Assert.Equal(false, leida["FirmarCertificados"]);
+        leida["FirmarCertificados"] = true;
+        Assert.True((await complemento.GuardarAsync("T01", leida, _c)).EsCorrecto);
+        var marcada = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([marcada], _c);
+        Assert.Equal(true, marcada["FirmarCertificados"]);
+        Assert.Equal("AA11", marcada["HuellaGuardada"]);
+        Assert.Equal(1, Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM VeriFactuConfiguracion WHERE IdSociedad = 'T01'"))));
+
+        marcada["FirmarCertificados"] = false;
+        Assert.True((await complemento.GuardarAsync("T01", marcada, _c)).EsCorrecto);
+        var desmarcada = new RegistroMantenimiento("T01");
+        await complemento.CompletarAsync([desmarcada], _c);
+        Assert.Equal(false, desmarcada["FirmarCertificados"]);
+    }
+
     /// <summary>Configuración general completa para VeriFactu (carpeta e identificación del sistema), con datos sintéticos.</summary>
     private static Task ConfiguracionVeriFactuAsync(ProConta.Datos.Persistencia.IBaseDatos bd, bool completa = true) =>
         bd.EjecutarAsync(async s =>

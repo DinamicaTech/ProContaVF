@@ -20,8 +20,10 @@ public sealed record EstadoTipoCertificado(TipoCertificado Tipo, bool SaleDefini
 /// hoy el tercero ya no está en el modelo (sus importes, los guardados).
 /// </summary>
 public sealed record FilaCertificado(Certificado Calculado, EstadoCertificado Estado, int? IdCertificadoTercero, int? IdDocumento, DateTime? FechaGeneracion,
-    bool Definitivo, DateTime? FechaEnvio, string? EnviadoA, bool YaNoSale)
+    bool Definitivo, DateTime? FechaEnvio, string? EnviadoA, bool YaNoSale, DateTime? FechaFirma = null, string? Firmante = null)
 {
+    /// <summary>Si el PDF vigente está firmado electrónicamente (firma-digital-pdf).</summary>
+    public bool Firmado => FechaFirma is not null;
     public TipoCertificado Tipo => Calculado.Tipo;
     public bool Generado => IdCertificadoTercero is not null && IdDocumento is not null;
 }
@@ -35,7 +37,7 @@ public sealed record ListaCertificados(int Ejercicio, IReadOnlyList<FilaCertific
 }
 
 /// <summary>Un documento recién generado: su fila, el documento y la ruta del PDF.</summary>
-public sealed record CertificadoGenerado(int IdCertificadoTercero, int IdDocumento, string RutaCompleta, bool Definitivo);
+public sealed record CertificadoGenerado(int IdCertificadoTercero, int IdDocumento, string RutaCompleta, bool Definitivo, bool Firmado = false);
 
 /// <summary>Un arrendatario de un contrato de alquiler vigente en el año, para su certificado de empadronamiento.</summary>
 public sealed record ArrendatarioEmpadronamiento(int IdContrato, string Contrato, string Inmueble, int IdTercero, string Nombre, string Nif, decimal Renta);
@@ -101,9 +103,13 @@ public sealed class ServicioCertificados
         _resumen = new ServicioResumenRetenciones(bd, tgvi, reloj);
         _s193 = new Servicio193(bd, tgvi, reloj);
         _s347 = new Servicio347(bd, tgvi, reloj);
+        Firma = new FirmaCertificados(bd, reloj);
     }
 
     public DateTime Hoy => _reloj.Ahora.Date;
+
+    /// <summary>La firma electrónica de los certificados (firma-digital-pdf); en las pruebas, con un certificado de prueba.</summary>
+    public FirmaCertificados Firma { get; init; } = null!;
 
     /// <summary>De dónde salen los certificados de empadronamiento (los contratos de Facturación); null: el tipo sale vacío.</summary>
     public IFuenteEmpadronamiento? Empadronamiento { get; init; }
@@ -167,7 +173,7 @@ public sealed class ServicioCertificados
             var estado = g.IdDocumento is null ? EstadoCertificado.SinGenerar
                 : g.Huella != cal.Huella ? EstadoCertificado.Desactualizado
                 : g.Definitivo ? EstadoCertificado.Definitivo : EstadoCertificado.Borrador;
-            filas.Add(new FilaCertificado(cal, estado, g.Id, g.IdDocumento, g.Fecha, g.Definitivo, g.FechaEnvio, g.EnviadoA, false));
+            filas.Add(new FilaCertificado(cal, estado, g.Id, g.IdDocumento, g.Fecha, g.Definitivo, g.FechaEnvio, g.EnviadoA, false, g.FechaFirma, g.Firmante));
         }
         // Generados que hoy ya no salen (el tercero dejó de estar en el modelo): se ven con sus importes guardados y como desactualizados.
         foreach (var ((tipo, nif, clave), g) in guardados)
@@ -175,7 +181,7 @@ public sealed class ServicioCertificados
             var huerfano = new Certificado(tipo, nif, clave, g.Nombre, g.IdTercero, tipo == TipoCertificado.Empadronamiento ? "El contrato ya no está vigente o ya no es su arrendatario"
                 : "Ya no sale en " + (DefinicionCertificado.De(tipo).Modelo is { } m ? $"el modelo {m}" : "las facturas del año"),
                 g.Importe, g.Retencion, [], []);
-            filas.Add(new FilaCertificado(huerfano, EstadoCertificado.Desactualizado, g.Id, g.IdDocumento, g.Fecha, g.Definitivo, g.FechaEnvio, g.EnviadoA, true));
+            filas.Add(new FilaCertificado(huerfano, EstadoCertificado.Desactualizado, g.Id, g.IdDocumento, g.Fecha, g.Definitivo, g.FechaEnvio, g.EnviadoA, true, g.FechaFirma, g.Firmante));
         }
         return new ListaCertificados(ctx.Ejercicio, filas, tipos);
     }
@@ -458,16 +464,17 @@ public sealed class ServicioCertificados
     // ---------- guardados ----------
 
     private sealed record Guardado(int Id, int? IdTercero, string Nombre, bool Definitivo, DateTime Fecha, decimal Importe, decimal? Retencion, string Huella, int? IdDocumento,
-        DateTime? FechaEnvio, string? EnviadoA);
+        DateTime? FechaEnvio, string? EnviadoA, DateTime? FechaFirma, string? Firmante);
 
     private async Task<Dictionary<(TipoCertificado, string, string), Guardado>> GuardadosAsync(ContextoSociedadEjercicio ctx, CancellationToken c)
     {
         var filas = await _bd.EjecutarAsync(s => s.ConsultarAsync(
-            "SELECT IdCertificadoTercero, Tipo, Nif, Clave, IdTercero, Nombre, Definitivo, FechaGeneracion, Importe, Retencion, Huella, IdDocumento, FechaEnvio, EnviadoA " +
+            "SELECT IdCertificadoTercero, Tipo, Nif, Clave, IdTercero, Nombre, Definitivo, FechaGeneracion, Importe, Retencion, Huella, IdDocumento, FechaEnvio, EnviadoA, FechaFirma, Firmante " +
             "FROM CertificadosTerceros WHERE IdSociedadEjercicio = ?",
             f => (Clave: ((TipoCertificado)Convert.ToByte(f.Valor("Tipo"), CultureInfo.InvariantCulture), (f.Texto("Nif") ?? "").Trim(), (f.Texto("Clave") ?? "").Trim()),
                 G: new Guardado(f.Entero("IdCertificadoTercero"), f.EnteroNulo("IdTercero"), (f.Texto("Nombre") ?? "").Trim(), f.Logico("Definitivo"), f.Fecha("FechaGeneracion"),
-                    f.Decimal("Importe"), f.DecimalNulo("Retencion"), (f.Texto("Huella") ?? "").Trim(), f.EnteroNulo("IdDocumento"), f.FechaNula("FechaEnvio"), f.Texto("EnviadoA"))),
+                    f.Decimal("Importe"), f.DecimalNulo("Retencion"), (f.Texto("Huella") ?? "").Trim(), f.EnteroNulo("IdDocumento"), f.FechaNula("FechaEnvio"), f.Texto("EnviadoA"),
+                    f.FechaNula("FechaFirma"), f.Texto("Firmante")?.Trim())),
             ctx.IdSociedadEjercicio), c);
         return filas.ToDictionary(x => x.Clave, x => x.G);
     }
@@ -513,6 +520,21 @@ public sealed class ServicioCertificados
                 "Vuelve a intentarlo; si se repite, copia el detalle y avisa a soporte.", ex.ToString()));
         }
         var emisor = await EmisorAsync(ctx.IdSociedad);
+        // Firma electrónica (firma-digital-pdf): solo los definitivos de los tipos que certifican, y si la empresa lo tiene activado. Si no se
+        // puede firmar, no se guarda: con la casilla marcada se espera el documento firmado.
+        PdfFirmado? firma = null;
+        if (definitivo && FirmaCertificados.SeFirma(cal.Tipo) && await Firma.AlGenerarAsync(ctx.IdSociedad))
+        {
+            var f = await Firma.FirmarAsync(ctx.IdSociedad, cal.Tipo, pdf, registro, FirmaCertificados.Lugar(emisor.Poblacion));
+            if (!f.EsCorrecto)
+                return Resultado<CertificadoGenerado>.Fallo(f.Error! with
+                {
+                    Mensaje = "No lo he generado porque no he podido firmarlo. " + f.Error!.Mensaje,
+                    AccionCorrectora = f.Error.AccionCorrectora + " Si lo quieres sin firma, desmarca «Firmar los certificados al generarlos» en la ficha de la empresa.",
+                });
+            firma = f.Valor;
+            pdf = firma.Pdf;
+        }
         var documentos = new ProConta.Documentos.ServicioDocumentos(_bd, actor.Nombre, _reloj);
         var vinculos = new List<ProConta.Documentos.Vinculo>();
         if (cal.IdTercero is int idTercero) vinculos.Add(new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Tercero, idTercero, null, cal.Nombre));
@@ -520,7 +542,7 @@ public sealed class ServicioCertificados
         vinculos.Add(ProConta.Documentos.ServicioDocumentos.Empresa(ctx.IdSociedad, emisor.Nombre));
         var solicitud = new ProConta.Documentos.SolicitudDocumento(ctx.IdSociedad, TipoDocumento, DocumentoCertificado.Titulo(cal, ctx.Ejercicio),
             Path.Combine(ctx.Ejercicio.ToString(CultureInfo.InvariantCulture), "Certificados"), DocumentoCertificado.NombreFichero(cal, ctx.Ejercicio), Hoy, ctx.Ejercicio, "CERTIFICADOS",
-            vinculos, NuevaVersionDe: fila.IdDocumento, Motivo: definitivo ? "Definitivo" : "Borrador", VersionSiMismoNombre: fila.IdDocumento is null);
+            vinculos, NuevaVersionDe: fila.IdDocumento, Motivo: definitivo ? (firma is null ? "Definitivo" : "Definitivo firmado") : "Borrador", VersionSiMismoNombre: fila.IdDocumento is null);
         var guardado = await documentos.GuardarAsync(solicitud, pdf, c);
         if (!guardado.EsCorrecto) return Resultado<CertificadoGenerado>.Fallo(guardado.Errores);
         var ahora = _reloj.Ahora;
@@ -544,7 +566,8 @@ public sealed class ServicioCertificados
                 cal.IdTercero, Recortar(cal.Nombre, 150), definitivo, ahora, Recortar(actor.Nombre, 30), cal.Importe, cal.Retencion, cal.Huella, guardado.Valor.IdDocumento, idPrevio);
             return idPrevio;
         }, c);
-        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, guardado.Valor.IdDocumento, Completa(guardado.Valor.RutaCompleta), definitivo));
+        await _bd.EjecutarAsync(async s => { await FirmaCertificados.AnotarAsync(s, guardado.Valor.IdDocumento, firma?.Fecha, firma?.Firmante); return true; }, c);
+        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, guardado.Valor.IdDocumento, Completa(guardado.Valor.RutaCompleta), definitivo, firma is not null));
     }
 
     /// <summary>
@@ -591,7 +614,58 @@ public sealed class ServicioCertificados
             }
             return propio;
         }, c);
-        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, g.Valor.IdDocumento, Completa(g.Valor.Ruta), true));
+        // Lo firma Facturación al generarlo, si la empresa lo tiene activado: se anota lo que diga el PDF guardado.
+        var ruta = Completa(g.Valor.Ruta);
+        var leida = File.Exists(ruta) ? FirmaPdf.Leer(await File.ReadAllBytesAsync(ruta, c)) : null;
+        await _bd.EjecutarAsync(async s => { await FirmaCertificados.AnotarAsync(s, g.Valor.IdDocumento, leida is null ? null : leida.Fecha ?? ahora, leida?.Firmante); return true; }, c);
+        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(id, g.Valor.IdDocumento, ruta, true, leida is not null));
+    }
+
+    /// <summary>
+    /// «Firmar» (firma-digital-pdf): firma electrónicamente el PDF vigente de un certificado definitivo ya generado y lo guarda como versión nueva del
+    /// mismo documento; anota la fecha y el firmante en todos los certificados con ese documento (los arrendatarios del mismo contrato). No cambia la
+    /// fecha de envío. No firma borradores, desactualizados, los tipos que no certifican ni lo que ya está firmado.
+    /// </summary>
+    public async Task<Resultado<CertificadoGenerado>> FirmarAsync(ContextoSociedadEjercicio ctx, FilaCertificado fila, Actor actor, CancellationToken c = default)
+    {
+        var cal = fila.Calculado;
+        var registro = $"{cal.Definicion.Documento} de {cal.Nombre} ({cal.Nif})";
+        if (!FirmaCertificados.SeFirma(cal.Tipo))
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Firma.TipoSinFirma", "Este documento no se firma.", registro,
+                "Solo se firman los certificados de retenciones y el de empadronamiento: la relación de facturas de los inquilinos y las operaciones del 347 no certifican nada.",
+                "Envíalo tal cual."));
+        if (!fila.Generado)
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Firma.SinGenerar", "Este certificado aún no está generado.", registro, "Solo se firma un PDF que ya existe.",
+                "Genéralo antes; si la empresa tiene marcada «Firmar los certificados al generarlos», saldrá ya firmado."));
+        if (fila.YaNoSale || fila.Estado == EstadoCertificado.Desactualizado)
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Firma.Desactualizado", "No lo firmo: el certificado está desactualizado.", registro,
+                "Sus importes ya no son los de hoy; firmarlo certificaría unos datos que han cambiado.", "Vuelve a generarlo y fírmalo después."));
+        if (!fila.Definitivo)
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Firma.Borrador", "No lo firmo: es un borrador.", registro,
+                "Los borradores nunca se firman: el modelo del que sale aún no está presentado.", "Cuando presentes el modelo, vuelve a generarlo como definitivo y fírmalo."));
+        var docs = new ProConta.Documentos.ServicioDocumentos(_bd, actor.Nombre, _reloj);
+        var vigente = (await docs.VersionesAsync(fila.IdDocumento!.Value)).FirstOrDefault();
+        var ruta = vigente is null ? null : Completa(vigente.RutaCompleta);
+        if (ruta is null || !File.Exists(ruta))
+            return Resultado<CertificadoGenerado>.Fallo(new Error("Certificados.SinFichero", "No encuentro el PDF del documento.", registro,
+                ruta is null ? "El documento no tiene ninguna versión guardada." : $"No está el fichero {ruta}.", "Vuelve a generarlo; saldrá firmado si la empresa lo tiene activado, o fírmalo después."));
+        byte[] pdf;
+        try { pdf = await File.ReadAllBytesAsync(ruta, c); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Resultado<CertificadoGenerado>.Fallo(ErrorDeExcepcion.Explicar(ex, "Firma.NoLeido", "No he podido leer el PDF para firmarlo.",
+                "El fichero está abierto en otro programa o la carpeta de documentos no está disponible.", "Cierra el PDF si lo tienes abierto y vuelve a firmar.", registro));
+        }
+        var emisor = await EmisorAsync(ctx.IdSociedad);
+        var f = await Firma.FirmarAsync(ctx.IdSociedad, cal.Tipo, pdf, registro, FirmaCertificados.Lugar(emisor.Poblacion));
+        if (!f.EsCorrecto) return Resultado<CertificadoGenerado>.Fallo(f.Errores);
+        var doc = await docs.LeerAsync(fila.IdDocumento.Value);
+        var g = await docs.GuardarAsync(new ProConta.Documentos.SolicitudDocumento(ctx.IdSociedad, doc?.Tipo ?? TipoDocumento, doc?.Titulo ?? DocumentoCertificado.Titulo(cal, ctx.Ejercicio),
+            Path.GetDirectoryName(ruta)!, Path.GetFileName(ruta), doc?.FechaDocumento ?? Hoy, doc?.Ejercicio ?? ctx.Ejercicio, "CERTIFICADOS", [],
+            NuevaVersionDe: fila.IdDocumento, Motivo: "Firmado electrónicamente"), f.Valor.Pdf, c);
+        if (!g.EsCorrecto) return Resultado<CertificadoGenerado>.Fallo(g.Errores);
+        await _bd.EjecutarAsync(async s => { await FirmaCertificados.AnotarAsync(s, g.Valor.IdDocumento, f.Valor.Fecha, f.Valor.Firmante); return true; }, c);
+        return Resultado<CertificadoGenerado>.Correcto(new CertificadoGenerado(fila.IdCertificadoTercero!.Value, g.Valor.IdDocumento, Completa(g.Valor.RutaCompleta), true, true));
     }
 
     /// <summary>Ruta del PDF vigente de un documento generado (la última versión), o null si no está.</summary>

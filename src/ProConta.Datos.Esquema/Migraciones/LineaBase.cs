@@ -195,6 +195,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.MensajesReservas,
         MigracionesPlataforma.AvisosLlegada,
         MigracionesVentas.BloqueosAvaibook,
+        MigracionesModelosTributarios.FirmaCertificados,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

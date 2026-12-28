@@ -238,6 +238,13 @@
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
                   <DataGridTextColumn Header="Generado" Binding="{Binding Generado}" Width="104" ElementStyle="{StaticResource Texto.Celda.Mono}" />
+                  <DataGridTemplateColumn Header="Firmado" Width="104" SortMemberPath="Firmado">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Firmado}" Style="{StaticResource Texto.Celda.Mono}" ToolTip="{Binding AyudaFirmado}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
                   <DataGridTemplateColumn Header="Enviado" Width="104">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
