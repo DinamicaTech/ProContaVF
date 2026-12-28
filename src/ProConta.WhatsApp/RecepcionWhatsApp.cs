@@ -31,7 +31,11 @@ public sealed record ConversacionWhatsApp(string Movil, int? IdTercero, string? 
 }
 
 /// <summary>Lo que ha hecho una recogida: mensajes nuevos y estados actualizados.</summary>
-public sealed record ResultadoRecogida(int Nuevos, int Estados);
+public sealed record ResultadoRecogida(int Nuevos, int Estados)
+{
+    /// <summary>Avisos de llegada (E6) que ha mandado el intermediario y se han apuntado.</summary>
+    public int AvisosLlegada { get; init; }
+}
 
 /// <summary>Ventana de 24 horas de WhatsApp: el texto libre solo se admite hasta 24 h después del último mensaje del cliente.</summary>
 public static class Ventana24h

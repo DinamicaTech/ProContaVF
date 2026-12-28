@@ -24,7 +24,7 @@ public static class ProveedoresVentas
         new ProveedorConexionWebHuespedes(bd),
         new ProveedorImpuestoTuristico(bd),
         new ProveedorTarifasImpuestoTuristico(bd),
-        .. nuki is null ? Array.Empty<IProveedorMantenimiento>() : [new ProveedorConexionNuki(bd, nuki), new ProveedorCerradurasNuki(bd, ventas)],
+        .. nuki is null ? Array.Empty<IProveedorMantenimiento>() : [new ProveedorConexionNuki(bd, nuki), new ProveedorCerradurasNuki(bd, ventas), new ProveedorTercerosWhatsAppNuki(bd)],
     ];
 
     internal static readonly IReadOnlyList<OpcionCampo> Causas =

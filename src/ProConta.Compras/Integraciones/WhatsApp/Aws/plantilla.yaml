@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   ProContaVF - intermediario de WhatsApp de una sociedad (integraciones/whatsapp, entrega 1): bucket privado,
-  funcion Lambda con Function URL publica que recibe el webhook de Meta y su rol minimo. La instala el programa.
+  funcion Lambda con Function URL publica que recibe el webhook de Meta y su rol minimo. Con token de Nuki (entrega 6), otra funcion
+  que cada 2 minutos mira el registro de Nuki y avisa por WhatsApp de la primera entrada de cada huesped. La instala el programa.
 
 Parameters:
   CodigoClave:
@@ -23,9 +24,21 @@ Parameters:
   VersionGraph:
     Type: String
     Default: v23.0
+  TokenNuki:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Token de la API web de Nuki. Vacio, no se instala el aviso de llegadas.
+  IdNumero:
+    Type: String
+    Default: ""
+    Description: Id del numero de WhatsApp en Meta (phone_number_id) desde el que se mandan los avisos de llegada.
 
 Conditions:
   TieneCodigo: !Not [!Equals [!Ref CodigoClave, ""]]
+  TieneLlegadas: !And
+    - !Condition TieneCodigo
+    - !Not [!Equals [!Ref TokenNuki, ""]]
 
 Resources:
   Almacen:
@@ -53,6 +66,22 @@ Resources:
           - Id: estados-90-dias
             Status: Enabled
             Prefix: estados/
+            ExpirationInDays: 90
+          - Id: avisos-llegada-90-dias
+            Status: Enabled
+            Prefix: llegadas/avisos/
+            ExpirationInDays: 90
+          - Id: avisados-llegada-180-dias
+            Status: Enabled
+            Prefix: llegadas/avisados/
+            ExpirationInDays: 180
+          - Id: intentos-llegada-30-dias
+            Status: Enabled
+            Prefix: llegadas/intentos/
+            ExpirationInDays: 30
+          - Id: avisos-cerradura-90-dias
+            Status: Enabled
+            Prefix: llegadas/avisos-cerradura/
             ExpirationInDays: 90
       Tags:
         - Key: proconta
@@ -105,11 +134,27 @@ Resources:
                 Resource:
                   - !Sub "${Almacen.Arn}/entrantes/*"
                   - !Sub "${Almacen.Arn}/estados/*"
+                  - !Sub "${Almacen.Arn}/llegadas/avisados/*"
+                  - !Sub "${Almacen.Arn}/llegadas/avisos/*"
+                  - !Sub "${Almacen.Arn}/llegadas/intentos/*"
+                  - !Sub "${Almacen.Arn}/llegadas/cerraduras/*"
+                  - !Sub "${Almacen.Arn}/llegadas/avisos-cerradura/*"
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${Almacen.Arn}/llegadas/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Almacen.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: "llegadas/*"
               - Effect: Allow
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "${Registro.Arn}:*"
+                Resource:
+                  - !Sub "${Registro.Arn}:*"
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-llegadas:*"
 
   Funcion:
     Type: AWS::Lambda::Function
@@ -160,9 +205,65 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  RegistroLlegadas:
+    Type: AWS::Logs::LogGroup
+    Condition: TieneLlegadas
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-llegadas"
+      RetentionInDays: 30
+
+  FuncionLlegadas:
+    Type: AWS::Lambda::Function
+    Condition: TieneLlegadas
+    DependsOn: RegistroLlegadas
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-llegadas"
+      Description: ProContaVF - mira el registro de Nuki y avisa por WhatsApp de la primera entrada de cada huesped
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: llegadas.lambda_handler
+      MemorySize: 256
+      Timeout: 90
+      Role: !GetAtt Rol.Arn
+      Code:
+        S3Bucket: !Ref Almacen
+        S3Key: !Ref CodigoClave
+      Environment:
+        Variables:
+          ALMACEN: !Ref Almacen
+          TOKEN_ACCESO: !Ref TokenAcceso
+          TOKEN_NUKI: !Ref TokenNuki
+          ID_NUMERO: !Ref IdNumero
+          VERSION_GRAPH: !Ref VersionGraph
+
+  ReglaLlegadas:
+    Type: AWS::Events::Rule
+    Condition: TieneLlegadas
+    Properties:
+      Name: !Sub "${AWS::StackName}-llegadas"
+      Description: ProContaVF - aviso de llegadas cada 2 minutos y de cerraduras cada 15
+      ScheduleExpression: rate(2 minutes)
+      State: ENABLED
+      Targets:
+        - Id: llegadas
+          Arn: !GetAtt FuncionLlegadas.Arn
+
+  PermisoReglaLlegadas:
+    Type: AWS::Lambda::Permission
+    Condition: TieneLlegadas
+    Properties:
+      FunctionName: !Ref FuncionLlegadas
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ReglaLlegadas.Arn
+
 Outputs:
   Bucket:
     Value: !Ref Almacen
   UrlWebhook:
     Condition: TieneCodigo
     Value: !GetAtt Url.FunctionUrl
+  AvisoLlegadas:
+    Condition: TieneLlegadas
+    Value: !Ref FuncionLlegadas

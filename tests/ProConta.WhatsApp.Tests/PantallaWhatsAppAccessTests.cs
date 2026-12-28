@@ -32,6 +32,7 @@ public sealed class PantallaWhatsAppAccessTests : IDisposable
         public Task<string> LeerAsync(string bucket, string clave, CancellationToken ct = default) => Task.FromResult(Ficheros[clave]);
         public Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default) => Task.FromResult(System.Text.Encoding.UTF8.GetBytes(Ficheros[clave]));
         public Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default) => Task.CompletedTask;
+        public Task GuardarAsync(string bucket, string clave, string contenido, CancellationToken ct = default) { Ficheros[clave] = contenido; return Task.CompletedTask; }
     }
 
     private sealed class Dialogos : IDialogosWhatsApp

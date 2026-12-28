@@ -109,7 +109,11 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             { "Sid": "RegistroWhatsApp", "Effect": "Allow",
               "Action": ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DeleteRetentionPolicy", "logs:TagResource", "logs:ListTagsForResource"],
               "Resource": "arn:aws:logs:*:*:log-group:/aws/lambda/proconta-whatsapp-*" },
-            { "Sid": "ListarRegistros", "Effect": "Allow", "Action": "logs:DescribeLogGroups", "Resource": "*" }
+            { "Sid": "ListarRegistros", "Effect": "Allow", "Action": "logs:DescribeLogGroups", "Resource": "*" },
+            { "Sid": "ReglaLlegadas", "Effect": "Allow",
+              "Action": ["events:PutRule", "events:DeleteRule", "events:DescribeRule", "events:EnableRule", "events:DisableRule", "events:PutTargets",
+                         "events:RemoveTargets", "events:ListTargetsByRule", "events:TagResource", "events:UntagResource", "events:ListTagsForResource"],
+              "Resource": "arn:aws:events:*:*:rule/proconta-whatsapp-*" }
           ]
         }
         """;
@@ -119,15 +123,16 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
     [
         new("Qué se instala", "En la región de Integraciones › «AWS», una pila de CloudFormation llamada proconta-whatsapp-<sociedad> con: un bucket de S3 privado y cifrado " +
             "(los mensajes que no se recojan se borran a los 90 días), una función Lambda en Python que recibe los avisos de Meta en una URL pública, comprueba su firma con " +
-            "el App secret y guarda cada mensaje y su fichero en el bucket, y un rol que solo puede escribir en ese bucket y en su registro. El coste con pocos mensajes al mes " +
-            "es de céntimos (normalmente dentro de la capa gratuita de AWS)."),
+            "el App secret y guarda cada mensaje y su fichero en el bucket, y un rol que solo puede escribir en ese bucket y en su registro. Si la conexión de Nuki está " +
+            "activa, también el aviso de llegadas: otra función que una regla de EventBridge lanza cada 2 minutos, mira el registro de Nuki y avisa por WhatsApp de la " +
+            "primera entrada de cada huésped (también con el programa cerrado). El coste con pocos mensajes al mes es de céntimos (normalmente dentro de la capa gratuita de AWS)."),
         new("Permisos que hay que añadir", "El usuario de AWS del programa (el de Integraciones › «AWS», que ya puede usar Textract) necesita además esta política. En " +
             "console.aws.amazon.com › IAM › Usuarios › el usuario › «Agregar permisos» › «Crear política insertada» › pestaña JSON, pega lo siguiente y guárdala como " +
             "ProContaWhatsApp. Solo deja tocar recursos cuyo nombre empieza por proconta-whatsapp-.\n" + PoliticaIam),
         new("Si falta algún permiso", "El aviso de error dice qué acción ha rechazado AWS (por ejemplo «not authorized to perform: iam:CreateRole»). Comprueba que la " +
             "política está entera y vuelve a pulsar «Instalar o actualizar en AWS»: el programa sigue donde se quedó."),
-        new("Cuándo actualizar", "Vuelve a pulsar «Instalar o actualizar en AWS» si cambias el token o el App secret, o tras instalar una versión nueva del programa: " +
-            "el intermediario guarda su propia copia de esos datos."),
+        new("Cuándo actualizar", "Vuelve a pulsar «Instalar o actualizar en AWS» si cambias el token o el App secret, el token de Nuki, o tras instalar una versión " +
+            "nueva del programa: el intermediario guarda su propia copia de esos datos."),
     ];
 
     // ------------------------------------------------------------------ ficha
@@ -355,7 +360,19 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             return Resultado<(DatosIntermediario, CredencialesOcr, Fila)>.Fallo(new Error("WhatsApp.SinClavesAws", "No hay claves de AWS guardadas para esta empresa.", "WhatsApp",
                 "El intermediario se instala en la cuenta de AWS de la empresa con las claves de Integraciones › «AWS» (el perfil de AWS del equipo no vale para esto).",
                 "Escribe la región y las claves en Parámetros y tablas › Integraciones › «AWS», añade al usuario la política ProContaWhatsApp (etiqueta «Región de AWS» de esta ficha) y vuelve aquí."));
-        return Resultado<(DatosIntermediario, CredencialesOcr, Fila)>.Correcto((new DatosIntermediario(sociedad, verificacion, secreto, token), credenciales, f));
+        // Aviso de llegadas (E6): con la conexión de Nuki activa, el intermediario lleva también su token para mirar el registro de las cerraduras.
+        var tokenNuki = await bd.EjecutarAsync(s => TokenNukiAsync(s, sociedad));
+        return Resultado<(DatosIntermediario, CredencialesOcr, Fila)>.Correcto((new DatosIntermediario(sociedad, verificacion, secreto, token)
+            { TokenNuki = tokenNuki, IdNumero = f.IdNumero?.Trim() }, credenciales, f));
+    }
+
+    /// <summary>El token de Nuki de la sociedad, si la conexión está activa y se puede leer en este equipo; si no, null (sin aviso de llegadas).</summary>
+    internal static async Task<string?> TokenNukiAsync(ISesionDatos s, string sociedad)
+    {
+        if (!s.LeerEsquema().ExisteTabla("ConexionesNuki")) return null;
+        var fila = await s.ConsultarPrimeroAsync("SELECT Activa, TokenProtegido FROM ConexionesNuki WHERE IdSociedad = ?",
+            r => (Activa: r.Logico("Activa"), Token: r.Texto("TokenProtegido")), sociedad);
+        return fila.Activa && SecretoProtegido.Desproteger(fila.Token) is { Length: > 0 } t ? t : null;
     }
 
     public override async Task<Resultado<ResultadoAccion>> EjecutarAsync(string accion, RegistroMantenimiento registro, ContextoMantenimiento c) => accion switch
@@ -427,7 +444,13 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
         return Resultado<ResultadoAccion>.Correcto(new ResultadoAccion(
             $"Intermediario instalado en AWS ({i.Region}). Ahora, en developers.facebook.com › tu app › WhatsApp › Configuración › Webhook › «Editar», pega estos dos datos " +
             "(también están en la ficha), pulsa «Verificar y guardar» y suscribe el campo «messages».",
-            Detalle: [$"URL de devolución de llamada: {i.UrlWebhook}", $"Token de verificación: {datos.TokenVerificacion}"]));
+            Detalle:
+            [
+                $"URL de devolución de llamada: {i.UrlWebhook}", $"Token de verificación: {datos.TokenVerificacion}",
+                i.AvisoLlegadas
+                    ? "Aviso de llegadas instalado: cada 2 minutos mira el registro de Nuki y avisa por WhatsApp (plantilla aviso_llegada) a los terceros de Integraciones › «Nuki · Avisos por WhatsApp»."
+                    : "Sin aviso de llegadas: hace falta la conexión de Nuki activa (Integraciones › «Nuki · Conexión»); después vuelve a pulsar «Instalar o actualizar en AWS».",
+            ]));
     }
 
     private async Task<Resultado<ResultadoAccion>> DesinstalarAsync(string sociedad)

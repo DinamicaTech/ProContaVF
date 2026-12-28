@@ -259,6 +259,13 @@ public partial class VentanaPrincipal : Window
                 MenuTarea = t => _tareas!.CrearMenu([t], enInicio: true),
                 // «Mayor de todas las subcuentas» de los avisos (pantalla-de-inicio 2026-12-16): sustituye las recientes del Mayor.
                 RepasarEnMayor = (cuentasMayor, origen) => _mayor!.RepasarCuentas(cuentasMayor, origen),
+                // Línea «Cierre mensual» de la salud (pantalla-de-inicio 2026-12-28): los 12 meses con la revisión de la Salud ya hecha, y cada mes abre
+                // Contabilidad › Cierre mensual en él si el operador tiene su permiso.
+                LeerCierreMensual = informe => new ProConta.Inicio.CierreMensual.ServicioCierreMensual(bd, new ProConta.Inicio.Salud.FuenteSaludAccess(bd))
+                    .ListaAsync(contexto.Contexto.IdSociedad, ejercicio, informe),
+                PuedeCierreMensual = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.CierreMensual),
+                AbrirCierreMensual = mes => _ = AbrirCierreMensualAsync(
+                    () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.CierreMensual), mes),
             };
         var inicio = ProConta.Inicio.UI.ModuloInicio.Crear(
             new ProConta.Inicio.ServicioInicio(new ProConta.Inicio.FuenteInicioAccess(bd)),
@@ -2054,14 +2061,14 @@ public partial class VentanaPrincipal : Window
     };
 
     /// <summary>Abre Contabilidad › Cierre mensual si el operador tiene su permiso (PROCESOS.CIERRE_MENSUAL; sin grupos, cualquiera).</summary>
-    private async Task AbrirCierreMensualAsync(Func<Task<bool>> puede)
+    private async Task AbrirCierreMensualAsync(Func<Task<bool>> puede, int? mes = null)
     {
         if (!await puede())
         {
             Avisar("No tienes permiso para el cierre mensual (PROCESOS.CIERRE_MENSUAL). Pídeselo a un administrador en Configuración › Grupos y permisos.");
             return;
         }
-        _cierreMensual.Abrir();
+        _cierreMensual.Abrir(mes);
     }
 
     private async Task AbrirModelosAsync(string? modelo, string? periodo)
