@@ -41,3 +41,4 @@ Esquema 139 (tablas ConexionesNuki y CerradurasNuki, VentasPorFacturar.IdAutoriz
 - 2026-12-26 14:00 · answer: código elegido al azar por el programa → Ok.
 - 2026-12-26 14:00 · answer: envío automático como borrador aparte → Ok.
 - 2026-12-26 17:05 · Derived from integraciones/nuki/gestion-cerraduras: leer de Nuki el estado de cada cerradura (cerrada o abierta, puerta, conexión, batería de la cerradura y del teclado, ajustes) y su registro de accesos, y activar o desactivar un código sin borrarlo.
+- 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): «Enviar el código de acceso al huésped…» manda también por WhatsApp (plantilla codigo_acceso, en el idioma del móvil) si la reserva tiene móvil de WhatsApp, a la vez que por Avaibook; si un canal falla el otro sigue y queda enviado si ha salido por alguno.

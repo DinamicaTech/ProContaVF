@@ -17,7 +17,7 @@ public sealed class RevisionCerradurasNuki : IRevisionSalud
     public string Nombre => "Cerraduras Nuki: batería, conexión y códigos de mañana";
     public string Nodo => Nodo_;
 
-    private static readonly DestinoSalud Destino = new(PantallaSalud.CerradurasNuki, "Ventas › Ventas por facturar › Cerraduras");
+    private static readonly DestinoSalud Destino = new(PantallaSalud.CerradurasNuki, "Ventas › Avaibook › Cerraduras");
 
     public async Task<HallazgosSalud> RevisarAsync(IFuenteSalud fuente, ContextoSalud ctx, CancellationToken c) =>
         Evaluar(await fuente.CerradurasNukiAsync(ctx.IdSociedad, c));

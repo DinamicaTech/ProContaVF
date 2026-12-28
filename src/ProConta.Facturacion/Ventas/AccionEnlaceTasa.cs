@@ -38,7 +38,8 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
     /// La acción con todo lo que necesita, para el agente sin pantalla y la pantalla de Automatizaciones: los mismos servicios de ventas que el
     /// programa, sin control de permisos (trabaja como el operador «Agente», un proceso).
     /// </summary>
-    public static AccionEnlaceTasa Crear(Datos.Persistencia.IBaseDatos bd, HttpClient http)
+    /// <param name="whatsApp">Envío por WhatsApp a las reservas con móvil de WhatsApp, a la vez que por Avaibook (integraciones/whatsapp E5, 1A); null: solo Avaibook.</param>
+    public static AccionEnlaceTasa Crear(Datos.Persistencia.IBaseDatos bd, HttpClient http, ProConta.Nucleo.Mensajeria.IEnvioWhatsAppReservas? whatsApp = null)
     {
         var cuentas = new CatalogoCuentasAccess(bd);
         var roles = new ServicioRoles(bd, cuentas);
@@ -49,7 +50,7 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
         var ventas = new ServicioVentas(bd, sociedades, facturas, new CatalogoConceptos(bd, cuentas), autorizador, terceros: terceros, roles: roles);
         var avaibook = new ClienteAvaibookHttp(http);
         var importador = new ImportadorAvaibook(bd, ventas, avaibook, autorizador);
-        var web = new ServicioWebHuespedes(bd, avaibook, autorizador, acortador: new AcortadorEnlacesHttp(http));
+        var web = new ServicioWebHuespedes(bd, avaibook, autorizador, acortador: new AcortadorEnlacesHttp(http)) { WhatsApp = whatsApp };
         // Tras reimportar, los códigos de Nuki se ponen al día como tras «Importar de Avaibook…» (integraciones/nuki): si Nuki falla, se reintenta en la siguiente.
         var nuki = new ServicioNuki(bd, new ClienteNukiHttp(http), avaibook, autorizador);
         return new AccionEnlaceTasa(web, async (sociedad, actor, c) =>
@@ -62,7 +63,7 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
     public string Codigo => CodigoAccion;
     public string Nombre => "Enviar el enlace de la tasa a los huéspedes";
     public string Descripcion =>
-        "Importa las reservas de Avaibook y envía por su chat el enlace de cobro de la tasa turística a las que les toca (desde «Días antes» de la entrada hasta la salida), una vez por reserva.";
+        "Importa las reservas de Avaibook y envía por su chat el enlace de cobro de la tasa turística a las que les toca (desde «Días antes» de la entrada hasta la salida), una vez por reserva; si la reserva tiene móvil de WhatsApp, también por WhatsApp.";
 
     /// <summary>Envía mensajes a los huéspedes: siempre tiene «Preparar y avisar».</summary>
     public bool EmiteOEnvia(string? parametros) => true;
@@ -140,7 +141,8 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
             if (r.EsCorrecto)
             {
                 enviadas++;
-                detalle.Add("Enviado: " + Linea(venta, datos) + (r.Valor.AvisoCorto is { } a ? $" (con el enlace largo: {a})" : ""));
+                detalle.Add("Enviado: " + Linea(venta, datos) + (r.Valor.AvisoCorto is { } a ? $" (con el enlace largo: {a})" : "") +
+                    (r.Valor.Canales is { } canales ? $". {canales}" : ""));
             }
             else
             {
@@ -157,8 +159,8 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
         var texto = enviadas switch
         {
             0 => "No había ningún enlace que enviar",
-            1 => "1 enlace de cobro de la tasa enviado por Avaibook",
-            _ => $"{enviadas} enlaces de cobro de la tasa enviados por Avaibook",
+            1 => "1 enlace de cobro de la tasa enviado",
+            _ => $"{enviadas} enlaces de cobro de la tasa enviados",
         };
         if (fallidas.Count > 0) texto += $"; {fallidas.Count} sin enviar";
         return new ResultadoAccion(texto, detalle);
@@ -166,7 +168,7 @@ public sealed class AccionEnlaceTasa : IAccionAutomatizada
 
     private static ResultadoAccion FalloImportacion(Pendiente p) => ResultadoAccion.Fallido(new FalloAccion(
         p.Resumen + ".", p.Detalle.Count > 1 && p.Detalle[1].Length > 0 ? p.Detalle[1] : p.Detalle.FirstOrDefault() ?? "",
-        p.Detalle.Count > 2 && p.Detalle[2].Length > 0 ? p.Detalle[2] : "Prueba «Importar de Avaibook…» en Ventas por facturar para ver el detalle."));
+        p.Detalle.Count > 2 && p.Detalle[2].Length > 0 ? p.Detalle[2] : "Prueba «Importar de Avaibook…» en Ventas › Avaibook para ver el detalle."));
 
     /// <summary>«Venta 12 · CARRER CADIZ 3 · 22/12–01/01 · Denys»: lo que sale en el historial y en el correo.</summary>
     /// <summary>Una reserva en el aviso: la línea, personas, noches e importe, y el mensaje tal como se enviará (o por qué no se ha podido preparar).</summary>

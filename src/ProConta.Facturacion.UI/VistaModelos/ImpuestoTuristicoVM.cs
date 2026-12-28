@@ -339,7 +339,7 @@ public sealed class ImpuestoTuristicoVM : ModeloVista, IPestanaTrabajo
         r.Add($"Cuota = (personas − menores de {p.EdadExenta}) × noches, como mucho {p.TopeNoches} por estancia; la cuota y el recargo de cada reserva se redondean a céntimos y los totales son su suma.");
         r.Add(tope > 0 ? $"{Formatos.Plural(tope, "reserva", "reservas")} de más de {p.TopeNoches} noches: solo pagan {p.TopeNoches}." : $"Ninguna reserva supera las {p.TopeNoches} noches.");
         r.Add("Las anuladas y las que no tienen personas se listan pero no suman; una estancia marcada como exenta suma 0.");
-        r.Add("Los menores salen de lo apuntado a mano, de la edad de los viajeros registrados o de los «Niños» de la reserva, por ese orden. Se cargan con «Importar ficheros de Avaibook…» en Ventas por facturar.");
+        r.Add("Los menores salen de lo apuntado a mano, de la edad de los viajeros registrados o de los «Niños» de la reserva, por ese orden. Se cargan con «Importar ficheros de Avaibook…» en Ventas › Avaibook.");
         return r;
     }
 

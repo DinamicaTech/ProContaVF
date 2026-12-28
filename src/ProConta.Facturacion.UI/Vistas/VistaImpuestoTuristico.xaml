@@ -89,7 +89,7 @@
         </StackPanel>
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="Impuesto turístico de Cataluña" Style="{StaticResource Texto.TituloPantalla}" />
-          <TextBlock Text="Se calcula desde las reservas de Ventas por facturar; no contabiliza ni presenta: las cifras se copian en la web de la ATC." Style="{StaticResource Texto.Apagado}" />
+          <TextBlock Text="Se calcula desde las reservas de Ventas › Avaibook; no contabiliza ni presenta: las cifras se copian en la web de la ATC." Style="{StaticResource Texto.Apagado}" />
         </StackPanel>
       </DockPanel>
     </Border>
@@ -173,7 +173,7 @@
               <Button Content="Importar ficheros de Avaibook…" Command="{Binding ImportarFicherosCommand}" Style="{StaticResource Boton.Enlace}" Margin="0,0,10,0"
                       ToolTip="Carga las personas y los menores de los informes «Exportar reservas» y «Exportar viajeros» de la web de Avaibook" />
               <Button Content="Completarlas a mano" Command="{Binding CompletarAManoCommand}" Style="{StaticResource Boton.Enlace}"
-                      ToolTip="Abre Ventas por facturar con las ventas sin personas, para escribirlas en su ficha" />
+                      ToolTip="Abre Ventas › Avaibook con las ventas sin personas, para escribirlas en su ficha" />
             </WrapPanel>
           </pc:Nota>
 

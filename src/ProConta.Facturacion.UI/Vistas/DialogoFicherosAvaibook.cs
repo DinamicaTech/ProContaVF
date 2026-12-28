@@ -239,8 +239,8 @@ internal sealed class DialogoFicherosAvaibook
     private void PintarResultado(AnalisisFicherosAvaibook a)
     {
         _estado.Text = a.HayCambios
-            ? $"{Formatos.Plural(a.Cruzadas, "reserva encontrada", "reservas encontradas")} en Ventas por facturar; {Formatos.Plural(a.Cambios.Count, "venta cambia", "ventas cambian")}. Nada se guarda hasta «Aplicar»."
-            : $"{Formatos.Plural(a.Cruzadas, "reserva encontrada", "reservas encontradas")} en Ventas por facturar: ya tienen todo lo que dicen los ficheros, no hay nada que aplicar.";
+            ? $"{Formatos.Plural(a.Cruzadas, "reserva encontrada", "reservas encontradas")} en Ventas › Avaibook; {Formatos.Plural(a.Cambios.Count, "venta cambia", "ventas cambian")}. Nada se guarda hasta «Aplicar»."
+            : $"{Formatos.Plural(a.Cruzadas, "reserva encontrada", "reservas encontradas")} en Ventas › Avaibook: ya tienen todo lo que dicen los ficheros, no hay nada que aplicar.";
         var filas = new List<(string Que, int N, string Detalle)>
         {
             ("Menores por edad", a.MenoresPorEdad, "Todos los viajeros están registrados: menores = los que tienen menos de 17 años el día de entrada (dato exacto)"),

@@ -26,8 +26,26 @@ public sealed record AvisoEnvio(int IdTercero, string Plantilla, IReadOnlyList<s
 /// El canal WhatsApp para los módulos que mandan documentos (facturación, contratos, certificados): lo da la ventana principal cuando la
 /// sociedad tiene WhatsApp; sin él, los botones «Enviar por WhatsApp…» no aparecen.
 /// </summary>
+/// <summary>
+/// «Enviar WhatsApp…» desde una reserva (integraciones/whatsapp E5): su móvil de WhatsApp, el nombre del huésped y los valores de la plantilla de
+/// saludo contacto_reserva (huésped, piso, entrada, salida y empresa) por si han pasado más de 24 horas desde su último mensaje.
+/// </summary>
+public sealed record ReservaEnvio(int IdReserva, string Nombre, string Movil, IReadOnlyList<string> ValoresContacto);
+
+/// <summary>Un WhatsApp de una reserva para su historial conjunto con Avaibook: cuándo, si lo escribió el huésped, el texto y su estado.</summary>
+public sealed record MensajeReservaWhatsApp(DateTime Fecha, bool DelHuesped, string Texto, string? Estado);
+
 public interface IEnvioWhatsApp
 {
+    /// <summary>
+    /// «Enviar WhatsApp…» a una reserva: dentro de las 24 horas desde el último mensaje del huésped, abre su conversación para escribir; fuera, enseña
+    /// la plantilla de saludo y la manda si se confirma. Devuelve true si se ha enviado o abierto.
+    /// </summary>
+    Task<bool> EnviarAReservaAsync(ReservaEnvio reserva);
+
+    /// <summary>Los WhatsApp de una reserva: los asignados a ella y los de su móvil cerca de sus fechas.</summary>
+    Task<IReadOnlyList<MensajeReservaWhatsApp>> MensajesDeReservaAsync(int idReserva, string? movil, DateTime entrada, DateTime salida);
+
     /// <summary>La sociedad tiene la conexión de WhatsApp activa y lista para enviar.</summary>
     Task<bool> DisponibleAsync();
 

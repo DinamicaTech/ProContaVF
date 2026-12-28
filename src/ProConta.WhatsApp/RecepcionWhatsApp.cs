@@ -195,8 +195,9 @@ public static class RepositorioRecepcionWhatsApp
             .OfType<AsignadorWhatsApp.TelefonoTercero>().ToList();
     }
 
+    // El móvil de la reserva es el de WhatsApp (E5) y, si no lo tiene, el teléfono de Avaibook.
     private const string SelectReservas =
-        "SELECT v.IdVentaPorFacturar, v.Titular, v.Referencia, v.FechaReferencia, v.FechaFin, v.TelefonoTitular, a.Nombre AS Piso " +
+        "SELECT v.IdVentaPorFacturar, v.Titular, v.Referencia, v.FechaReferencia, v.FechaFin, IIf(v.MovilWhatsApp Is Null, v.TelefonoTitular, v.MovilWhatsApp) AS TelefonoTitular, a.Nombre AS Piso " +
         "FROM VentasPorFacturar AS v LEFT JOIN Activos AS a ON a.IdActivo = v.IdActivo ";
 
     private static ReservaWhatsApp LeerReserva(IFilaDatos f) => new(f.Entero("IdVentaPorFacturar"), f.Texto("Titular"), f.Texto("Referencia"), f.Texto("Piso"),
@@ -204,7 +205,7 @@ public static class RepositorioRecepcionWhatsApp
 
     /// <summary>Reservas de la sociedad con móvil del titular (para asignar por número).</summary>
     public static Task<IReadOnlyList<ReservaWhatsApp>> ReservasConTelefonoAsync(ISesionDatos s, string idSociedad) =>
-        s.ConsultarAsync(SelectReservas + "WHERE v.IdSociedad = ? AND v.TelefonoTitular IS NOT NULL AND v.Anulada = False", LeerReserva, idSociedad);
+        s.ConsultarAsync(SelectReservas + "WHERE v.IdSociedad = ? AND (v.MovilWhatsApp IS NOT NULL OR v.TelefonoTitular IS NOT NULL) AND v.Anulada = False", LeerReserva, idSociedad);
 
     /// <summary>Reservas de la sociedad con entrada entre dos fechas, para elegir a mano.</summary>
     public static Task<IReadOnlyList<ReservaWhatsApp>> ReservasEntreAsync(ISesionDatos s, string idSociedad, DateTime desde, DateTime hasta) =>
@@ -213,6 +214,14 @@ public static class RepositorioRecepcionWhatsApp
 
     public static Task<ReservaWhatsApp?> ReservaAsync(ISesionDatos s, int id) =>
         s.ConsultarPrimeroAsync(SelectReservas + "WHERE v.IdVentaPorFacturar = ?", LeerReserva, id);
+
+    /// <summary>Mensajes de una reserva: los asignados a ella y los de su móvil entre dos fechas (E5), del más antiguo al más reciente.</summary>
+    public static Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeReservaAsync(ISesionDatos s, string idSociedad, int idReserva, string? movil, DateTime desde, DateTime hasta) =>
+        movil is null
+            ? s.ConsultarAsync($"SELECT {RepositorioWhatsApp.Columnas} FROM MensajesWhatsApp WHERE IdSociedad = ? AND IdVentaPorFacturar = ? ORDER BY FechaMensaje, IdMensajeWhatsApp",
+                RepositorioWhatsApp.Leer, idSociedad, idReserva)
+            : s.ConsultarAsync($"SELECT {RepositorioWhatsApp.Columnas} FROM MensajesWhatsApp WHERE IdSociedad = ? AND (IdVentaPorFacturar = ? OR (Movil = ? AND FechaMensaje BETWEEN ? AND ?)) " +
+                "ORDER BY FechaMensaje, IdMensajeWhatsApp", RepositorioWhatsApp.Leer, idSociedad, idReserva, movil, desde, hasta);
 
     /// <summary>Mensajes de un móvil en la sociedad, del más antiguo al más reciente.</summary>
     public static Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeMovilAsync(ISesionDatos s, string idSociedad, string movil) =>

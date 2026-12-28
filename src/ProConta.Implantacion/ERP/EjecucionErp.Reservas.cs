@@ -69,7 +69,7 @@ internal sealed partial class EjecucionErp
             Anotar(Fase8, "ReservasPisosTuristicos", null, "Alojamiento", "Erp.PisoAsignado", Severidad.Informativa, $"{n} reservas llevan su activo relacionado por el {regla}.", n.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (sinPiso.Count > 0)
             Anotar(Fase8, "ReservasPisosTuristicos", null, "Alojamiento", "Erp.SinPiso", Severidad.Informativa,
-                $"{sinPiso.Count} reservas quedan sin activo relacionado (asígnaselo en Ventas por facturar; si son muchas, añade su alojamiento a ReglasErp.PisosReservas): {string.Join("; ", sinPiso.Take(20))}{(sinPiso.Count > 20 ? "…" : "")}",
+                $"{sinPiso.Count} reservas quedan sin activo relacionado (asígnaselo en Ventas › Avaibook; si son muchas, añade su alojamiento a ReglasErp.PisosReservas): {string.Join("; ", sinPiso.Take(20))}{(sinPiso.Count > 20 ? "…" : "")}",
                 sinPiso.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 

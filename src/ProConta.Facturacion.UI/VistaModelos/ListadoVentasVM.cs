@@ -134,6 +134,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         TasaMetalicoCommand = new ComandoDelegado(() => _ = TasaMetalicoAsync(),
             () => _puedeEditar && Ambito is [{ Datos.Anulada: false, Datos.EstanciaExenta: false } f] && !f.Datos.TasaPagadaEnWeb);
         CopiarTelefonoCommand = new ComandoDelegado(CopiarTelefono, () => Ambito is [{ Datos.TelefonoTitular: { Length: > 0 } }]);
+        // integraciones/whatsapp E5: escribir al huésped y su historial conjunto de Avaibook y WhatsApp.
+        EnviarWhatsAppCommand = new ComandoDelegado(() => _ = EnviarWhatsAppAsync(), () => _modulo.WhatsApp is not null && _modulo.MensajesAvaibook is not null && Ambito is [{ Datos.Anulada: false }]);
+        MensajesReservaCommand = new ComandoDelegado(() => _ = MensajesReservaAsync(), () => _modulo.MensajesAvaibook is not null && Ambito is [_]);
         VerFacturaCommand = new ComandoDelegado(() => { if (Ambito is [{ Datos.IdFactura: int id }]) _modulo.AbrirFactura(id); }, () => Ambito is [{ Datos.IdFactura: not null }]);
         RefrescarCommand = new ComandoDelegado(() => _ = ActualizarAsync());
         LimpiarFiltrosCommand = new ComandoDelegado(LimpiarFiltros, () => HayFiltros);
@@ -326,8 +329,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
 
     // ---------- pestaña ----------
 
-    public string Titulo => "Ventas por facturar";
-    public string Ayuda => $"Ventas por facturar de {_s.RazonSocial}";
+    public string Titulo => "Avaibook";
+    public string Ayuda => $"Avaibook: reservas y ventas por facturar de {_s.RazonSocial}";
     public string Icono => "doc";
     public bool TieneCambios => FichaCambiada;
     public bool GuardadoFallido { get; private set; }
@@ -579,9 +582,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             var m = previo.Valor;
             var antes = m.EnviadoAntes is DateTime d ? $"Ya se le envió el {Formatos.Fecha(d)} a las {d:HH:mm}. " : "";
             if (_modulo.Dialogos.Preguntar($"Enviar el código de acceso a {m.Titular?.Trim() ?? m.Rotulo}",
-                    antes + "Este mensaje irá al chat de la reserva en Avaibook y no se puede deshacer:", [m.Mensaje],
+                    antes + $"Este mensaje irá {Destinos(f)} y no se puede deshacer:", [m.Mensaje],
                     new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Lo deja en el chat de la reserva", Principal: true)) != 1) return;
-            var r = await nuki.EnviarAsync(f.Id);
+            var r = await nuki.EnviarAsync(f.Id, operador: _s.Actor.Nombre);
             if (!r.EsCorrecto)
             {
                 _modulo.Dialogos.MostrarErrores("No se ha enviado el código de acceso", r.Errores, null,
@@ -589,7 +592,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 return;
             }
             await CargarAsync(f.Id);
-            _modulo.Avisar($"Enviado por Avaibook el código de acceso de {f.Datos.Rotulo}, y marcado como enviado.");
+            _modulo.Avisar($"Código de acceso de {f.Datos.Rotulo}, marcado como enviado. {r.Valor.Canales ?? "Enviado por Avaibook."}");
         }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException or OperationCanceledException)
         {
@@ -741,6 +744,25 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public string FichaDescripcion { get => _fDescripcion; set { if (Fijar(ref _fDescripcion, value ?? "")) Cambio(); } }
     public string FichaNotas { get => _fNotas; set { if (Fijar(ref _fNotas, value ?? "")) Cambio(); } }
 
+    // WhatsApp del huésped (integraciones/whatsapp E5): se guarda aparte, en cualquier estado, y desde entonces la importación ya no lo toca.
+    private string _fWhatsApp = "";
+    private bool _whatsAppCambiado;
+    public string FichaWhatsApp { get => _fWhatsApp; set { if (Fijar(ref _fWhatsApp, value ?? "")) CambioWhatsApp(); } }
+
+    /// <summary>De dónde sale el WhatsApp de la reserva y para qué sirve.</summary>
+    public string AyudaWhatsApp => _ficha is null ? "" : _ficha.MovilWhatsApp is null
+        ? (_ficha.MovilWhatsAppManual ? "Sin WhatsApp: lo quitaste a mano y la importación de Avaibook ya no lo rellena." : "Sin WhatsApp: se rellena solo con el teléfono que da Avaibook, o escríbelo con su prefijo.")
+        : (_ficha.MovilWhatsAppManual ? "Puesto a mano." : "Sale del teléfono que da Avaibook; si lo cambias, la importación ya no lo toca.") +
+          " El enlace de la tasa y el código de acceso le llegan también por WhatsApp.";
+
+    private void CambioWhatsApp()
+    {
+        if (_cargandoFicha) return;
+        _whatsAppCambiado = true;
+        FichaCambiada = true;
+        FichaError = null;
+    }
+
     public string FichaPersonas { get => _fPersonas; set { if (Fijar(ref _fPersonas, value ?? "")) CambioOcupacion(); } }
     public string FichaMenores { get => _fMenores; set { if (Fijar(ref _fMenores, value ?? "")) CambioOcupacion(); } }
     public bool FichaExenta { get => _fExenta; set { if (Fijar(ref _fExenta, value)) CambioOcupacion(); } }
@@ -837,6 +859,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             _fTitular = v.Titular ?? "";
             _fDescripcion = v.Descripcion ?? "";
             _fNotas = v.Notas ?? "";
+            _fWhatsApp = v.MovilWhatsApp ?? "";
             _fPersonas = v.Personas?.ToString(Formatos.Cultura) ?? "";
             _fMenores = v.Menores?.ToString(Formatos.Cultura) ?? "";
             _fExenta = v.EstanciaExenta;
@@ -846,10 +869,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         _cargandoFicha = false;
         _principalCambiado = v is not null && v.EsNueva;
         _ocupacionCambiada = false;
+        _whatsAppCambiado = false;
         FichaCambiada = v is not null && v.EsNueva;
         Avisar(nameof(HayFicha), nameof(FichaEditable), nameof(FichaSoloLectura), nameof(FichaTitulo), nameof(FichaEstado), nameof(FichaAviso), nameof(FichaError), nameof(FichaFuente),
             nameof(FichaOrigen), nameof(FichaCliente), nameof(FichaClienteOrigen), nameof(FichaRegla), nameof(FichaActivo), nameof(FichaConcepto), nameof(FichaIva), nameof(FichaFecha), nameof(FichaSalida),
-            nameof(FichaCantidad), nameof(FichaImporte), nameof(FichaComision), nameof(FichaReferencia), nameof(FichaTitular), nameof(FichaDescripcion), nameof(FichaNotas),
+            nameof(FichaCantidad), nameof(FichaImporte), nameof(FichaComision), nameof(FichaReferencia), nameof(FichaTitular), nameof(FichaDescripcion), nameof(FichaNotas), nameof(FichaWhatsApp), nameof(AyudaWhatsApp),
             nameof(FichaOcupacionEditable), nameof(FichaGuardable), nameof(FichaPersonas), nameof(FichaMenores), nameof(FichaExenta), nameof(FichaMotivoExencion),
             nameof(FichaOrigenOcupacion), nameof(FichaCalculoImpuesto));
     }
@@ -951,6 +975,17 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 GuardadoFallido = true;
                 // La venta nueva ya está guardada: se recarga para no darla de alta dos veces.
                 if (_principalCambiado) { _principalCambiado = false; await CargarAsync(id); }
+                return false;
+            }
+        }
+        if (_whatsAppCambiado)
+        {
+            var w = await _ventas.GuardarMovilWhatsAppAsync(id, _fWhatsApp);
+            if (!w.EsCorrecto)
+            {
+                FichaError = Errores(w);
+                GuardadoFallido = true;
+                if (_principalCambiado || _ocupacionCambiada) { _principalCambiado = _ocupacionCambiada = false; await CargarAsync(id); }
                 return false;
             }
         }
@@ -1083,6 +1118,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public ICommand CopiarEnlaceCobroCommand { get; }
     public ICommand TasaMetalicoCommand { get; }
     public ICommand CopiarTelefonoCommand { get; }
+    public ICommand EnviarWhatsAppCommand { get; }
+    public ICommand MensajesReservaCommand { get; }
+    public bool HayWhatsApp => _modulo.WhatsApp is not null;
+    public bool HayMensajesReserva => _modulo.MensajesAvaibook is not null;
     public ICommand EnviarEnlaceCobroCommand { get; }
 
     /// <summary>Si se ofrecen las acciones del enlace de cobro de la tasa turística (la aplicación da el servicio de la web de huéspedes).</summary>
@@ -1125,6 +1164,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     /// «Enviar enlace de cobro al huésped…» (enlace-para-el-huesped): enseña el mensaje y, si se confirma, lo deja en la conversación de la reserva por el
     /// API de Avaibook. Sale fuera del programa y no se puede deshacer, así que siempre pregunta; si ya se envió o ya pagó, lo dice antes.
     /// </summary>
+    /// <summary>Por dónde irá el mensaje al huésped: el chat de Avaibook y, con WhatsApp activo y móvil en la ficha, también WhatsApp (integraciones/whatsapp E5).</summary>
+    private string Destinos(FilaVentaVM f) => _modulo.WhatsApp is not null && f.Datos.MovilWhatsApp is { Length: > 0 } movil
+        ? $"al chat de la reserva en Avaibook y por WhatsApp a {movil} (con la plantilla en {(movil.StartsWith("+34", StringComparison.Ordinal) ? "español" : "inglés")})"
+        : "al chat de la reserva en Avaibook";
+
     private async Task EnviarEnlaceCobroAsync()
     {
         if (_modulo.WebHuespedes is not { } web || Ambito is not [var f]) return;
@@ -1143,7 +1187,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (e.EnviadoAntes is DateTime antes) avisos.Add($"Ya se le envió el {Formatos.Fecha(antes)} a las {antes:HH:mm}.");
             if (e.AvisoCorto is { } motivo) avisos.Add($"Irá el enlace largo porque no he podido acortarlo: {motivo}");
             if (_modulo.Dialogos.Preguntar($"Enviar el enlace de cobro a {f.Datos.Titular?.Trim() ?? f.Datos.Rotulo}",
-                    (avisos.Count > 0 ? string.Join(" ", avisos) + " " : "") + "Este mensaje irá al chat de la reserva en Avaibook y no se puede deshacer:",
+                    (avisos.Count > 0 ? string.Join(" ", avisos) + " " : "") + $"Este mensaje irá {Destinos(f)} y no se puede deshacer:",
                     [e.Mensaje],
                     new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Lo deja en el chat de la reserva", Principal: true)) != 1) return;
             var r = await web.EnviarAsync(f.Id, _s.Actor);
@@ -1154,7 +1198,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 return;
             }
             await CargarAsync();
-            _modulo.Avisar($"Enviado por Avaibook el enlace de cobro de la tasa de {f.Datos.Rotulo}.");
+            _modulo.Avisar($"Enlace de cobro de la tasa de {f.Datos.Rotulo}. {r.Valor.Canales ?? "Enviado por Avaibook."}");
         }
         catch (Exception ex)
         {
@@ -1206,6 +1250,20 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             _modulo.Dialogos.MostrarErrores("No se ha cambiado el cobro de la tasa", [ErrorDeExcepcion.Explicar(ex, "Ventas.TasaMetalicoFallida", $"No he podido guardar el cobro de la tasa de {v.Rotulo}.",
                 "No he podido guardar en la base de datos (conexión perdida o base de datos ocupada).", "Vuelve a intentarlo. Si sigue, copia el aviso y pásalo a quien te da soporte.")]);
         }
+    }
+
+    private async Task EnviarWhatsAppAsync()
+    {
+        if (Ambito is not [var f]) return;
+        if (FichaCambiada && !await GuardarFichaAsync()) return;
+        if (await _modulo.EnviarWhatsAppReservaAsync(f.Id)) await CargarAsync(f.Id);
+    }
+
+    private async Task MensajesReservaAsync()
+    {
+        if (Ambito is not [var f]) return;
+        if (FichaCambiada && !await GuardarFichaAsync()) return;
+        await _modulo.AbrirMensajesReservaAsync(f.Id);
     }
 
     private void CopiarTelefono()
@@ -1303,15 +1361,15 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                               (pendientes == 0 ? "" : $" {Formatos.Plural(pendientes, "ha quedado numerada y pendiente de la AEAT", "han quedado numeradas y pendientes de la AEAT")}: reinténtalo con «Enviar pendientes a VeriFactu» en Facturas.") +
                               (res.SinIncidencias ? "" : " Lo demás necesita revisión; lo creado ya está guardado.");
             if (_modulo.Dialogos.Preguntar(titulo, explicacion, [.. lineas, .. res.Incidencias.Select(i => "⚠ " + i)],
-                    new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Ventas por facturar", Cancelar: true),
+                    new OpcionMensaje("Cerrar", "Cierra el resumen y se queda en Avaibook", Cancelar: true),
                     new OpcionMensaje("Ver las facturas creadas", "Abre Facturas con solo estas facturas, para revisarlas, validarlas o enviarlas", Principal: true)) == 1)
-                _modulo.VerFacturasCreadas($"Creadas desde Ventas por facturar: {Formatos.Plural(res.Facturas.Count, "factura", "facturas")}", res.Facturas.Select(f => f.IdFactura).ToHashSet());
+                _modulo.VerFacturasCreadas($"Creadas desde Avaibook: {Formatos.Plural(res.Facturas.Count, "factura", "facturas")}", res.Facturas.Select(f => f.IdFactura).ToHashSet());
         }
         catch (Exception ex)
         {
             _modulo.Dialogos.MostrarErrores("No se ha podido facturar", [ProConta.Datos.Persistencia.ErrorDeExcepcion.Explicar(ex, "Ventas.FacturacionFallida", "Ha fallado la facturación de ventas.",
                 "Ha fallado algo inesperado a mitad del proceso; lo que ya se hubiera creado está guardado.",
-                "Actualiza la lista de Ventas por facturar y vuelve a «Facturar todo» con las que sigan pendientes; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
+                "Actualiza la lista de Ventas › Avaibook y vuelve a «Facturar todo» con las que sigan pendientes; si se repite, pulsa «Copiar» y avisa a quien te da soporte.")]);
         }
     }
 

@@ -89,7 +89,7 @@
           <Button Content="Borrar caducados" Command="{Binding BorrarCaducadosCommand}" ToolTip="{Binding AyudaBorrarCaducados}" ToolTipService.ShowOnDisabled="True" />
         </StackPanel>
         <WrapPanel Orientation="Horizontal">
-          <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+          <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
           <TextBlock Text="{Binding TextoLeido}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
                      ToolTip="Cuándo se leyó de Nuki lo que se ve. Se vuelve a leer al abrir la pestaña, con «Actualizar de Nuki» y tras cada importación de Avaibook" />
         </WrapPanel>

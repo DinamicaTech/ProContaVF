@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Mensajeria;
 using ProConta.Nucleo.Resultados;
 using ProConta.Nucleo.Seguridad;
 using ProConta.Seguridad.Permisos;
@@ -29,7 +30,17 @@ public sealed record EstadoNuki(ConexionNuki? Conexion, IReadOnlyList<CerraduraN
 public sealed record CodigoCreado(int IdVentaPorFacturar, string Rotulo, string Codigo, string Cerradura, DateTime Desde, DateTime Hasta, string IdAutorizacion, string? Aviso);
 
 /// <summary>El mensaje del código de acceso para el huésped de una reserva.</summary>
-public sealed record MensajeCodigoAcceso(string IdSociedad, int IdVentaPorFacturar, string Rotulo, string? Titular, string Codigo, string Mensaje, string? IdApiAvaibook, DateTime? EnviadoAntes);
+public sealed record MensajeCodigoAcceso(string IdSociedad, int IdVentaPorFacturar, string Rotulo, string? Titular, string Codigo, string Mensaje, string? IdApiAvaibook, DateTime? EnviadoAntes)
+{
+    /// <summary>Móvil de WhatsApp de la reserva: con él, el código sale también por WhatsApp (integraciones/whatsapp E5).</summary>
+    public string? MovilWhatsApp { get; init; }
+
+    /// <summary>Los valores de la plantilla codigo_acceso: huésped, piso, código, entrada, hora desde, salida, hora hasta y empresa.</summary>
+    public IReadOnlyList<string> ValoresWhatsApp { get; init; } = [];
+
+    /// <summary>Por dónde ha salido al enviarlo (Avaibook, WhatsApp o los dos) y, si un canal ha fallado, por qué.</summary>
+    public string? Canales { get; init; }
+}
 
 /// <summary>Lo que ha hecho «poner al día los códigos en Nuki» (sin datos personales).</summary>
 public sealed record ResumenNuki(int Cambiados, int Borrados, int Caducados, int Encontrados, IReadOnlyList<string> Avisos)
@@ -342,11 +353,11 @@ public sealed class ServicioNuki
     /// <summary>El mensaje con el código de acceso para el huésped (sin enviarlo), con las horas y el texto de la conexión con Nuki o los de por defecto.</summary>
     public async Task<Resultado<MensajeCodigoAcceso>> MensajeAsync(int idVentaPorFacturar)
     {
-        var (v, conexion, pisos) = await _bd.EjecutarAsync(async s =>
+        var (v, conexion, pisos, empresa) = await _bd.EjecutarAsync(async s =>
         {
             var v = await RepositorioVentas.CargarAsync(s, idVentaPorFacturar);
-            if (v is null) return (null, null, (IReadOnlyDictionary<int, (string Nombre, string? Municipio)>)new Dictionary<int, (string, string?)>());
-            return (v, await ConexionAsync(s, v.IdSociedad), await ServicioImpuestoTuristico.PisosAsync(s, v.IdSociedad));
+            if (v is null) return (null, null, (IReadOnlyDictionary<int, (string Nombre, string? Municipio)>)new Dictionary<int, (string, string?)>(), "");
+            return (v, await ConexionAsync(s, v.IdSociedad), await ServicioImpuestoTuristico.PisosAsync(s, v.IdSociedad), await EnvioReservaWhatsApp.EmpresaAsync(s, v.IdSociedad));
         });
         if (v is null) return Resultado<MensajeCodigoAcceso>.Fallo(NoExiste(idVentaPorFacturar));
         if (v.Anulada)
@@ -356,41 +367,61 @@ public sealed class ServicioNuki
                 "Créalo con «Crear el código de acceso» o escríbelo a mano en la columna «Código» del planning."));
         var c = conexion ?? ConexionNuki.PorDefecto(v.IdSociedad);
         var piso = v.IdActivo is int a && pisos.TryGetValue(a, out var p) ? p.Nombre : "el piso";
-        var mensaje = Mensaje(c.TextoMensaje, v.CodigoAcceso, piso, CalendarioReservas.Entrada(v), CalendarioReservas.Salida(v), c.HoraDesde, c.HoraHasta);
-        return Resultado<MensajeCodigoAcceso>.Correcto(new MensajeCodigoAcceso(v.IdSociedad, v.IdVentaPorFacturar, v.Rotulo, v.Titular, v.CodigoAcceso, mensaje, v.IdApiAvaibook, v.CodigoAccesoEnviado));
+        var (entrada, salida) = (CalendarioReservas.Entrada(v), CalendarioReservas.Salida(v));
+        var mensaje = Mensaje(c.TextoMensaje, v.CodigoAcceso, piso, entrada, salida, c.HoraDesde, c.HoraHasta);
+        return Resultado<MensajeCodigoAcceso>.Correcto(new MensajeCodigoAcceso(v.IdSociedad, v.IdVentaPorFacturar, v.Rotulo, v.Titular, v.CodigoAcceso, mensaje, v.IdApiAvaibook, v.CodigoAccesoEnviado)
+        {
+            MovilWhatsApp = v.MovilWhatsApp,
+            ValoresWhatsApp = [EnvioReservaWhatsApp.Huesped(v.Titular), piso, v.CodigoAcceso, entrada.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Hora(c.HoraDesde),
+                salida.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Hora(c.HoraHasta), empresa],
+        });
     }
 
     /// <summary>
     /// «Enviar el código de acceso al huésped…»: deja el mensaje en la conversación de la reserva por el API de mensajes de Avaibook y apunta cuándo se ha
     /// enviado. Sale fuera del programa y no se puede deshacer: la pantalla lo confirma antes.
     /// </summary>
-    public async Task<Resultado<MensajeCodigoAcceso>> EnviarAsync(int idVentaPorFacturar, CancellationToken cancelacion = default)
+    public async Task<Resultado<MensajeCodigoAcceso>> EnviarAsync(int idVentaPorFacturar, CancellationToken cancelacion = default, string? operador = null)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<MensajeCodigoAcceso>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para enviar el código de acceso.", null, "Pide el permiso de editar ventas.",
                 "Pídeselo a quien administra los permisos."));
-        if (_avaibook is null)
-            return Resultado<MensajeCodigoAcceso>.Fallo(new Error("Nuki.SinAvaibook", "Este equipo no puede enviar mensajes por Avaibook.", null, null,
-                "Copia el código de la columna «Código» del planning y pégalo en el chat de la reserva."));
         var previo = await MensajeAsync(idVentaPorFacturar);
         if (!previo.EsCorrecto) return previo;
         var m = previo.Valor;
+        // Por Avaibook y, si la reserva tiene móvil de WhatsApp, también por WhatsApp (integraciones/whatsapp E5): si uno falla, el otro sigue.
+        var errorAvaibook = await EnviarPorAvaibookAsync(m, cancelacion);
+        var whatsApp = await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp, EnvioReservaWhatsApp.PlantillaCodigoAcceso,
+            m.ValoresWhatsApp, EnvioReservaWhatsApp.OrigenCodigoAcceso, operador ?? "ProContaVF", cancelacion);
+        var canales = EnvioReservaWhatsApp.Juntar(errorAvaibook, whatsApp);
+        if (!canales.Alguno) return Resultado<MensajeCodigoAcceso>.Fallo(errorAvaibook!);
+        var ahora = AlSegundo(_reloj.Ahora);
+        await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioCodigoAccesoAsync(s, idVentaPorFacturar, ahora); return true; });
+        return Resultado<MensajeCodigoAcceso>.Correcto(m with { EnviadoAntes = ahora, Canales = canales.Texto });
+    }
+
+    /// <summary>Envío por WhatsApp a la reserva (integraciones/whatsapp E5); sin él, solo por Avaibook.</summary>
+    public IEnvioWhatsAppReservas? WhatsApp { get; set; }
+
+    /// <summary>Deja el mensaje con el código en la conversación de Avaibook; null si ha salido, o el motivo.</summary>
+    private async Task<Error?> EnviarPorAvaibookAsync(MensajeCodigoAcceso m, CancellationToken cancelacion)
+    {
+        if (_avaibook is null)
+            return new Error("Nuki.SinAvaibook", "Este equipo no puede enviar mensajes por Avaibook.", null, null,
+                "Copia el código de la columna «Código» del planning y pégalo en el chat de la reserva.");
         if (string.IsNullOrWhiteSpace(m.IdApiAvaibook))
-            return Resultado<MensajeCodigoAcceso>.Fallo(new Error("Nuki.SinReservaAvaibook", $"{m.Rotulo} no tiene el id de su reserva en Avaibook.", m.Rotulo,
+            return (new Error("Nuki.SinReservaAvaibook", $"{m.Rotulo} no tiene el id de su reserva en Avaibook.", m.Rotulo,
                 "Avaibook solo deja escribir en la conversación de una reserva que ha importado el programa por su API.",
                 "Pulsa «Importar de Avaibook…» y vuelve a intentarlo; si sigue igual, copia el código y pégalo en el chat de la reserva."));
         if (m.Mensaje.Length > ServicioWebHuespedes.LongitudMaximaMensaje)
-            return Resultado<MensajeCodigoAcceso>.Fallo(new Error("Nuki.MensajeLargo", $"El mensaje tiene {m.Mensaje.Length} caracteres y Avaibook admite {ServicioWebHuespedes.LongitudMaximaMensaje}.",
-                m.Rotulo, null, $"Acorta «Texto del mensaje» en {DondeSeCambia}."));
+            return new Error("Nuki.MensajeLargo", $"El mensaje tiene {m.Mensaje.Length} caracteres y Avaibook admite {ServicioWebHuespedes.LongitudMaximaMensaje}.",
+                m.Rotulo, null, $"Acorta «Texto del mensaje» en {DondeSeCambia}.");
         var avaibook = await ImportadorAvaibook.LeerConexionAsync(_bd, m.IdSociedad);
         if (avaibook is null || !avaibook.Activa || string.IsNullOrWhiteSpace(avaibook.Token))
-            return Resultado<MensajeCodigoAcceso>.Fallo(new Error("Avaibook.SinConexion", "La conexión con Avaibook no está activa o no tiene token.", m.Rotulo,
-                "El mensaje se envía con el mismo token con que se importan las reservas.", "Revísala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
+            return new Error("Avaibook.SinConexion", "La conexión con Avaibook no está activa o no tiene token.", m.Rotulo,
+                "El mensaje se envía con el mismo token con que se importan las reservas.", "Revísala en Parámetros y tablas › Integraciones › Avaibook · Conexión.");
         var r = await _avaibook.EnviarMensajeAsync(avaibook.Direccion, avaibook.Token, m.IdApiAvaibook, m.Mensaje, cancelacion);
-        if (!r.EsCorrecto) return Resultado<MensajeCodigoAcceso>.Fallo(r.Errores);
-        var ahora = AlSegundo(_reloj.Ahora);
-        await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioCodigoAccesoAsync(s, idVentaPorFacturar, ahora); return true; });
-        return Resultado<MensajeCodigoAcceso>.Correcto(m with { EnviadoAntes = ahora });
+        return r.EsCorrecto ? null : r.Errores[0];
     }
 
     // ---------- mantenerlos al día ----------

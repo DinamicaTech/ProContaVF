@@ -27,7 +27,7 @@ public sealed class RevisionImpuestoTuristicoSinPersonas : IRevisionSalud
             semestre.PlazoHasta, new DestinoSalud(PantallaSalud.ImpuestoTuristico, "Ventas › Impuesto turístico", null, null, $"{semestre.Inicio:yyyy-MM}"),
             "facturacion/reservas/impuesto-turistico",
             "Hay ventas por facturar no anuladas, con entrada en el semestre en curso y de un piso de un municipio con tarifa del impuesto turístico, sin número de personas.",
-            "Pulsa «Importar ficheros de Avaibook…» en el informe o en Ventas por facturar, o escribe las personas en la ficha de cada venta (filtro «Sin personas»). El aviso desaparece cuando todas las tienen.")
+            "Pulsa «Importar ficheros de Avaibook…» en el informe o en Ventas › Avaibook, o escribe las personas en la ficha de cada venta (filtro «Sin personas»). El aviso desaparece cuando todas las tienen.")
         { Cantidad = sinPersonas };
     }
 }

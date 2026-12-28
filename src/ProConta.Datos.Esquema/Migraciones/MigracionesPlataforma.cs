@@ -454,4 +454,41 @@ public static class MigracionesPlataforma
             new("Terceros", "AvisosPor", "Canal por el que el tercero recibe los avisos (subida IPC/IRAV, recibo devuelto, mandato SEPA): WhatsApp o vacío, que es por correo. Con WhatsApp y sin móvil con la casilla WhatsApp, el aviso va por correo."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 5 (integraciones/whatsapp 2026-12-27 19:05): el móvil de WhatsApp de cada reserva (relleno desde el teléfono de Avaibook
+    /// y editable a mano) y la copia de la conversación de Avaibook de las reservas, con lo ya visto. Solo añade.
+    /// </summary>
+    public static Migracion MensajesReservas { get; } = new(
+        "20261227_1915_MENSAJES_RESERVAS", 261227191,
+        "Reservas: móvil de WhatsApp y copia de los mensajes de Avaibook.",
+        "integraciones/whatsapp",
+        new AnadirColumna("VentasPorFacturar", "MovilWhatsApp", "TEXT(20)"),
+        new AnadirColumnaObligatoria("VentasPorFacturar", "MovilWhatsAppManual", "YESNO", "False"),
+        new CrearTabla("MensajesAvaibook",
+            "CREATE TABLE MensajesAvaibook (IdMensajeAvaibook COUNTER CONSTRAINT PK_MensajesAvaibook PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdVentaPorFacturar LONG NOT NULL CONSTRAINT FK_MensajesAvaibook_Reserva REFERENCES VentasPorFacturar (IdVentaPorFacturar), " +
+            "Fecha DATETIME NOT NULL, Remitente TEXT(20) NOT NULL, Texto LONGTEXT, Huella TEXT(32) NOT NULL, Visto YESNO NOT NULL, FechaVisto DATETIME, " +
+            "FechaLectura DATETIME NOT NULL)"),
+        new CrearIndice("MensajesAvaibook", "UX_MensajesAvaibook_Huella",
+            "CREATE UNIQUE INDEX UX_MensajesAvaibook_Huella ON MensajesAvaibook (IdVentaPorFacturar, Huella)"),
+        new CrearIndice("MensajesAvaibook", "IX_MensajesAvaibook_Visto", "CREATE INDEX IX_MensajesAvaibook_Visto ON MensajesAvaibook (IdSociedad, Visto)"))
+    {
+        Descripciones =
+        [
+            new("VentasPorFacturar", "MovilWhatsApp", "Móvil de WhatsApp del huésped (con su prefijo, +34…): se rellena desde el teléfono de Avaibook si está vacío y se puede cambiar a mano. Con él, el enlace de la tasa y el código de acceso salen también por WhatsApp."),
+            new("VentasPorFacturar", "MovilWhatsAppManual", "El móvil de WhatsApp lo ha puesto o quitado el operador: la importación de Avaibook ya no lo toca."),
+            new("MensajesAvaibook", null, "Copia de la conversación de Avaibook de cada reserva (también la de Airbnb y Booking), leída por el programa para «Mensajes de la reserva…» y el bloque de Inicio."),
+            new("MensajesAvaibook", "IdMensajeAvaibook", "Identificador del mensaje en el programa."),
+            new("MensajesAvaibook", "IdSociedad", "Sociedad de la reserva."),
+            new("MensajesAvaibook", "IdVentaPorFacturar", "Reserva de cuya conversación de Avaibook es el mensaje."),
+            new("MensajesAvaibook", "Fecha", "Fecha y hora del mensaje en Avaibook."),
+            new("MensajesAvaibook", "Remitente", "Quién lo escribe, como lo da Avaibook: GUEST (el huésped), OWNER (nosotros) o DEFAULT (mensaje automático)."),
+            new("MensajesAvaibook", "Texto", "Texto del mensaje (dato personal)."),
+            new("MensajesAvaibook", "Huella", "Resumen de la fecha, el remitente y el texto: Avaibook no da un número de mensaje y con ella no se guarda dos veces."),
+            new("MensajesAvaibook", "Visto", "El operador ya lo ha visto (al abrir «Mensajes de la reserva…»); los nuestros, los automáticos y los del huésped ya contestados nacen vistos."),
+            new("MensajesAvaibook", "FechaVisto", "Cuándo se vio el mensaje del huésped."),
+            new("MensajesAvaibook", "FechaLectura", "Cuándo se leyó de Avaibook."),
+        ],
+    };
 }

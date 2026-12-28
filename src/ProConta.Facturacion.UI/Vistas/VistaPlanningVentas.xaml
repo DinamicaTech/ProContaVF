@@ -34,6 +34,10 @@
                   Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}"
                   ToolTip="{Binding Planning.Listado.AyudaEnviarCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
         <Separator />
+        <MenuItem Header="Enviar WhatsApp…" Command="{Binding Planning.Listado.EnviarWhatsAppCommand}" Visibility="{Binding Planning.Listado.HayWhatsApp, Converter={StaticResource Visible}}"
+                  ToolTip="Escribe al huésped por WhatsApp: texto libre si ha escrito en las últimas 24 horas; si no, el saludo contacto_reserva" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem Header="Mensajes de la reserva…" Command="{Binding Planning.Listado.MensajesReservaCommand}" Visibility="{Binding Planning.Listado.HayMensajesReserva, Converter={StaticResource Visible}}"
+                  ToolTip="La conversación de Avaibook (también Airbnb y Booking) y los WhatsApp de la reserva, por fecha" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="Copiar el teléfono" Command="{Binding Planning.Listado.CopiarTelefonoCommand}" ToolTip="Copia el teléfono del titular, para llamarle o escribirle" />
         <MenuItem Header="Ver en el calendario" Command="{Binding Planning.VerEnCalendarioCommand}" ToolTip="Abre la pestaña «Calendario» en el mes de la entrada, con esta reserva elegida" />
         <Separator />
@@ -96,7 +100,7 @@
                     ToolTip="{pc:Tecla Pantalla.Actualizar, Texto='Pregunta a la web de huéspedes qué tasas están pagadas y vuelve a leer las ventas'}" />
           </StackPanel>
           <WrapPanel Orientation="Horizontal">
-            <TextBlock Text="Ventas por facturar" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" Margin="0,0,14,0" />
             <ComboBox Width="200" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesPiso}" SelectedItem="{Binding Filtros.FiltroPiso}"
                       ToolTip="Todos los pisos, un bloque por piso, o solo uno (el mismo filtro que el calendario)" />
             <ComboBox Width="170" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding Filtros.OpcionesOrigen}" SelectedItem="{Binding Filtros.FiltroOrigen}"

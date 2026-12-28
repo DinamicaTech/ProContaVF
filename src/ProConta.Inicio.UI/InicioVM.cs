@@ -33,6 +33,10 @@ public sealed record AccionesInicio(
     public Action<string>? AbrirChatWhatsApp { get; init; }
     /// <summary>Chats con mensajes recibidos sin leer, del más reciente al más antiguo; null si la sociedad no tiene WhatsApp activo.</summary>
     public Func<Task<IReadOnlyList<ChatWhatsAppInicio>?>>? LeerWhatsAppSinLeer { get; init; }
+    /// <summary>Reservas con mensajes del huésped en Avaibook sin ver (integraciones/whatsapp E5); null si no hay conexión con Avaibook.</summary>
+    public Func<Task<IReadOnlyList<MensajeAvaibookInicio>?>>? LeerMensajesAvaibook { get; init; }
+    /// <summary>Abre «Mensajes de la reserva…» de esa reserva.</summary>
+    public Action<int>? AbrirMensajesReserva { get; init; }
     public Action? AbrirLineasN43 { get; init; }
     public Action? AbrirFacturasCompra { get; init; }
     /// <summary>Compras › Facturas recurrentes pendientes (compras/facturas-recurrentes-pendientes).</summary>
@@ -85,6 +89,9 @@ public sealed record ResumenRevisionesInicio(int PorAvisar, int FueraDePlazo, IR
 
 /// <summary>Un chat de WhatsApp con mensajes sin leer para el bloque de Inicio (integraciones/whatsapp E4).</summary>
 public sealed record ChatWhatsAppInicio(string Movil, string Nombre, string Extracto, DateTime Fecha, int NoVistos, bool SinAsignar);
+
+/// <summary>Una reserva con mensajes del huésped en Avaibook sin ver, para el bloque de Inicio (integraciones/whatsapp E5).</summary>
+public sealed record MensajeAvaibookInicio(int IdReserva, string Huesped, string Piso, DateTime Entrada, DateTime? Salida, string Extracto, DateTime Fecha, int NoVistos);
 
 /// <summary>Bloque de la pantalla que se puede ocultar con «Personalizar…».</summary>
 public sealed record BloqueInicio(string Clave, string Nombre, string Ayuda);
@@ -182,6 +189,7 @@ public sealed class InicioVM : ModeloVista
         new("cobros", "Pendiente de cobro", "Lo que deben los clientes, por antigüedad, y los 5 clientes con más saldo"),
         new("gastos", "Gastos por naturaleza", "Gasto acumulado por cuenta de 3 dígitos, con el ejercicio comparado"),
         new("whatsapp", "WhatsApp sin leer", "Chats de WhatsApp con mensajes recibidos sin leer, del más reciente al más antiguo. Solo aparece si hay alguno"),
+        new("avaibook", "Mensajes de Avaibook", "Reservas con mensajes del huésped sin ver en Avaibook (también de Airbnb y Booking), leídos cada 10 minutos. Solo aparece si hay alguno"),
         new("agenda", "Agenda", "Próximos vencimientos en orden de fecha (90 días): tareas en plazo de aviso, plazos del 303 y del 390, cambios de tipo de IVA, crear el ejercicio y facturas programadas"),
         new("ocupacion", "Ocupación turística", "Noches ocupadas entre noches disponibles por mes y por alojamiento, frente al ejercicio comparado. Solo aparece si la sociedad tiene reservas"),
         new("salud", "Salud de la contabilidad", "Tareas con plazo, avisos de cosas a corregir, estado de los periodos y comprobaciones, con «Lo más urgente» arriba"),
@@ -224,7 +232,8 @@ public sealed class InicioVM : ModeloVista
         {
             Fase4 = new BloquesFase4VM(bloques, contexto, _acciones);
             Fase4.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BloquesFase4VM.HayOcupacion)) Avisar(nameof(VerOcupacion), nameof(TodoOculto));
-                if (e.PropertyName == nameof(BloquesFase4VM.HayWhatsApp)) Avisar(nameof(VerWhatsApp), nameof(TodoOculto)); };
+                if (e.PropertyName == nameof(BloquesFase4VM.HayWhatsApp)) Avisar(nameof(VerWhatsApp), nameof(TodoOculto));
+                if (e.PropertyName == nameof(BloquesFase4VM.HayAvaibook)) Avisar(nameof(VerAvaibook), nameof(TodoOculto)); };
         }
     }
 
@@ -297,9 +306,12 @@ public sealed class InicioVM : ModeloVista
     public bool VerOcupacion => Fase4 is { HayOcupacion: true } && !_ocultos.Contains("ocupacion");
     /// <summary>Bloque «WhatsApp sin leer»: solo con algún chat sin leer y si no se ha ocultado.</summary>
     public bool VerWhatsApp => Fase4 is { HayWhatsApp: true } && !_ocultos.Contains("whatsapp");
+    /// <summary>Bloque «Mensajes de Avaibook»: solo con alguna reserva con mensajes sin ver y si no se ha ocultado.</summary>
+    public bool VerAvaibook => Fase4 is { HayAvaibook: true } && !_ocultos.Contains("avaibook");
     public bool TodoOculto => Bloques.All(b => _ocultos.Contains(b.Clave) || (b.Clave == "salud" && Salud is null) || (b.Clave == "agenda" && Fase4 is null)
                                                || (b.Clave == "ocupacion" && Fase4 is not { HayOcupacion: true })
-                                               || (b.Clave == "whatsapp" && Fase4 is not { HayWhatsApp: true }));
+                                               || (b.Clave == "whatsapp" && Fase4 is not { HayWhatsApp: true })
+                                               || (b.Clave == "avaibook" && Fase4 is not { HayAvaibook: true }));
 
     // ------------------------------------------------------------ bloques
 
@@ -494,7 +506,7 @@ public sealed class InicioVM : ModeloVista
         if (_ocultos.Count == 0) _prefs.Borrar(ClaveOcultos);
         else _prefs.Guardar(ClaveOcultos, _ocultos.OrderBy(x => x, StringComparer.Ordinal).ToList());
         Avisar(nameof(VerIndicadores), nameof(VerFacturacion), nameof(VerRatios), nameof(VerTesoreria), nameof(VerIngresos), nameof(VerCobros), nameof(VerGastos), nameof(VerSalud),
-            nameof(VerAgenda), nameof(VerOcupacion), nameof(VerWhatsApp), nameof(VerUrgente), nameof(TodoOculto));
+            nameof(VerAgenda), nameof(VerOcupacion), nameof(VerWhatsApp), nameof(VerAvaibook), nameof(VerUrgente), nameof(TodoOculto));
         var inversiones = r.Inversiones.ToHashSet(StringComparer.Ordinal);
         if (inversiones.SetEquals(_inversiones)) return;
         _inversiones = inversiones;

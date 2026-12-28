@@ -69,7 +69,21 @@ public interface IClienteAvaibook
     Task<Resultado> EnviarMensajeAsync(string direccion, string token, string idReserva, string mensaje, CancellationToken cancelacion = default) =>
         Task.FromResult(Resultado.Fallo(new Error("Avaibook.SinMensajes", "Este acceso a Avaibook no envía mensajes.", null, null,
             "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.")));
+
+    /// <summary>
+    /// Una página de la conversación de una reserva (GET /api/owner/messages/booking/{id}?page=&amp;limit=, hasta 100 por página; integraciones/whatsapp
+    /// E5, comprobado en vivo el 2026-12-27: trae lo hablado en Airbnb y Booking). Por defecto no está disponible.
+    /// </summary>
+    Task<Resultado<PaginaMensajesAvaibook>> MensajesAsync(string direccion, string token, string idReserva, int pagina, CancellationToken cancelacion = default) =>
+        Task.FromResult(Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.SinMensajes", "Este acceso a Avaibook no lee mensajes.", null, null,
+            "Consulta la conversación en Avaibook.")));
 }
+
+/// <summary>Un mensaje de la conversación de una reserva en Avaibook: solo trae fecha, remitente (GUEST, OWNER o DEFAULT) y texto.</summary>
+public sealed record MensajeAvaibookApi(DateTime Fecha, string Remitente, string Texto);
+
+/// <summary>Una página de mensajes y si hay más detrás.</summary>
+public sealed record PaginaMensajesAvaibook(IReadOnlyList<MensajeAvaibookApi> Mensajes, bool HayMas);
 
 /// <summary>Cliente HTTP de la API de propietario de Avaibook (cabecera X-AUTH-TOKEN).</summary>
 public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
@@ -138,6 +152,71 @@ public sealed class ClienteAvaibookHttp(HttpClient http) : IClienteAvaibook
                 ex is TaskCanceledException ? "Avaibook no ha contestado a tiempo." : "No hay conexión a Internet o Avaibook no está disponible ahora.",
                 "Comprueba la conexión a Internet y vuelve a intentarlo; no se ha enviado nada.", ErrorDeExcepcion.Tecnico(ex)));
         }
+    }
+
+    /// <summary>Mensajes por página que se piden a Avaibook (el máximo que admite).</summary>
+    public const int MensajesPorPagina = 100;
+
+    public async Task<Resultado<PaginaMensajesAvaibook>> MensajesAsync(string direccion, string token, string idReserva, int pagina, CancellationToken cancelacion = default)
+    {
+        var url = $"{direccion.TrimEnd('/')}/messages/booking/{Uri.EscapeDataString(idReserva)}?page={pagina}&limit={MensajesPorPagina}";
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, url);
+        peticion.Headers.Add("X-AUTH-TOKEN", token);
+        peticion.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        try
+        {
+            using var respuesta = await http.SendAsync(peticion, cancelacion);
+            var cuerpo = await respuesta.Content.ReadAsStringAsync(cancelacion);
+            if (respuesta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.TokenNoValido", "Avaibook no acepta el token para leer los mensajes.", null,
+                    "El token no es el de producción, ha caducado o no tiene permiso de mensajes.",
+                    "Copia la clave «owner» de app.avaibook.com › API y pégala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+                return Resultado<PaginaMensajesAvaibook>.Correcto(new PaginaMensajesAvaibook([], false));
+            if (!respuesta.IsSuccessStatusCode)
+                return Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.Error", $"Avaibook no ha dado los mensajes: ha respondido {(int)respuesta.StatusCode} ({respuesta.ReasonPhrase}).", null, null,
+                    "Vuelve a intentarlo en unos minutos.", Recortar(cuerpo, 500)));
+            return Resultado<PaginaMensajesAvaibook>.Correcto(LeerMensajes(cuerpo));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.SinConexion", "No he podido conectar con Avaibook para leer los mensajes.", null,
+                ex is TaskCanceledException ? "Avaibook no ha contestado a tiempo." : "No hay conexión a Internet o Avaibook no está disponible ahora.",
+                "Comprueba la conexión a Internet y vuelve a intentarlo.", ErrorDeExcepcion.Tecnico(ex)));
+        }
+        catch (JsonException ex)
+        {
+            return Resultado<PaginaMensajesAvaibook>.Fallo(new Error("Avaibook.RespuestaNoValida", "Los mensajes de Avaibook no tienen el formato esperado.", null,
+                "Puede que Avaibook haya cambiado la forma en que entrega los mensajes.", "Pulsa «Copiar» en este aviso y envíaselo a quien te da soporte.", ErrorDeExcepcion.Tecnico(ex)));
+        }
+    }
+
+    /// <summary>
+    /// Lee una página de mensajes: {"items":[{"date","sender","content"}],"paginator":{…}}. Hay más si el paginador lo dice (página siguiente o
+    /// total de páginas) o, si no lo dice, si la página viene llena.
+    /// </summary>
+    public static PaginaMensajesAvaibook LeerMensajes(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var raiz = doc.RootElement;
+        var lista = raiz.ValueKind == JsonValueKind.Array ? raiz
+            : raiz.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array ? items
+            : throw new JsonException("No es una lista de mensajes.");
+        var mensajes = new List<MensajeAvaibookApi>();
+        foreach (var m in lista.EnumerateArray())
+        {
+            if (Texto(m, "date") is not string t || !DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha)) continue;
+            mensajes.Add(new MensajeAvaibookApi(fecha, (Texto(m, "sender") ?? "").Trim().ToUpperInvariant(), Texto(m, "content") ?? ""));
+        }
+        bool? hayMas = null;
+        if (raiz.ValueKind == JsonValueKind.Object && raiz.TryGetProperty("paginator", out var p) && p.ValueKind == JsonValueKind.Object)
+        {
+            var actual = Numero(p, "page") ?? Numero(p, "currentPage") ?? Numero(p, "current");
+            var paginas = Numero(p, "pages") ?? Numero(p, "totalPages") ?? Numero(p, "lastPage") ?? Numero(p, "last");
+            if (actual is decimal a && paginas is decimal n) hayMas = a < n;
+            else if (p.TryGetProperty("next", out var sig)) hayMas = sig.ValueKind is not (JsonValueKind.Null or JsonValueKind.False or JsonValueKind.Undefined);
+        }
+        return new PaginaMensajesAvaibook(mensajes, hayMas ?? mensajes.Count >= MensajesPorPagina);
     }
 
     /// <summary>Lee la lista de reservas del JSON de la API (un array de «Booking (full)»).</summary>
@@ -437,6 +516,8 @@ public sealed class ImportadorAvaibook
                 await RepositorioVentas.InsertarAsync(s, nueva);
                 nuevas++;
             }
+            // El móvil de WhatsApp de las reservas sale del teléfono de Avaibook si aún no lo tienen (integraciones/whatsapp E5).
+            await RepositorioVentas.RellenarMovilesWhatsAppAsync(s, idSociedad);
             return 0;
         });
         if (sinConfirmar > 0) informacion.Add($"{sinConfirmar} {(sinConfirmar == 1 ? "no entra porque aún no está confirmada" : "no entran porque aún no están confirmadas")} en Avaibook (pendiente de pago o de tu aceptación): {(sinConfirmar == 1 ? "entrará" : "entrarán")} sola{(sinConfirmar == 1 ? "" : "s")} al confirmarse.");

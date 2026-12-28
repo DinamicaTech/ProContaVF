@@ -208,6 +208,52 @@ public sealed class NukiAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task ConWhatsAppEnLaFichaElCodigoSaleTambienPorWhatsAppYUnCanalNoParaAlOtro()
+    {
+        // integraciones/whatsapp E5 (1A): el código va por Avaibook y, si la reserva tiene WhatsApp, también por WhatsApp; si uno falla, sigue el otro.
+        var (activo, origen) = await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO ConexionesAvaibook (IdSociedad, Activa, Direccion, SecretoProtegido) VALUES ('T01', True, 'https://api.avaibook.biz/api/owner/', ?)", SecretoProtegido.Proteger("token-avaibook-sintetico")));
+        var id = await VentaAsync(origen, activo, new DateTime(2027, 1, 10), 3);
+        await Bd.EjecutarAsync(s => RepositorioVentas.GuardarCodigoAccesoAsync(s, id, "918273").ContinueWith(_ => true));
+        await Bd.EjecutarAsync(s => RepositorioVentas.GuardarMovilWhatsAppAsync(s, id, "+447700900123").ContinueWith(_ => true));
+        var avaibook = new AvaibookFalso();
+        var whatsApp = new WhatsAppFalso();
+        var servicio = Servicio(avaibook);
+        servicio.WhatsApp = whatsApp;
+
+        var r = await servicio.EnviarAsync(id, operador: "Operador sintético");
+
+        Assert.True(r.EsCorrecto, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
+        Assert.Single(avaibook.Mensajes);
+        var w = Assert.Single(whatsApp.Envios);
+        Assert.Equal((id, "+447700900123", EnvioReservaWhatsApp.PlantillaCodigoAcceso, EnvioReservaWhatsApp.OrigenCodigoAcceso, "Operador sintético"), (w.Reserva, w.Movil, w.Plantilla, w.Origen, w.Operador));
+        Assert.Equal(["Huésped sintético", "Piso sintético", "918273", "10/01/2027", "15:00", "13/01/2027", "12:00", "Sociedad sintética SL"], w.Valores);
+        Assert.Equal("Enviado por Avaibook y por WhatsApp a +44 7700 900123.", r.Valor.Canales);
+
+        // Sin el id de Avaibook: solo WhatsApp, y lo dice; con WhatsApp fallando y Avaibook bien, sale por Avaibook y se avisa del fallo.
+        var sinApi = await VentaAsync(origen, activo, new DateTime(2027, 1, 20), 3, idApi: null);
+        await Bd.EjecutarAsync(s => RepositorioVentas.GuardarCodigoAccesoAsync(s, sinApi, "918274").ContinueWith(_ => true));
+        await Bd.EjecutarAsync(s => RepositorioVentas.GuardarMovilWhatsAppAsync(s, sinApi, "+34600000001").ContinueWith(_ => true));
+        var soloWhatsApp = await servicio.EnviarAsync(sinApi);
+        Assert.True(soloWhatsApp.EsCorrecto);
+        Assert.StartsWith("Enviado por WhatsApp a +44 7700 900123; por Avaibook no:", soloWhatsApp.Valor.Canales);
+        Assert.Single(avaibook.Mensajes);
+
+        whatsApp.Fallo = new Error("WhatsApp.SinPlantilla", "No está la plantilla «codigo_acceso».", null, null, "Créala en Meta.");
+        var falla = await servicio.EnviarAsync(id);
+        Assert.True(falla.EsCorrecto);
+        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «codigo_acceso». Créala en Meta.", falla.Valor.Canales);
+
+        // Sin WhatsApp activo en la sociedad, ni se intenta.
+        whatsApp.Fallo = null;
+        whatsApp.Activo = false;
+        var envios = whatsApp.Envios.Count;
+        Assert.Equal("Enviado por Avaibook.", (await servicio.EnviarAsync(id)).Valor.Canales);
+        Assert.Equal(envios, whatsApp.Envios.Count);
+    }
+
+    [Fact]
     public async Task SiNukiRechazaElTokenNoSeApuntaNada()
     {
         var (activo, origen) = await PrepararAsync();
@@ -281,6 +327,24 @@ public sealed class NukiAccessTests : IDisposable
             Borrados.Add(idAuth);
             Autorizaciones[id].RemoveAll(a => a.Id == idAuth);
             return Task.FromResult(Resultado.Correcto());
+        }
+    }
+
+    /// <summary>WhatsApp en memoria: apunta lo que se manda; el móvil de la respuesta es siempre el mismo, para comprobar el texto.</summary>
+    internal sealed class WhatsAppFalso : ProConta.Nucleo.Mensajeria.IEnvioWhatsAppReservas
+    {
+        public List<(int Reserva, string Movil, string Plantilla, IReadOnlyList<string> Valores, string Origen, string Operador)> Envios { get; } = [];
+        public Error? Fallo { get; set; }
+        public bool Activo { get; set; } = true;
+
+        public Task<bool> DisponibleAsync(string idSociedad) => Task.FromResult(Activo);
+
+        public Task<Resultado<string>> EnviarPlantillaAsync(string idSociedad, int idReserva, string movil, string plantilla, IReadOnlyList<string> valores, string tipoOrigen,
+            string operador, CancellationToken cancelacion = default)
+        {
+            if (Fallo is { } f) return Task.FromResult(Resultado<string>.Fallo(f));
+            Envios.Add((idReserva, movil, plantilla, valores, tipoOrigen, operador));
+            return Task.FromResult(Resultado<string>.Correcto("WhatsApp a +44 7700 900123"));
         }
     }
 

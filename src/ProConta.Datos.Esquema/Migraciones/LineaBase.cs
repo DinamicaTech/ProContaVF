@@ -192,6 +192,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.RecepcionWhatsApp,
         MigracionesPlataforma.DocumentosWhatsApp,
         MigracionesPlataforma.AvisosPorTercero,
+        MigracionesPlataforma.MensajesReservas,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

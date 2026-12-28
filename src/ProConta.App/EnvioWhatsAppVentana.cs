@@ -7,8 +7,15 @@ namespace ProConta.App;
 /// El canal WhatsApp de los módulos que mandan documentos (integraciones/whatsapp E4): lee el PDF, busca su documento en el gestor documental si el
 /// módulo no lo da (para abrirlo después desde la conversación) y abre «Enviar por WhatsApp…» con él.
 /// </summary>
-internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp whatsApp, ProConta.Documentos.ServicioDocumentos documentos, string idSociedad) : IEnvioWhatsApp
+internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp whatsApp, ProConta.Documentos.ServicioDocumentos documentos, string idSociedad,
+    Action<string>? abrirChat = null) : IEnvioWhatsApp
 {
+    public Task<bool> EnviarAReservaAsync(ReservaEnvio r) => whatsApp.EnviarAReservaAsync(r.IdReserva, r.Nombre, r.Movil, r.ValoresContacto, abrirChat);
+
+    public async Task<IReadOnlyList<MensajeReservaWhatsApp>> MensajesDeReservaAsync(int idReserva, string? movil, DateTime entrada, DateTime salida) =>
+        (await whatsApp.MensajesDeReservaAsync(idReserva, movil, entrada, salida))
+            .Select(m => new MensajeReservaWhatsApp(m.Fecha, !m.Enviado, m.Texto, m.Enviado ? ProConta.WhatsApp.UI.ModuloWhatsApp.TextoEstado(m) : null)).ToList();
+
     private static void Fallo(string mensaje, string causa, string accion, string? detalle = null) =>
         ProConta.UI.Base.Controles.ServicioMensajes.MostrarErrores(System.Windows.Application.Current?.MainWindow, "Enviar por WhatsApp",
             [new ProConta.Nucleo.Resultados.Error("WhatsApp.SinPdf", mensaje, "WhatsApp", causa, accion, detalle)]);

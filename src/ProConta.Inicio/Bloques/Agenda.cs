@@ -61,7 +61,7 @@ public static class CalculoAgenda
             if (!Dentro(c.Desde)) continue;
             r.Add(new EntradaAgenda(c.Desde, TipoAgenda.CambioIva, $"{Mayuscula(c.Que)} pasa al {c.TipoNuevo} de IVA",
                 $"Desde el {c.Desde:dd/MM/yyyy} {c.Que} lleva un {c.TipoNuevo} de IVA ({c.Origen}). Las ventas con entrada anterior se facturan antes, con el tipo de antes: Salud avisa de las que quedan.",
-                null, new DestinoSalud(PantallaSalud.VentasPorFacturar, "Ventas › Ventas por facturar")));
+                null, new DestinoSalud(PantallaSalud.VentasPorFacturar, "Ventas › Avaibook")));
         }
         // Impuesto turístico (facturacion/reservas/impuesto-turistico): desde 15 días antes de abrirse el plazo hasta presentarlo o hasta que acaba;
         // el aviso ya llega filtrado (sin presentar y con cuota). Sale en el último día del plazo, con lo que hay que ingresar.

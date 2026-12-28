@@ -225,6 +225,9 @@ public partial class VentanaPrincipal : Window
                 // Bloque «WhatsApp sin leer» (integraciones/whatsapp E4): chats sin leer y abrir uno.
                 AbrirChatWhatsApp = movil => _whatsApp?.AbrirPantalla(_area, movil: movil),
                 LeerWhatsAppSinLeer = LeerWhatsAppInicioAsync,
+                // Bloque «Mensajes de Avaibook» (integraciones/whatsapp E5): reservas con mensajes del huésped sin ver y abrir los de una.
+                LeerMensajesAvaibook = LeerMensajesAvaibookInicioAsync,
+                AbrirMensajesReserva = id => _ = _facturacion?.AbrirMensajesReservaAsync(id),
                 AbrirLineasN43 = () => _lineasN43!.Abrir(),
                 AbrirFacturasCompra = () => _compras!.AbrirRecibidas(),
                 AbrirFacturasRecurrentes = () => _compras!.AbrirRecurrentes(),
@@ -322,7 +325,8 @@ public partial class VentanaPrincipal : Window
         // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
         _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
         ProConta.Automatizaciones.MotorAutomatizaciones MotorAutomatizaciones() => new(bd,
-            [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal)],
+            [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal,
+                new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp))))],
             avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
             MotorAutomatizaciones(),
@@ -388,6 +392,15 @@ public partial class VentanaPrincipal : Window
         // Nuki (integraciones/nuki): código de acceso de cada reserva en la cerradura de su piso, su envío por Avaibook y su puesta al día al importar.
         var nuki = new ProConta.Facturacion.Ventas.ServicioNuki(bd, new ProConta.Facturacion.Ventas.ClienteNukiHttp(Http), clienteAvaibook, autorizador);
         _facturacion.Nuki = nuki;
+        // Conversación de Avaibook de las reservas (integraciones/whatsapp E5): copia local, «Mensajes de la reserva…» y el bloque de Inicio.
+        _mensajesAvaibook = _facturacion.MensajesAvaibook = new ProConta.Facturacion.Ventas.ServicioMensajesAvaibook(bd, clienteAvaibook);
+        _sociedadAvaibook = contexto.Contexto.IdSociedad;
+        _refrescarAvaibookInicio = () => inicio.Modelo.Fase4?.AvaibookAsync() ?? Task.CompletedTask;
+        _facturacion.MensajesAvaibookVistos += () => _ = _refrescarAvaibookInicio();
+        _leerAvaibook = new DispatcherTimer(ProConta.Facturacion.Ventas.ServicioMensajesAvaibook.Intervalo, DispatcherPriority.Background, async (_, _) => await LeerMensajesAvaibookAsync(),
+            Dispatcher);
+        _leerAvaibook.Start();
+        _ = LeerMensajesAvaibookAsync();
         _facturacion.HtmlAPdfApaisado = html => ConversorHtmlPdf.Compartido.Convertir(html, new PaginaPdf(297, 210, 10, 10, 10, 10));
         _facturacion.ImpuestoTuristicoActualizado += () => { if (inicio.Modelo.Fase4 is { } f4) _ = f4.AgendaAsync(); };
         _facturacion.AbrirParametros = clave => AbrirParametros(clave);
@@ -568,7 +581,11 @@ public partial class VentanaPrincipal : Window
             ? (tw.IdTercero, string.IsNullOrWhiteSpace(tw.Nif) ? tw.Nombre : $"{tw.Nombre} · {tw.Nif}") : null;
         whatsApp.AbrirFichaTercero = id => _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.WhatsApp);
         whatsApp.AbrirDocumento = id => _ = _documentos.AbrirFicheroAsync(id);
-        var envioWhatsApp = new EnvioWhatsAppVentana(whatsApp, servicioDocumentos, contexto.Contexto.IdSociedad);
+        var envioWhatsApp = new EnvioWhatsAppVentana(whatsApp, servicioDocumentos, contexto.Contexto.IdSociedad, movil => _whatsApp?.AbrirPantalla(_area, movil: movil));
+        // Reservas (integraciones/whatsapp E5): el enlace de la tasa y el código de acceso salen también por WhatsApp si la reserva tiene móvil.
+        var envioReservas = new ProConta.WhatsApp.EnvioWhatsAppReservas(servicioWhatsApp);
+        if (_webHuespedes is not null) _webHuespedes.WhatsApp = envioReservas;
+        if (_facturacion?.Nuki is { } nukiReservas) nukiReservas.WhatsApp = envioReservas;
         // «Enviar mandato…» de la ficha del tercero (integraciones/whatsapp E4b): por WhatsApp sin ventana o, por correo, en el compositor con el PDF.
         _terceros.EnvioWhatsApp = envioWhatsApp;
         _terceros.ComponerCorreoConAdjunto = c => _correo.ComponerAsync(new MensajeNuevo
@@ -1206,7 +1223,7 @@ public partial class VentanaPrincipal : Window
                 "Recibos domiciliados SEPA: prepara la remesa con las facturas SEPA pendientes de cobro y las devueltas, genera el fichero XML para la banca electrónica y sigue cada remesa hasta que se carga",
                 new ComandoDelegado(() => _facturacion.AbrirRemesasSepa()), EsHija: true),
             new OpcionNavegacion("Facturas programadas", null, true, false, "Facturas que se generan solas en cada vencimiento: su programación, sus líneas y la generación por lotes", abrirProgramadas, EsHija: true),
-            new OpcionNavegacion("Ventas por facturar", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
+            new OpcionNavegacion("Avaibook", null, true, false, "Reservas de Avaibook y otras ventas registradas antes de facturarlas: importación, ficha y «Facturar ventas…» por mes, cliente y activo", abrirVentas, EsHija: true),
             new OpcionNavegacion("Compensar comisiones", null, true, false,
                 "Facturas de comisión de las plataformas (Airbnb, Booking…) frente a las facturas de venta de sus reservas: propone el cruce, compensa la 410 contra la 430 con un apunte por factura de venta y lo deshace",
                 new ComandoDelegado(() => _compras.AbrirCompensacionComisiones()), EsHija: true),
@@ -2563,6 +2580,41 @@ public partial class VentanaPrincipal : Window
         if (!await envio.DisponibleAsync()) return;
         if (_facturacion is not null) _facturacion.WhatsApp = envio;
         if (certificados is not null) certificados.WhatsApp = envio;
+    }
+
+    private ProConta.Facturacion.Ventas.ServicioMensajesAvaibook? _mensajesAvaibook;
+    private DispatcherTimer? _leerAvaibook;
+    private bool _leyendoAvaibook;
+    private string? _sociedadAvaibook;
+    private Func<Task>? _refrescarAvaibookInicio;
+
+    /// <summary>
+    /// Cada 10 minutos con el programa abierto (integraciones/whatsapp E5, 4A): lee de Avaibook la conversación de las reservas que llegan en los
+    /// próximos 30 días, las que están en curso y las que salieron hace menos de 7, y refresca el bloque de Inicio. Sin conexión no hace nada; un
+    /// fallo no se enseña (se reintenta en la siguiente vuelta) pero va al registro de errores si es inesperado.
+    /// </summary>
+    private async Task LeerMensajesAvaibookAsync()
+    {
+        if (_mensajesAvaibook is not { } m || _sociedadAvaibook is not { } sociedad || _leyendoAvaibook) return;
+        _leyendoAvaibook = true;
+        try
+        {
+            await m.ActualizarRecientesAsync(sociedad);
+            if (_refrescarAvaibookInicio is { } refrescar) await refrescar();
+        }
+        catch (Exception ex) { ErroresInesperados.Registro.Registrar(ex, "Lectura de mensajes de Avaibook"); }
+        finally { _leyendoAvaibook = false; }
+    }
+
+    /// <summary>Bloque «Mensajes de Avaibook» de Inicio: los mensajes sin ver agrupados por reserva.</summary>
+    private async Task<IReadOnlyList<ProConta.Inicio.UI.MensajeAvaibookInicio>?> LeerMensajesAvaibookInicioAsync()
+    {
+        if (_mensajesAvaibook is not { } m || _sociedadAvaibook is not { } sociedad) return null;
+        return (await m.NoVistosAsync(sociedad)).Select(x => x with { Texto = ProConta.Facturacion.Ventas.TextoMensajeAvaibook.Plano(x.Texto) })
+            .Where(x => x.Texto.Length > 0).GroupBy(x => x.IdVentaPorFacturar)
+            .Select(g => { var u = g.OrderByDescending(x => x.Fecha).First();
+                return new ProConta.Inicio.UI.MensajeAvaibookInicio(g.Key, string.IsNullOrWhiteSpace(u.Titular) ? ProConta.Facturacion.Ventas.VentaPorFacturar.RotuloDe(g.Key) : u.Titular.Trim(),
+                    u.Piso ?? "", u.Entrada, u.Salida, u.Texto.Replace('\n', ' '), u.Fecha, g.Count()); }).ToList();
     }
 
     /// <summary>Bloque «WhatsApp sin leer» de Inicio (integraciones/whatsapp E4); null sin WhatsApp activo.</summary>

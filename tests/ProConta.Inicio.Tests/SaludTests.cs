@@ -462,7 +462,7 @@ public sealed class SaludVMTests
         Assert.False(vm.Cargando);
         Assert.Equal("Facturar las ventas pendientes antes del 1/12", vm.Urgente!.Titulo);
         Assert.Equal("en 15 días", vm.Urgente.Plazo);
-        Assert.Equal("Abrir Ventas por facturar", vm.TextoBotonUrgente);
+        Assert.Equal("Abrir Avaibook", vm.TextoBotonUrgente);
         vm.AbrirUrgenteCommand.Execute(null);
         Assert.Equal(["ventas"], abiertas);
         Assert.Equal("Hay cosas urgentes", vm.TituloResumen);

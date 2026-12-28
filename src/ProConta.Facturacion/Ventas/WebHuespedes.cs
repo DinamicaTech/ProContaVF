@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Mensajeria;
 using ProConta.Nucleo.Resultados;
 using ProConta.Nucleo.Seguridad;
 using ProConta.Seguridad.Permisos;
@@ -27,7 +28,11 @@ public sealed record DatosEnlaceTasa(string Reserva, string Codigo, string Piso,
 /// <summary>Enlace de cobro de una venta, con el mensaje para el huésped.</summary>
 /// <param name="AvisoCorto">Por qué va el enlace largo en vez del corto; null si va el corto (o no se ha pedido).</param>
 public sealed record EnlaceTasa(string IdSociedad, int IdVentaPorFacturar, string Rotulo, string Url, string Mensaje, DatosEnlaceTasa Datos, string? IdApiAvaibook, DateTime? EnviadoAntes, decimal? Cobrado,
-    string? AvisoCorto = null);
+    string? AvisoCorto = null)
+{
+    /// <summary>Por dónde ha salido al enviarlo (Avaibook, WhatsApp o los dos) y, si un canal ha fallado, por qué (integraciones/whatsapp E5).</summary>
+    public string? Canales { get; init; }
+}
 
 /// <summary>Pide a la web de huéspedes el enlace corto (/k/&lt;código&gt;) de un enlace firmado.</summary>
 public interface IAcortadorEnlaces
@@ -395,29 +400,48 @@ public sealed class ServicioWebHuespedes
     public async Task<Resultado<EnlaceTasa>> EnviarAsync(int idVentaPorFacturar, Actor actor, CancellationToken cancelacion = default)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        if (_avaibook is null)
-            return Resultado<EnlaceTasa>.Fallo(new Error("WebHuespedes.SinAvaibook", "Este equipo no puede enviar mensajes por Avaibook.", null, null,
-                "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva."));
         var enlace = await EnlaceAsync(idVentaPorFacturar, cancelacion);
         if (!enlace.EsCorrecto) return enlace;
         var e = enlace.Valor;
-        if (string.IsNullOrWhiteSpace(e.IdApiAvaibook))
-            return Resultado<EnlaceTasa>.Fallo(new Error("WebHuespedes.SinReservaAvaibook", $"{e.Rotulo} no tiene el id de su reserva en Avaibook.", null,
-                "Avaibook solo deja escribir en la conversación de una reserva que ha importado el programa, y esta venta no viene de su API (o se importó antes de guardar ese id).",
-                "Pulsa «Importar de Avaibook…» y vuelve a intentarlo; si sigue igual, usa «Copiar enlace de cobro» y pégalo en el chat de la reserva."));
-        if (e.Mensaje.Length > LongitudMaximaMensaje)
-            return Resultado<EnlaceTasa>.Fallo(new Error("WebHuespedes.MensajeLargo", $"El mensaje tiene {e.Mensaje.Length} caracteres y Avaibook admite {LongitudMaximaMensaje}.", null, null,
-                $"Acorta «Texto del mensaje» en {DondeSeCambia}."));
-        var conexion = await ImportadorAvaibook.LeerConexionAsync(_bd, e.IdSociedad);
-        if (conexion is null || !conexion.Activa || string.IsNullOrWhiteSpace(conexion.Token))
-            return Resultado<EnlaceTasa>.Fallo(new Error("Avaibook.SinConexion", "La conexión con Avaibook no está activa o no tiene token.", null,
-                "El mensaje se envía con el mismo token con que se importan las reservas.", "Revísala en Parámetros y tablas › Integraciones › Avaibook · Conexión."));
-        var r = await _avaibook.EnviarMensajeAsync(conexion.Direccion, conexion.Token, e.IdApiAvaibook, e.Mensaje, cancelacion);
-        if (!r.EsCorrecto) return Resultado<EnlaceTasa>.Fallo(r.Errores);
+        // Por Avaibook y, si la reserva tiene móvil de WhatsApp, también por WhatsApp (integraciones/whatsapp E5): si uno falla, el otro sigue.
+        var errorAvaibook = await EnviarPorAvaibookAsync(e, cancelacion);
+        var (movil, titular, empresa) = await _bd.EjecutarAsync(async s =>
+        {
+            var v = await RepositorioVentas.CargarAsync(s, idVentaPorFacturar);
+            return (v?.MovilWhatsApp, v?.Titular, await EnvioReservaWhatsApp.EmpresaAsync(s, e.IdSociedad));
+        });
+        var whatsApp = await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, e.IdSociedad, idVentaPorFacturar, movil, EnvioReservaWhatsApp.PlantillaEnlaceTasa,
+            [EnvioReservaWhatsApp.Huesped(titular), e.Datos.Piso, e.Url, empresa], EnvioReservaWhatsApp.OrigenEnlaceTasa, actor.Nombre, cancelacion);
+        var canales = EnvioReservaWhatsApp.Juntar(errorAvaibook, whatsApp);
+        if (!canales.Alguno) return Resultado<EnlaceTasa>.Fallo(errorAvaibook!);
         var ahora = _reloj.Ahora;
         ahora = ahora.AddTicks(-(ahora.Ticks % TimeSpan.TicksPerSecond));
         await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioEnlaceTasaAsync(s, idVentaPorFacturar, ahora); return true; });
-        return Resultado<EnlaceTasa>.Correcto(e with { EnviadoAntes = ahora });
+        return Resultado<EnlaceTasa>.Correcto(e with { EnviadoAntes = ahora, Canales = canales.Texto });
+    }
+
+    /// <summary>Envío por WhatsApp a la reserva (integraciones/whatsapp E5); sin él, solo por Avaibook.</summary>
+    public IEnvioWhatsAppReservas? WhatsApp { get; set; }
+
+    /// <summary>Deja el mensaje en la conversación de Avaibook; null si ha salido, o el motivo.</summary>
+    private async Task<Error?> EnviarPorAvaibookAsync(EnlaceTasa e, CancellationToken cancelacion)
+    {
+        if (_avaibook is null)
+            return new Error("WebHuespedes.SinAvaibook", "Este equipo no puede enviar mensajes por Avaibook.", null, null,
+                "Usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.");
+        if (string.IsNullOrWhiteSpace(e.IdApiAvaibook))
+            return (new Error("WebHuespedes.SinReservaAvaibook", $"{e.Rotulo} no tiene el id de su reserva en Avaibook.", null,
+                "Avaibook solo deja escribir en la conversación de una reserva que ha importado el programa, y esta venta no viene de su API (o se importó antes de guardar ese id).",
+                "Pulsa «Importar de Avaibook…» y vuelve a intentarlo; si sigue igual, usa «Copiar enlace de cobro» y pégalo en el chat de la reserva."));
+        if (e.Mensaje.Length > LongitudMaximaMensaje)
+            return new Error("WebHuespedes.MensajeLargo", $"El mensaje tiene {e.Mensaje.Length} caracteres y Avaibook admite {LongitudMaximaMensaje}.", null, null,
+                $"Acorta «Texto del mensaje» en {DondeSeCambia}.");
+        var conexion = await ImportadorAvaibook.LeerConexionAsync(_bd, e.IdSociedad);
+        if (conexion is null || !conexion.Activa || string.IsNullOrWhiteSpace(conexion.Token))
+            return new Error("Avaibook.SinConexion", "La conexión con Avaibook no está activa o no tiene token.", null,
+                "El mensaje se envía con el mismo token con que se importan las reservas.", "Revísala en Parámetros y tablas › Integraciones › Avaibook · Conexión.");
+        var r = await _avaibook.EnviarMensajeAsync(conexion.Direccion, conexion.Token, e.IdApiAvaibook, e.Mensaje, cancelacion);
+        return r.EsCorrecto ? null : r.Errores[0];
     }
 
     // ---------- los cobros de la web ----------

@@ -62,7 +62,7 @@ public static class CatalogoPuntosCierre
         new(PuntoCierre.Programadas, "pro", "Facturas programadas emitidas y enviadas", GrupoCierre.Ventas, new(PantallaSalud.Programadas, "Ventas › Facturas programadas"),
             "Las facturas programadas del mes están emitidas y enviadas",
             "Que no quede ningún vencimiento del mes de las facturas programadas activas sin emitir y que los correos de las facturas del mes no estén pendientes ni fallidos."),
-        new(PuntoCierre.Reservas, "res", "Reservas con salida en el mes facturadas", GrupoCierre.Ventas, new(PantallaSalud.VentasPorFacturar, "Ventas › Ventas por facturar"),
+        new(PuntoCierre.Reservas, "res", "Reservas con salida en el mes facturadas", GrupoCierre.Ventas, new(PantallaSalud.VentasPorFacturar, "Ventas › Avaibook"),
             "Todas las reservas con salida en el mes están facturadas",
             "Que no quede ninguna venta por facturar con fecha del mes (sin factura o con la factura en borrador), con el mismo criterio que Inicio."),
         new(PuntoCierre.Comisiones, "cmi", "Comisiones de las plataformas compensadas", GrupoCierre.Ventas, new(PantallaSalud.CompensarComisiones, "Ventas › Compensar comisiones"),
