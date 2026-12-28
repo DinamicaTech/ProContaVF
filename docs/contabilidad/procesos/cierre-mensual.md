@@ -31,6 +31,7 @@ Diseño en la maqueta v1 `sources/maquetas/CierreMensual/proconta-cierre-mensual
 - 2026-12-26 19:30 · El esquema de la entrega 1 es el 141 (migración `20261226_1930_CIERRE_MENSUAL`, orden 261226193), al mezclar main por segunda vez: antes se fusionaron el titular del IBAN (137), el planning de reservas (138) y las cerraduras Nuki (139 y 140).
 - 2026-12-26 20:46 · Validado por el propietario («Ok, probado»): la entrega 1 se fusiona (PR #527, esquema 141). Con un ajuste que pidió y que se fusiona sin compilar ni probar, por indicación suya: la cabecera de cada mes de la rejilla deja de tener el alto fijo de los botones, que cortaba la etiqueta del estado bajo el nombre del mes. El nodo sigue en borrador por la entrega 2 (Inicio y el aviso al grabar un asiento en un mes revisado).
 - 2026-12-28 10:46 · Entrega 2 (Inicio) hecha, pendiente de validar (rama claude/project-thread-yd6o4g, sin cambio de esquema): la rejilla «Estado de los periodos» de Inicio pasa a una línea «Cierre mensual» con el estado de los 12 meses, que abre esta pantalla en el mes pulsado (pantalla-de-inicio 2026-12-28 10:46). `ServicioCierreMensual.ListaAsync` admite el informe de la Salud ya revisado, para no repetir sus cuatro revisiones, y `ModuloCierreMensual.Abrir(mes)` abre la pantalla con el mes elegido. El aviso al grabar un asiento en un mes revisado sigue pendiente de que el propietario decida si hace falta (Decisions 2026-12-26 11:52), y el nodo sigue en borrador por él.
+- 2026-12-28 10:55 · Validado por el propietario (entrega 2, parte de Inicio): «Revisado, está ok». Se fusiona la PR #573, sin cambio de esquema. El nodo sigue en borrador solo por el aviso al grabar un asiento en un mes revisado, pendiente de que el propietario decida si hace falta.
 
 ## Requirements
 - 2026-12-26 10:52 · Luego abre otro nodo con el punto 7 en laboratorio de ideas para poderlo debatir.
@@ -49,3 +50,4 @@ Diseño en la maqueta v1 `sources/maquetas/CierreMensual/proconta-cierre-mensual
 - 2026-12-26 20:46 · Solo hay un detalle menor de las etiquetas debajo del mes que no se ven.
 - 2026-12-26 20:46 · Aumenta el margen para que se vea y fusiona, no hace falta que compiles ni hagas pruebas. Es un cambio muy menor.
 - 2026-12-28 10:27 · Adelante con la entrega 2
+- 2026-12-28 10:55 · Revisado, está ok
