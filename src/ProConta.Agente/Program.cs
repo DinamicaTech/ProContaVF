@@ -59,8 +59,14 @@ try
     entornoRegistro = (await InfoEntorno.LeerAsync(bd)).Nombre;
     // Acciones reales (cada una desde su nodo): el envío del enlace de la tasa (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped).
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    // WhatsApp con la gente de la casa (integraciones/avaibook): avisos del cierre y comando «bloquea», con las claves de AWS para recoger lo recibido.
+    var casa = new ProConta.WhatsApp.WhatsAppCasa(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http),
+        ProConta.WhatsApp.WhatsAppCasa.CredencialesAws(bd)));
     var acciones = new List<IAccionAutomatizada>(CatalogoAutomatizaciones.Todas) { ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, http,
-        new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http)))) };
+        new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http)))),
+        // Cierre de las reservas del día (integraciones/avaibook).
+        ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, http, new ProConta.Facturacion.Ventas.AvisoCierreWhatsApp(bd, casa)),
+        new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, http, casa), casa) };
     var motor = new MotorAutomatizaciones(bd, acciones, avisos: new EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: registro,
         propietario: $"Agente/{Environment.MachineName}/{Environment.ProcessId}")
     {

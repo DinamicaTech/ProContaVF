@@ -194,6 +194,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.AvisosPorTercero,
         MigracionesPlataforma.MensajesReservas,
         MigracionesPlataforma.AvisosLlegada,
+        MigracionesVentas.BloqueosAvaibook,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
