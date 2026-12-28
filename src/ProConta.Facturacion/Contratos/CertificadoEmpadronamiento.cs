@@ -58,7 +58,7 @@ public static class CertificadoEmpadronamiento
             h1{font-size:15pt;text-align:center;margin:0 0 12mm;letter-spacing:.5px}
             p{text-align:justify;line-height:1.6;margin:0 0 5mm}
             .certifica{text-align:center;font-weight:bold;letter-spacing:2px;margin:8mm 0}
-            .firma{margin-top:14mm;width:80mm}
+            .firma{margin-top:14mm;width:110mm}
             .recuadro{height:30mm;border-bottom:1px solid #555;margin-top:2mm}
             .pie{font-size:8.5pt;color:#555;margin-top:2mm}
             </style></head><body>

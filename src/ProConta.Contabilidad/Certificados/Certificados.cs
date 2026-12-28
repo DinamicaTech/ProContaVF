@@ -253,7 +253,7 @@ public static class DocumentoCertificado
             table.cuadro thead { display: table-header-group; } table.cuadro tr { page-break-inside: avoid; }
             table.cuadro tr.s td { font-weight: bold; background: #f6f7f9; border-bottom: 0.6pt solid #666; }
             h2 { font-size: 10.5pt; margin: 10pt 0 2pt 0; }
-            .firma { margin-top: 28pt; page-break-inside: avoid; } .firma .linea { margin-top: 56pt; }
+            .firma { margin-top: 28pt; page-break-inside: avoid; } .firma .linea { margin-top: 88pt; }
             </style></head><body>
             """);
         sb.Append($"<div class=\"emisor\"><b>{H(emisor.Nombre)}</b><br>NIF {H(emisor.Cif)}");

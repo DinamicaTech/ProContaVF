@@ -30,7 +30,7 @@ public sealed record FirmaLeida(string Firmante, DateTime? Fecha, bool Integra, 
 /// </summary>
 public static class FirmaPdf
 {
-    private const double Ancho = 230, Alto = 46;
+    private const double Ancho = 300, Alto = 76;
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
 
     static FirmaPdf()
@@ -86,17 +86,27 @@ public static class FirmaPdf
             // XGraphics mide desde arriba; la zona, desde abajo.
             var arriba = pagina.Height.Point - zona.Y - zona.Alto;
             g.DrawRectangle(new XPen(XColor.FromArgb(120, 120, 120), 0.6), new XSolidBrush(XColor.FromArgb(246, 247, 249)), zona.X, arriba, zona.Ancho, zona.Alto);
-            var negrita = new XFont("Arial", 7.5, XFontStyleEx.Bold);
-            var normal = new XFont("Arial", 7);
             var gris = new XSolidBrush(XColor.FromArgb(60, 60, 60));
-            var lineas = new List<(string Texto, XFont Fuente)> { ("Firmado electrónicamente por", normal) };
-            lineas.Add((Recortar(titular.Nombre ?? certificado.GetNameInfo(X509NameType.SimpleName, false), 52) + (titular.Nif is { } nif ? $" ({nif})" : ""), negrita));
-            if (titular.Representada is { } r) lineas.Add(("en representación de " + Recortar(r, 40) + (titular.NifRepresentada is { } nr ? $" ({nr})" : ""), normal));
-            lineas.Add(($"Fecha: {ahora.ToString("dd/MM/yyyy HH:mm", Es)}", normal));
-            var y = arriba + 10;
-            foreach (var (texto, fuente) in lineas)
+            var nombre = (titular.Nombre ?? certificado.GetNameInfo(X509NameType.SimpleName, false)) + (titular.Nif is { } nif ? $" ({nif})" : "");
+            var emisor = certificado.GetNameInfo(X509NameType.SimpleName, true);
+            var lineas = new List<(string Texto, bool Negrita)> { ("Firmado electrónicamente por", false), (nombre, true) };
+            if (titular.Representada is { } r)
             {
-                g.DrawString(texto, fuente, gris, zona.X + 5, y);
+                // Con un nombre largo, la sociedad pasa a su propia línea para que se lea entera con su NIF.
+                var representada = r + (titular.NifRepresentada is { } nr ? $" ({nr})" : "");
+                if (g.MeasureString("en representación de " + representada, new XFont("Arial", 7)).Width <= zona.Ancho - 10)
+                    lineas.Add(("en representación de " + representada, false));
+                else { lineas.Add(("en representación de", false)); lineas.Add((representada, false)); }
+            }
+            lineas.Add(($"Fecha: {ahora.ToString("dd/MM/yyyy HH:mm", Es)}", false));
+            lineas.Add(($"Certificado: {emisor} · n.º de serie {certificado.SerialNumber}", false));
+            lineas.Add(("Verificable en https://valide.redsara.es", false));
+            var y = arriba + 10;
+            foreach (var (texto, negrita) in lineas)
+            {
+                // Cada línea cabe en el recuadro: si es larga se reduce la letra y, como último recurso, se recorta.
+                var (t, fuente) = Encajar(g, texto, negrita, zona.Ancho - 10);
+                g.DrawString(t, fuente, gris, zona.X + 5, y);
                 y += 9.5;
             }
         }
@@ -150,7 +160,18 @@ public static class FirmaPdf
         catch (Exception ex) when (ex is CryptographicException or FormatException) { return new FirmaLeida("", null, false, null); }
     }
 
-    private static string Recortar(string t, int n) => t.Length <= n ? t : t[..(n - 1)] + "…";
+    private static (string Texto, XFont Fuente) Encajar(XGraphics g, string texto, bool negrita, double ancho)
+    {
+        var estilo = negrita ? XFontStyleEx.Bold : XFontStyleEx.Regular;
+        XFont fuente = null!;
+        for (var tam = negrita ? 7.5 : 7.0; tam >= 6.0; tam -= 0.25)
+        {
+            fuente = new XFont("Arial", tam, estilo);
+            if (g.MeasureString(texto, fuente).Width <= ancho) return (texto, fuente);
+        }
+        while (texto.Length > 1 && g.MeasureString(texto + "…", fuente).Width > ancho) texto = texto[..^1];
+        return (texto.TrimEnd() + "…", fuente);
+    }
 
     /// <summary>La firma visible ya está en la página: el campo de firma no dibuja nada encima.</summary>
     private sealed class SinApariencia : IAnnotationAppearanceHandler
