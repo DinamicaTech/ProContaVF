@@ -220,6 +220,34 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
     /// reserva y abre su conversación para escribir texto libre. Fuera, enseña la plantilla de saludo contacto_reserva con sus datos y la manda si se
     /// confirma; queda en la conversación de la reserva. Devuelve true si se ha enviado o abierto la conversación.
     /// </summary>
+    /// <summary>Null si al móvil se le puede escribir texto libre ahora (24 horas desde su último mensaje); si no, el motivo.</summary>
+    public async Task<string?> MotivoSinTextoLibreAsync(string movil)
+    {
+        if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino) return $"«{movil}» no parece un móvil para WhatsApp.";
+        var ultimo = await contexto.Servicio.UltimoRecibidoAsync(contexto.IdSociedad, destino);
+        return Ventana24h.Restante(ultimo, contexto.Servicio.Ahora) is null
+            ? Ventana24h.Texto(ultimo, contexto.Servicio.Ahora) + " Usa «Enviar WhatsApp…» para mandarle una plantilla." : null;
+    }
+
+    /// <summary>
+    /// Texto libre desde «Mensajes de la reserva…» (propietario 2026-12-28 12:04): asigna el móvil a la reserva, como «Enviar WhatsApp…», y le escribe
+    /// si está dentro de las 24 horas. Devuelve el medio o el error.
+    /// </summary>
+    public async Task<Resultado<string>> ResponderAReservaAsync(int idReserva, string movil, string texto)
+    {
+        if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino)
+            return Resultado<string>.Fallo(new Error("WhatsApp.MovilNoValido", $"«{movil}» no parece un móvil.", "Enviar WhatsApp",
+                "Para WhatsApp hace falta un móvil con su prefijo de país (+34 si es de España).", "Corrige el campo «WhatsApp del huésped» de la reserva."));
+        if (await MotivoSinTextoLibreAsync(destino) is { } motivo)
+            return Resultado<string>.Fallo(new Error("WhatsApp.VentanaCerrada", motivo, "Enviar WhatsApp",
+                "WhatsApp solo deja escribir texto libre hasta 24 horas después del último mensaje del cliente.", "Pulsa «Enviar WhatsApp…» para mandarle una plantilla."));
+        await contexto.Servicio.AsignarAsync(contexto.IdSociedad, destino, null, idReserva);
+        var r = await contexto.Servicio.EnviarTextoAsync(contexto.IdSociedad, destino, texto, contexto.Operador);
+        AvisarCambio();
+        if (!r.EsCorrecto) return Resultado<string>.Fallo(r.Errores);
+        return Resultado<string>.Correcto($"WhatsApp a +{destino}");
+    }
+
     public async Task<bool> EnviarAReservaAsync(int idReserva, string nombre, string movil, IReadOnlyList<string> valoresContacto, Action<string>? abrirChat)
     {
         const string titulo = "Enviar WhatsApp";
