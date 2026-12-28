@@ -29,6 +29,7 @@ public sealed class FilaContratoVM(ResumenContrato datos) : ModeloVista
         : Datos.EsBaja && Datos.BajaConfirmada ? "Baja confirmada"
         : Datos.EsBaja ? (Datos.FechaGeneracion is not null ? "Baja sin confirmar (acuerdo generado)" : "Baja sin confirmar")
         : Datos.IdAcuerdoBaja is not null ? "Baja en preparación"
+        : Datos.Estado == EstadosContrato.Firmado ? "Firmado"
         : Datos.Estado == EstadosContrato.Generado ? "Generado" : Datos.FechaGeneracion is not null ? "Borrador (generado con datos pendientes)" : "Borrador";
     /// <summary>En un acuerdo de baja, la fecha de efecto de la baja.</summary>
     public string Baja => (Datos.FechaBaja ?? Datos.FechaEfectoBaja) is { } f ? Formatos.Fecha(f) : "—";

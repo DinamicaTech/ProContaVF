@@ -556,7 +556,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     }
     public string TextoEstadoContrato => _original.EstaDeBaja ? $"De baja desde el {Formatos.Fecha(_original.FechaBaja ?? default)}"
         : BajaConfirmada ? "Baja confirmada"
-        : _original.EsNuevo ? "Nuevo" : _original.Estado == EstadosContrato.Generado ? (EsBaja ? "Generado, sin confirmar" : "Generado") : "Borrador";
+        : _original.EsNuevo ? "Nuevo" : _original.Estado == EstadosContrato.Firmado ? "Firmado"
+        : _original.Estado == EstadosContrato.Generado ? (EsBaja ? "Generado, sin confirmar" : "Generado") : "Borrador";
     public string? TextoGenerado => _original.FechaGeneracion is { } g ? $"Último documento: {Formatos.Fecha(g)} por {_original.OperadorGeneracion}" + (_original.GeneradoComoBorrador ? " (como BORRADOR)" : "") : null;
 
     public ICommand GuardarCommand { get; }
@@ -590,6 +591,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public string InfoPie => NumeroFaltan > 0
         ? $"Faltan {Formatos.Plural(NumeroFaltan, "dato", "datos")}: el documento se puede generar como borrador (con la marca «BORRADOR»), pero no darse por definitivo."
         : EsBaja ? "Todo completo. Genera el acuerdo, envíalo a firmar y confirma la baja cuando esté firmado."
+        : _original.Estado == EstadosContrato.Firmado ? "Contrato firmado: su documento es el PDF firmado adjunto, que está en Documentos."
         : "Todo completo. Al generar, el documento queda en el gestor documental y el contrato guarda el texto exacto que se generó.";
 
     private bool _pendienteDatos;

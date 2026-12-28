@@ -72,9 +72,14 @@
                     ToolTip="{pc:Tecla Contrato.EnviarCorreo, Texto='Abre el correo con el documento adjunto para los emails de los arrendatarios'}" />
             <!-- Lo menos usado en «Más ▾», para que la barra no tape nada en una ventana estrecha (propietario 2026-12-27 14:09). -->
             <Button Content="Más ▾" Margin="8,0,0,0" Click="Mas_Click"
-                    ToolTip="Enviar el contrato por WhatsApp y el certificado de alquiler para el empadronamiento">
+                    ToolTip="Adjuntar el contrato firmado, enlazarlo con su factura programada, enviarlo por WhatsApp y el certificado de alquiler para el empadronamiento">
               <Button.ContextMenu>
                 <ContextMenu>
+                  <MenuItem Header="Adjuntar el contrato firmado…" Command="{Binding AdjuntarFirmadoCommand}"
+                            ToolTip="Guarda el PDF del contrato firmado en Documentos, vinculado al contrato, a los firmantes y al activo; pasa a ser el documento del contrato y el contrato queda «Firmado»" />
+                  <MenuItem Header="Enlazar con la programada…" Command="{Binding EnlazarProgramadaCommand}"
+                            ToolTip="Para un contrato ya vigente: lo une con la factura programada que ya existe de su activo, sin crear otra ni la primera factura" />
+                  <Separator />
                   <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}"
                             Visibility="{Binding WhatsAppActivo, Converter={StaticResource Visible}}"
                             ToolTip="Manda el contrato en PDF al móvil con la casilla WhatsApp del arrendatario, con una plantilla aprobada con cabecera «Documento»" />

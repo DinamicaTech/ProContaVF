@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ProConta.Contabilidad\ProConta.Contabilidad.csproj" />
     <ProjectReference Include="..\ProConta.Inicio\ProConta.Inicio.csproj" />
+    <ProjectReference Include="..\ProConta.Facturacion\ProConta.Facturacion.csproj" />
     <ProjectReference Include="..\ProConta.Datos.Esquema\ProConta.Datos.Esquema.csproj" />
     <ProjectReference Include="..\ProConta.Plataforma.Configuracion\ProConta.Plataforma.Configuracion.csproj" />
   </ItemGroup>

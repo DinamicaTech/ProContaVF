@@ -59,6 +59,8 @@ if (diagnostico.Estado != EstadoEsquema.Actualizada)
 
 var entorno = await ProConta.Plataforma.Configuracion.InfoEntorno.LeerAsync(bd);
 entornoRegistro = entorno.Nombre;
+// Como el programa (plataforma/entorno-pruebas): con la copia de pruebas, lo que se escribiría en carpetas de fuera va a su carpeta «externas».
+ProConta.Nucleo.Ficheros.EntornoFicheros.Configurar(entorno.EsPruebas ? Path.GetDirectoryName(Path.GetFullPath(ruta)) : null);
 var servicio = new ServicioConector(bd, Valor("--operador") ?? Environment.UserName)
 {
     Entorno = entorno.Nombre,
