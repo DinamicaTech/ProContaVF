@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mensajes a huéspedes · propuesta</title>
+<meta name="claude:search" content="Propuesta de la secuencia de mensajes que recibe el huésped de un piso turístico, de la reserva a la salida. Cada mensaje se ve como llegaría, con quién lo envía y cuándo. El primero trae su HTML listo para copiar en una plantilla de Avaibook y probar el formato.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2330;--mut:#5d6878;--line:#dfe3ea;--acc:#0e7c66;--accbg:#e4f4ef;--p:#7a4a00;--pbg:#fff1d6;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e8ebf0;--mut:#9aa4b3;--line:#313743;--acc:#4fc3a6;--accbg:#173a33;--p:#f0c070;--pbg:#3d2f12;--code:#262b34}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}
+.ver{color:var(--mut);font-size:13px;margin-bottom:16px}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:20px}
+.intro p{margin:6px 0}
+table.seq{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:28px;font-size:14px}
+.seq th,.seq td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.seq th{background:var(--code);font-weight:600}
+.seq tr:last-child td{border-bottom:0}
+.seq a{color:var(--acc);text-decoration:none;font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.a{background:var(--accbg);color:var(--acc)}
+.tag.p{background:var(--pbg);color:var(--p)}
+section.msg{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;margin-bottom:26px;scroll-margin-top:12px}
+@media (max-width:760px){section.msg{grid-template-columns:1fr}}
+.meta h2{font-size:17px;margin:0 0 6px}
+.meta dl{margin:8px 0 0;font-size:13px}
+.meta dt{color:var(--mut);margin-top:8px}
+.meta dd{margin:0}
+.mail{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mail .subj{padding:9px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+.mail .subj b{color:var(--ink)}
+.mail .body{padding:6px 18px 12px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px}
+.mail .body p{margin:9px 0}
+.mail .body ul,.mail .body ol{margin:6px 0;padding-left:22px}
+.mail .body a{color:var(--acc)}
+.par{background:var(--accbg);color:var(--acc);border-radius:4px;padding:0 3px;font-family:Consolas,monospace;font-size:12.5px}
+.fijo{background:var(--pbg);color:var(--p);border-radius:4px;padding:0 3px;font-size:13px}
+.copy{border-top:1px solid var(--line);padding:12px 16px;background:var(--code)}
+.copy h3{font-size:14px;margin:0 0 6px}
+.copy pre{margin:8px 0;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;font:12px/1.45 Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+button{font:inherit;font-size:13px;padding:6px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;margin-right:8px}
+@media (prefers-color-scheme:dark){button{color:#0c1512}}
+button.sec{background:transparent;color:var(--acc)}
+.ok{font-size:13px;color:var(--acc);margin-left:4px}
+.leg{font-size:13px;color:var(--mut);margin:0 0 22px}
+</style>
+</head>
+<body>
+<main>
+<h1>Mensajes a huéspedes · propuesta</h1>
+<div class="ver">Versión 1 · 28/12/2026 · textos base en español</div>
+
+<div class="intro">
+<p><b>Qué es.</b> Todos los mensajes que recibiría un huésped, de la reserva a la salida, tal como llegarían con formato. Sustituyen a los siete de hoy.</p>
+<p><b>Quién envía.</b> <span class="tag a">Avaibook</span> plantilla automática, en el idioma del huésped y sin depender de nuestro equipo. <span class="tag p">ProConta</span> lo que solo sabe el programa (personas, tasa, código de la puerta), por el chat de Avaibook y por WhatsApp.</p>
+<p><b>Para probar.</b> El mensaje 1 trae al pie su HTML para pegarlo en una plantilla de Avaibook y hacer un «envío de prueba».</p>
+</div>
+
+<table class="seq" id="seq"></table>
+<p class="leg"><span class="par">#parametro#</span> lo rellena Avaibook con los datos de la reserva. <span class="fijo">dato del piso</span> se escribe fijo en la plantilla de cada piso (aquí con valores inventados).</p>
+
+<div id="msgs"></div>
+</main>
+
+<script>
+const P = s => `<span class="par">#${s}#</span>`;
+const F = s => `<span class="fijo">${s}</span>`;
+const guia = `<a href="#">easybookspain.com/${'castelldefels133'}</a>`;
+
+const M = [
+ {id:'m1', n:'1', t:'Confirmación de la reserva', q:'a', cuando:'Evento «Al recibir o crear una reserva confirmada», en el momento.', adj:'—',
+  asunto:'Tu reserva está confirmada',
+  html:`<p>Hola ${P('viajero_solo_nombre')}:</p>
+<p>Gracias por tu reserva. Será un placer recibiros en <strong>${P('nombre_alojamiento')}</strong>.</p>
+<p><strong>Tu reserva</strong></p>
+<ul><li>Entrada: <strong>${P('f_entrada')}</strong>, a partir de las ${P('hora_check_in')}</li><li>Salida: <strong>${P('f_salida')}</strong>, hasta las ${P('hora_check_out')}</li></ul>
+<p><strong>Qué necesitamos de ti</strong></p>
+<p>Respóndenos con cuántos vendréis: adultos, niños (con su edad), bebés y mascotas.</p>
+<p><strong>A tener en cuenta</strong></p>
+<ul><li>La entrada es autónoma, con un código que recibirás el día antes de la llegada.</li><li>Puedes entrar hasta las 23:00 h. Más tarde no podemos garantizar que nos localices si surge algo.</li><li>La tasa turística no está incluida y se paga en el check-in.</li></ul>
+<p>Unos días antes de llegar te enviaremos las instrucciones.</p>
+<p>Marta</p>`},
+ {id:'m1b', n:'1b', t:'¿Cuántos sois?', q:'p', cuando:'Unos días antes de la entrada, solo si la reserva sigue sin las personas apuntadas.', adj:'—',
+  html:`<p>Hola [nombre]:</p><p>Para preparar el piso necesitamos saber cuántos vendréis: adultos, niños (con su edad), bebés y mascotas. Gracias.</p><p>Marta</p>`},
+ {id:'m2', n:'2', t:'Registro de viajeros', q:'a', cuando:'El Fast Check-in de Avaibook, como hoy.', adj:'—',
+  asunto:'Completa el registro de viajeros',
+  html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Ya queda poco para vuestra llegada. El registro de todos los huéspedes es obligatorio; complétalo aquí antes de llegar:</p><p>${P('enlace_fastcheckin')}</p><p>Puedes hacerlo en varias veces: los datos se guardan.</p><p>Marta</p>`},
+ {id:'m3', n:'3', t:'Preparación de la llegada', q:'a', cuando:'Evento «En el check-in de la reserva», 2 días antes, por la mañana. Marcado «enviar aunque la reserva llegue con menos antelación».', adj:'—',
+  asunto:'En dos días os esperamos',
+  html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>En dos días os esperamos en ${P('localidad')}.</p>
+<p><strong>Hora de llegada</strong></p><p>¿A qué hora pensáis llegar? Así estaremos pendientes del teléfono.</p>
+<p><strong>Registro de viajeros</strong></p><p>Si aún no lo has hecho, complétalo aquí: ${P('enlace_fastcheckin')}</p>
+<p><strong>Tasa turística</strong></p><p>No está incluida en la reserva y se paga en el check-in. Si prefieres dejarla pagada antes de llegar, recibirás un enlace para pagarla con tarjeta o PayPal.</p>
+<p><strong>Guía del piso</strong></p><p>Cómo llegar, vídeos del acceso y del parking, y todo lo del piso: ${guia}</p>
+<p>El día antes de la llegada recibirás el código de la puerta.</p><p>Marta</p>`},
+ {id:'m3b', n:'3b', t:'Enlace de la tasa turística', q:'p', cuando:'Automatización que ya existe, unos días antes de la entrada.', adj:'—',
+  html:`<p>El mensaje actual con el enlace de cobro y el importe calculado. Sin cambios.</p>`},
+ {id:'m4b', n:'4', t:'Código de la puerta', q:'p', cuando:'24 horas antes de la hora de entrada, o al momento si la reserva llega más tarde. Sin depender de que el equipo esté encendido.', adj:'—',
+  html:`<p>Tu código para la puerta del piso: <strong>[código de 6 cifras]</strong></p><p>Vale desde las [hora] del [fecha] hasta las [hora] del [fecha].</p>`},
+ {id:'m4', n:'5', t:'Cómo entrar', q:'a', cuando:'Evento «En el check-in de la reserva», el mismo día, a primera hora. Marcado «enviar aunque la reserva llegue con menos antelación».', adj:'PDF «Guía de llegada» (acceso con fotos, parking, wifi y normas de la comunidad)',
+  asunto:'Cómo entrar en el apartamento',
+  html:`<p><strong>${P('direccion_alojamiento')}</strong><br>${F('Escalera B · 1.º 2.ª')}<br>${P('mapa_alojamiento')}<br>Entrada a partir de las ${P('hora_check_in')}</p>
+<p><strong>1. Puerta de la calle</strong></p><p>Abre la caja de llaves con el código ${F('0000')} y abre con esa llave la puerta peatonal.<br><strong>Importante:</strong> devuelve la llave a la caja, ciérrala y mueve los números. Tu llave está dentro del piso.</p>
+<p><strong>2. Puerta del piso</strong></p><p>${F('Escalera de la derecha, primera planta, puerta de la derecha.')} Teclea en el teclado negro de la pared el código de 6 cifras que has recibido en otro mensaje.</p>
+<p><strong>3. Dentro</strong></p><p>En el mueble del comedor están la llave del recinto y el mando del parking.</p>
+<p><strong>4. Parking</strong></p><p>${F('Plaza 17, en la esquina; se aparca en diagonal.')} Recoge antes el mando dentro del piso. En nuestra calle solo aparcan residentes; en las calles cercanas hay zona verde.</p>
+<p><strong>Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
+<p><strong>Si necesitas ayuda</strong></p><p>Marta: ${F('+34 600 000 000')}, hasta las 23:00 h</p>
+<p>Guarda una captura de este mensaje por si llegas sin conexión. Vídeos y fotos del acceso: ${guia}</p>`},
+ {id:'m5', n:'6', t:'Bienvenida y normas', q:'a', cuando:'Evento «En el check-in de la reserva», el mismo día, por la tarde.', adj:'PDF «Normas del piso y de la comunidad»',
+  asunto:'Bienvenidos',
+  html:`<p>Bienvenidos. Esperamos que ya estéis instalados.</p>
+<p><strong>Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
+<p><strong>Normas básicas</strong></p>
+<ul><li>No se fuma dentro del piso; en el balcón sí.</li><li>Sin ruido a partir de las 22:00 h, también en la piscina.</li><li>Prohibido saltar del balcón a la piscina.</li><li>La puerta de la comunidad, siempre cerrada.</li><li>La basura, a los contenedores de la calle, nunca en el recinto.</li><li>Con el aire acondicionado encendido, ventanas cerradas; apágalo si salís varias horas.</li><li>Las toallas no salen del piso.</li><li>Las mascotas no suben al sofá.</li></ul>
+<p>El resto (electrodomésticos, comercios, restaurantes, actividades, cómo ir a Barcelona) está en la guía: ${guia}</p>
+<p>Y la norma principal: disfrutad de la estancia.</p><p>Marta</p>`},
+ {id:'m6', n:'7', t:'Salida', q:'a', cuando:'Evento «En el check-out de la reserva», 1 día antes, por la tarde.', adj:'PDF «Instrucciones de salida»',
+  asunto:'Mañana es vuestra salida',
+  html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Mañana, ${P('f_salida')}, es vuestra salida, hasta las ${P('hora_check_out')}.</p>
+<ul><li>Tirad la basura y las botellas en los contenedores de la calle.</li><li>Dejad las llaves y el mando del parking en el mueble del comedor.</li><li>Cerrad ventanas y apagad el aire acondicionado.</li><li>Si la tasa turística sigue pendiente, se paga antes de salir.</li></ul>
+<p>Gracias por alojaros con nosotros y buen viaje.</p><p>Marta</p>`}
+];
+
+const tag = q => q==='a' ? '<span class="tag a">Avaibook</span>' : '<span class="tag p">ProConta</span>';
+document.getElementById('seq').innerHTML = '<tr><th>N.º</th><th>Mensaje</th><th>Envía</th><th>Cuándo</th><th>Adjunto</th></tr>' +
+ M.map(m=>`<tr><td>${m.n}</td><td><a href="#${m.id}">${m.t}</a></td><td>${tag(m.q)}</td><td>${m.cuando}</td><td>${m.adj}</td></tr>`).join('');
+
+// HTML para Avaibook: quita los resaltados y deja los parámetros como texto
+const limpio = h => h.replace(/<span class="(par|fijo)">(.*?)<\/span>/g,'$2').replace(/<p>/g,'<p style="line-height: normal;">');
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+document.getElementById('msgs').innerHTML = M.map(m=>{
+  let copia = '';
+  if (m.id==='m1') {
+    copia = `<div class="copy"><h3>HTML para la plantilla de Avaibook (editor en modo código «&lt;/&gt;»)</h3>
+<div>Asunto: <code id="asu">${m.asunto}</code></div>
+<pre id="src">${esc(limpio(m.html))}</pre>
+<button data-c="src">Copiar el cuerpo</button><button class="sec" data-c="asu">Copiar el asunto</button><span class="ok" id="ok"></span>
+<h3 style="margin-top:14px">Prueba de emojis</h3>
+<div style="font-size:13px">Añade esta línea al final del cuerpo para ver si llegan escritos tal cual o como código.</div>
+<pre id="emo">${esc('<p style="line-height: normal;">Prueba 1: 🔑 🏠 ✅</p><p style="line-height: normal;">Prueba 2: &#128273; &#127968; &#9989;</p>')}</pre>
+<button class="sec" data-c="emo">Copiar la prueba</button></div>`;
+  }
+  return `<section class="msg" id="${m.id}"><div class="meta"><h2>${m.n} · ${m.t}</h2>${tag(m.q)}
+<dl><dt>Cuándo</dt><dd>${m.cuando}</dd><dt>Adjunto</dt><dd>${m.adj}</dd></dl></div>
+<div class="mail">${m.asunto?`<div class="subj">Asunto: <b>${m.asunto.replace(/#(\w+)#/g,(x,a)=>P(a))}</b></div>`:''}<div class="body">${m.html}</div>${copia}</div></section>`;
+}).join('');
+
+document.addEventListener('click', async e=>{
+  const id = e.target.dataset && e.target.dataset.c; if(!id) return;
+  const ok = document.getElementById('ok');
+  try { await navigator.clipboard.writeText(document.getElementById(id).textContent); ok.textContent='Copiado'; }
+  catch { ok.textContent='No se ha podido copiar: selecciona el texto y cópialo a mano'; }
+  setTimeout(()=>ok.textContent='',2500);
+});
+</script>
+</body>
+</html>
