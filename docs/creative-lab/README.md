@@ -30,3 +30,4 @@ Sale del laboratorio cuando el propietario lo decide: se convierte en borrador o
 - 2026-12-27 20:30 · La idea «Web de reservas de pisos turísticos» (creative-lab/web-de-reservas-de-pisos-turisticos) sale del laboratorio como borrador: ahora es facturacion/reservas/web-de-reservas.
 - 2026-12-27 20:30 · Nueva idea creative-lab/firma-digital-pdf: firmar electrónicamente desde ProContaVF, con el certificado digital de la sociedad, los certificados en PDF que lo requieran.
 - 2026-12-27 20:44 · La idea «Firma digital PDF» (creative-lab/firma-digital-pdf) sale del laboratorio como borrador: ahora es contabilidad/modelos-tributarios/certificados/firma-digital-pdf.
+- 2026-12-28 10:25 · Nueva idea creative-lab/mensajes-de-bienvenida-avaibook: mejorar los mensajes a los huéspedes de los pisos turísticos (textos, quién los envía, Avaibook o ProContaVF, y una guía por piso en easybookspain.com).
