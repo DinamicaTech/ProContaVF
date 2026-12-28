@@ -1,4 +1,4 @@
-namespace ProConta.Datos.Esquema.Migraciones;
+﻿namespace ProConta.Datos.Esquema.Migraciones;
 
 /// <summary>Migraciones pedidas por los nodos de plataforma (docs/plataforma.md).</summary>
 public static class MigracionesPlataforma
@@ -489,6 +489,34 @@ public static class MigracionesPlataforma
             new("MensajesAvaibook", "Visto", "El operador ya lo ha visto (al abrir «Mensajes de la reserva…»); los nuestros, los automáticos y los del huésped ya contestados nacen vistos."),
             new("MensajesAvaibook", "FechaVisto", "Cuándo se vio el mensaje del huésped."),
             new("MensajesAvaibook", "FechaLectura", "Cuándo se leyó de Avaibook."),
+        ],
+    };
+
+    /// <summary>
+    /// WhatsApp, entrega 6 (integraciones/whatsapp 2026-12-28): aviso por WhatsApp de la primera entrada de cada huésped por Nuki. En el tercero, si
+    /// quiere esos avisos (nace a No); en la reserva, cuándo se avisó. El intermediario de AWS mira el registro de Nuki y manda el aviso; el programa
+    /// solo publica las reservas y recoge lo enviado. Solo añade.
+    /// </summary>
+    public static Migracion AvisosLlegada { get; } = new(
+        "20261228_1000_AVISOS_LLEGADA", 261228100,
+        "WhatsApp: aviso de la primera entrada de cada huésped por Nuki a los terceros elegidos en «Nuki · Avisos por WhatsApp».",
+        "integraciones/whatsapp",
+        new CrearTabla("NukiTercerosWhatsApp",
+            "CREATE TABLE NukiTercerosWhatsApp (IdNukiTerceroWhatsApp COUNTER CONSTRAINT PK_NukiTercerosWhatsApp PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdTercero LONG NOT NULL CONSTRAINT FK_NukiTercerosWhatsApp_Tercero REFERENCES Terceros (IdTercero), Funcion TEXT(20) NOT NULL, Activo YESNO NOT NULL)"),
+        new CrearIndice("NukiTercerosWhatsApp", "UX_NukiTercerosWhatsApp_Funcion",
+            "CREATE UNIQUE INDEX UX_NukiTercerosWhatsApp_Funcion ON NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion)"),
+        new AnadirColumna("VentasPorFacturar", "AvisoLlegada", "DATETIME"))
+    {
+        Descripciones =
+        [
+            new("NukiTercerosWhatsApp", null, "Terceros que intervienen por WhatsApp en lo de Nuki de la sociedad, cada uno con su función (AVISO_LLEGADA: reciben el aviso de la primera entrada de cada huésped). Se eligen en Integraciones › «Nuki · Avisos por WhatsApp»."),
+            new("NukiTercerosWhatsApp", "IdNukiTerceroWhatsApp", "Identificador de la fila."),
+            new("NukiTercerosWhatsApp", "IdSociedad", "Sociedad de las cerraduras."),
+            new("NukiTercerosWhatsApp", "IdTercero", "Tercero (persona) al que se le escribe a su primer móvil activo con la casilla WhatsApp."),
+            new("NukiTercerosWhatsApp", "Funcion", "Para qué: AVISO_LLEGADA, recibe el aviso de la primera entrada de cada huésped (lo manda el intermediario de AWS, también con el programa cerrado)."),
+            new("NukiTercerosWhatsApp", "Activo", "Desactivado, se conserva pero no se le escribe."),
+            new("VentasPorFacturar", "AvisoLlegada", "Cuándo se avisó por WhatsApp de la primera entrada del huésped por Nuki; vacía si aún no ha entrado o no se ha avisado. Con ella no se avisa dos veces."),
         ],
     };
 }

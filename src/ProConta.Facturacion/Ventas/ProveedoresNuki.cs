@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Resultados;
@@ -208,4 +208,75 @@ public sealed class ProveedorCerradurasNuki : ProveedorTablaAccess
         _activos = [new OpcionCampo(null, "Sin asignar"), .. (await _ventas.ActivosAsync(c.Trabajo.IdSociedad)).Select(a => new OpcionCampo(a.IdActivo, a.Nombre))];
         return await base.ListarAsync(c);
     }
+}
+
+/// <summary>Para qué está un tercero en «Nuki · Avisos por WhatsApp». Otras funciones (p. ej. mandar órdenes por WhatsApp) se añaden aquí.</summary>
+public static class FuncionesTercerosNuki
+{
+    public const string AvisoLlegada = "AVISO_LLEGADA";
+
+    public static IReadOnlyList<OpcionCampo> Opciones { get; } =
+    [
+        new(AvisoLlegada, "Aviso de llegada"),
+    ];
+}
+
+/// <summary>
+/// «Nuki · Avisos por WhatsApp» (integraciones/whatsapp E6): los terceros a los que se escribe por WhatsApp por lo de Nuki, cada uno con su función.
+/// Hoy, quién recibe el aviso de la primera entrada de cada huésped; la tabla y la lista sirven para otras funciones.
+/// </summary>
+public sealed class ProveedorTercerosWhatsAppNuki : ProveedorTablaAccess
+{
+    private readonly IBaseDatos _bd;
+    private IReadOnlyList<OpcionCampo> _terceros = [];
+
+    public ProveedorTercerosWhatsAppNuki(IBaseDatos bd) : base(bd, "tercerosnukiwhatsapp", "Nuki · Avisos por WhatsApp", "Integraciones",
+        "Quién recibe por WhatsApp los avisos de Nuki (por ejemplo, la primera entrada de cada huésped), a su primer móvil activo con la casilla WhatsApp.",
+        AmbitoMantenimiento.Sociedad, "destinatario", "NukiTercerosWhatsApp", "IdNukiTerceroWhatsApp", ClaveNueva.Autonumerica, [], [])
+    {
+        _bd = bd;
+        ColumnaAmbito = "IdSociedad";
+        Orden = "Funcion, IdTercero";
+        Alias = ["nuki", "whatsapp", "aviso de llegada", "llegadas", "primera entrada", "marta", "operadora"];
+        Titular = r => r["IdTercero"] is { } id ? _terceros.FirstOrDefault(o => Equals(o.Valor, Convert.ToInt32(id, CultureInfo.InvariantCulture)))?.Texto ?? $"Tercero {id}" : "Nuevo destinatario";
+        Subtitular = r => FuncionesTercerosNuki.Opciones.FirstOrDefault(o => Equals(o.Valor, r.Texto("Funcion")))?.Texto;
+        AntesDeGuardar = async (s, r, c) =>
+            r["IdTercero"] is { } tercero && Convert.ToInt32(await s.EscalarAsync(
+                "SELECT COUNT(*) FROM NukiTercerosWhatsApp WHERE IdSociedad = ? AND IdTercero = ? AND Funcion = ? AND IdNukiTerceroWhatsApp <> ?",
+                c.Trabajo.IdSociedad, Convert.ToInt32(tercero, CultureInfo.InvariantCulture), r.Texto("Funcion") ?? "",
+                r.Clave is null ? -1 : Convert.ToInt32(r.Clave, CultureInfo.InvariantCulture)), CultureInfo.InvariantCulture) > 0
+                ? new Error("Nuki.DestinatarioRepetido", "Ese tercero ya está con esa función.", null, "Cada tercero recibe cada aviso una vez.", "Elige otro tercero u otra función.")
+                : null;
+    }
+
+    public override IReadOnlyList<CampoMantenimiento> Campos =>
+    [
+        new("IdTercero", "Tercero", TipoCampo.Lista) { Obligatorio = true, Opciones = _terceros, Ancho = "l", EligeTercero = true,
+            Ayuda = "A quién se le escribe: a su primer móvil activo con la casilla WhatsApp de su ficha. Sin esa casilla no recibe nada." },
+        new("Funcion", "Función", TipoCampo.Lista) { Obligatorio = true, Opciones = FuncionesTercerosNuki.Opciones, Ancho = "m",
+            Ayuda = "Aviso de llegada: un WhatsApp (plantilla aviso_llegada) la primera vez que un huésped usa su código de Nuki, a cualquier hora y con el programa cerrado. " +
+                    "Hace falta el intermediario de AWS instalado con la conexión de Nuki activa (ficha «WhatsApp», «Instalar o actualizar en AWS»)." },
+        new("Activo", "Activo", TipoCampo.Logico) { Ayuda = "Desactivado, se conserva pero no se le escribe." },
+    ];
+
+    public override IReadOnlyList<ColumnaLista> Columnas => [new("IdTercero", "Tercero"), new("Funcion", "Función"), new("Activo", "Activo", 70)];
+
+    public override async Task<IReadOnlyList<RegistroMantenimiento>> ListarAsync(ContextoMantenimiento c)
+    {
+        await CargarTercerosAsync();
+        return await base.ListarAsync(c);
+    }
+
+    public override async Task<RegistroMantenimiento> NuevoAsync(ContextoMantenimiento c)
+    {
+        if (_terceros.Count == 0) await CargarTercerosAsync();
+        var r = await base.NuevoAsync(c);
+        r["Funcion"] = FuncionesTercerosNuki.AvisoLlegada;
+        r["Activo"] = true;
+        return r;
+    }
+
+    private async Task CargarTercerosAsync() =>
+        _terceros = await _bd.EjecutarAsync(s => s.ConsultarAsync("SELECT IdTercero, Nombre FROM Terceros WHERE Activo = True ORDER BY Nombre",
+            f => new OpcionCampo(f.Entero("IdTercero"), f.Texto("Nombre")?.Trim() ?? "")));
 }

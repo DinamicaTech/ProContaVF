@@ -16,6 +16,9 @@ public interface IAlmacenWhatsApp
     Task<string> LeerAsync(string bucket, string clave, CancellationToken ct = default);
     Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default);
     Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default);
+
+    /// <summary>Escribe un fichero de texto (JSON) en el bucket: la lista de reservas del aviso de llegadas (E6).</summary>
+    Task GuardarAsync(string bucket, string clave, string contenido, CancellationToken ct = default);
 }
 
 /// <summary>El bucket de S3 con las claves del usuario de AWS del programa (permisos FicherosWhatsApp y BucketWhatsApp de la política).</summary>
@@ -55,6 +58,15 @@ public sealed class AlmacenWhatsAppS3(CredencialesAwsWhatsApp credenciales, stri
         using var copia = new MemoryStream();
         await r.ResponseStream.CopyToAsync(copia, ct);
         return copia.ToArray();
+    }
+
+    public async Task GuardarAsync(string bucket, string clave, string contenido, CancellationToken ct = default)
+    {
+        using var s3 = Cliente();
+        await s3.PutObjectAsync(new PutObjectRequest
+        {
+            BucketName = bucket, Key = clave, ContentBody = contenido, ContentType = "application/json", ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
+        }, ct);
     }
 
     public async Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default)
@@ -383,15 +395,61 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
                 await RepositorioRecepcionWhatsApp.FijarUltimaRecogidaAsync(s, idSociedad, ahora);
                 return n;
             });
+            var llegadas = await LlegadasAsync(c, s3, ahora, ct);
             var estados = await ActualizarEstadosAsync(idSociedad, ct);
             if (!estados.EsCorrecto) return Resultado<ResultadoRecogida>.Fallo(estados.Errores);
-            return Resultado<ResultadoRecogida>.Correcto(new ResultadoRecogida(insertados, estados.Valor.Actualizados));
+            return Resultado<ResultadoRecogida>.Correcto(new ResultadoRecogida(insertados, estados.Valor.Actualizados) { AvisosLlegada = llegadas });
         }
         catch (Exception e) when (ErrorAws(e, "los WhatsApp recibidos") is { } error)
         {
             return Resultado<ResultadoRecogida>.Fallo(error);
         }
     }
+
+    // Lo último publicado en cada bucket: se vuelve a escribir solo si cambia (una vez al arrancar el programa).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Publicado = new();
+
+    /// <summary>
+    /// Aviso de llegadas (E6), en cada recogida: apunta los avisos que ha mandado el intermediario (llegadas/avisos/, que después se borran) y le deja
+    /// al día la lista de reservas que vigilar (llegadas/reservas.json), solo si ha cambiado. Devuelve cuántos avisos ha apuntado.
+    /// </summary>
+    private async Task<int> LlegadasAsync(ConexionWhatsApp c, IAlmacenWhatsApp s3, DateTime ahora, CancellationToken ct)
+    {
+        var bucket = c.BucketAws!;
+        var avisos = new List<(string Clave, AvisoLlegadaEnviado Aviso)>();
+        foreach (var clave in (await s3.ListarAsync(bucket, LlegadasWhatsApp.PrefijoAvisos, ct)).Where(k => k.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+            if (LlegadasWhatsApp.LeerAviso(await s3.LeerAsync(bucket, clave, ct)) is { } a) avisos.Add((clave, a));
+        if (avisos.Count > 0)
+        {
+            var aplicados = await bd.EnTransaccionAsync(async s =>
+            {
+                var plantillas = await RepositorioWhatsApp.PlantillasAsync(s, c.IdSociedad);
+                var lista = new List<string>();
+                foreach (var (clave, a) in avisos.OrderBy(x => x.Aviso.Fecha))
+                {
+                    // Un aviso de una reserva que no es de esta BD (otra copia con el mismo intermediario) se deja para la otra.
+                    if (Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM VentasPorFacturar WHERE IdVentaPorFacturar = ? AND IdSociedad = ?", a.IdReserva, c.IdSociedad) ?? 0) == 0)
+                        continue;
+                    var plantilla = plantillas.FirstOrDefault(p => string.Equals(p.Nombre, a.Plantilla, StringComparison.OrdinalIgnoreCase) && p.Idioma == a.Idioma);
+                    await LlegadasWhatsApp.AplicarAsync(s, c.IdSociedad, a, plantilla);
+                    lista.Add(clave);
+                }
+                return lista;
+            });
+            if (aplicados.Count > 0) await s3.BorrarAsync(bucket, aplicados, ct);
+            avisos.RemoveAll(x => !aplicados.Contains(x.Clave));
+        }
+        var publicacion = LlegadasWhatsApp.Serializar(await bd.EjecutarAsync(s => LlegadasWhatsApp.PublicacionAsync(s, c.IdSociedad, c.IdNumero, ahora)));
+        if (!Publicado.TryGetValue(bucket, out var antes) || antes != publicacion)
+        {
+            await s3.GuardarAsync(bucket, LlegadasWhatsApp.ClaveReservas, publicacion, ct);
+            Publicado[bucket] = publicacion;
+        }
+        return avisos.Count;
+    }
+
+    /// <summary>Olvida lo publicado (pruebas): la siguiente recogida vuelve a escribir la lista.</summary>
+    internal static void OlvidarPublicado() => Publicado.Clear();
 
     /// <summary>Descarga del bucket el fichero adjunto de un mensaje recibido.</summary>
     public async Task<Resultado<byte[]>> DescargarFicheroAsync(string idSociedad, string clave, CancellationToken ct = default)

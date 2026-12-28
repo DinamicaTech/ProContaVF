@@ -118,7 +118,9 @@ public sealed class WhatsAppAccessTests : IDisposable
         Assert.Contains("proconta-whatsapp-t01", propuesta.Valor!.Mensaje);
         var instalado = await p.EjecutarAsync("instalaraws", leido, _c);
         Assert.True(instalado.EsCorrecto, instalado.Error?.Mensaje);
-        Assert.Equal(new DatosIntermediario("T01", verificacion, SecretoApp, Token), aws.Instalado);
+        // Sin conexión de Nuki no lleva su token: el aviso de llegadas no se instala (E6).
+        Assert.Equal(new DatosIntermediario("T01", verificacion, SecretoApp, Token) { IdNumero = "1234567890" }, aws.Instalado);
+        Assert.Contains(instalado.Valor!.Detalle!, d => d.Contains("Sin aviso de llegadas"));
         Assert.Equal(("eu-west-1", "AKIAPRUEBA", "secreto-aws"), (aws.Credenciales!.Region, aws.Credenciales.ClaveAcceso, aws.Credenciales.Secreto));
         Assert.Contains(instalado.Valor!.Detalle!, d => d.Contains("https://abc.lambda-url.eu-west-1.on.aws/"));
         Assert.Contains(instalado.Valor.Detalle!, d => d.Contains(verificacion));
@@ -175,5 +177,19 @@ public sealed class WhatsAppAccessTests : IDisposable
         foreach (var c in new[] { "IdSociedad", "Activa", "IdNumeroTelefono", "IdCuentaWhatsApp", "NumeroVisible", "NombreVisible", "TokenProtegido", "SecretoAppProtegido",
                      "TokenVerificacionProtegido", "MovilPrueba", "RegionAws", "NombrePilaAws", "BucketAws", "UrlWebhook", "FechaInstalacion" })
             Assert.Contains(migracion.Descripciones, d => d.Tabla == "ConexionesWhatsApp" && d.Columna == c);
+    }
+
+    [Fact]
+    public async Task El_token_de_Nuki_va_al_intermediario_solo_con_la_conexion_activa()
+    {
+        var bd = _copia.Bd();
+        await DatosSinteticos.SociedadAsync(bd, "T01", "Sociedad sintética");
+        Assert.Null(await bd.EjecutarAsync(s => ProveedorConexionWhatsApp.TokenNukiAsync(s, "T01")));
+        await bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO ConexionesNuki (IdSociedad, Activa, TokenProtegido, HoraDesde, HoraHasta, DiasBorrado) VALUES ('T01', False, ?, '15:00', '12:00', 3)",
+            ProConta.Nucleo.Seguridad.SecretoProtegido.Proteger("token-nuki-sintetico")));
+        Assert.Null(await bd.EjecutarAsync(s => ProveedorConexionWhatsApp.TokenNukiAsync(s, "T01")));
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ConexionesNuki SET Activa = True WHERE IdSociedad = 'T01'"));
+        Assert.Equal("token-nuki-sintetico", await bd.EjecutarAsync(s => ProveedorConexionWhatsApp.TokenNukiAsync(s, "T01")));
     }
 }

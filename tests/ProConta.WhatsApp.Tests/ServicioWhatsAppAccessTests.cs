@@ -32,6 +32,12 @@ public sealed class ServicioWhatsAppAccessTests : IDisposable
 
         public Task<byte[]> DescargarAsync(string bucket, string clave, CancellationToken ct = default) => Task.FromResult(System.Text.Encoding.UTF8.GetBytes(Ficheros[clave]));
 
+        public Task GuardarAsync(string bucket, string clave, string contenido, CancellationToken ct = default)
+        {
+            Ficheros[clave] = contenido;
+            return Task.CompletedTask;
+        }
+
         public Task BorrarAsync(string bucket, IReadOnlyList<string> claves, CancellationToken ct = default)
         {
             Borrados.AddRange(claves);
