@@ -44,7 +44,19 @@ public sealed class FilaVentaVM(VentaPorFacturar datos, string origen, string cl
     public bool TieneIncidencia => !string.IsNullOrWhiteSpace(Datos.Incidencia);
 
     /// <summary>Personas de la reserva para el impuesto turístico, con los menores exentos si los hay («4 · 1 menor»).</summary>
-    public string Personas => Datos.Personas is not int p ? "" : Datos.Menores is int m and > 0 ? $"{p} · {Formatos.Plural(m, "menor", "menores")}" : p.ToString(Formatos.Cultura);
+    /// <remarks>Con lo que confirmó el huésped en la web (confirmar-personas) añade bebés y mascotas: «4 · 1 menor · 1 bebé · 1 mascota».</remarks>
+    public string Personas
+    {
+        get
+        {
+            if (Datos.Personas is not int p) return "";
+            var partes = new List<string> { p.ToString(Formatos.Cultura) };
+            if (Datos.Menores is int m and > 0) partes.Add(Formatos.Plural(m, "menor", "menores"));
+            if (Datos.Bebes is int b and > 0) partes.Add(Formatos.Plural(b, "bebé", "bebés") + (Datos.Cuna ? " con cuna" : ""));
+            if (Datos.Mascotas is int ma and > 0) partes.Add(Formatos.Plural(ma, "mascota", "mascotas"));
+            return string.Join(" · ", partes);
+        }
+    }
 
     /// <summary>Tasa turística pagada en la web de huéspedes (con IVA) o, si se le mandó el enlace y aún no ha pagado, «enviado» (enlace-para-el-huesped).</summary>
     public decimal? TasaWeb => Datos.TasaCobrada;
@@ -127,6 +139,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         ImportarFicherosCommand = new ComandoDelegado(() => _ = ImportarFicherosAsync(), () => _puedeEditar && _modulo.FicherosAvaibook is not null);
         CopiarEnlaceCobroCommand = new ComandoDelegado(() => _ = CopiarEnlaceCobroAsync(), () => _puedeEditar && _modulo.WebHuespedes is not null && Ambito is [{ Datos.Anulada: false }]);
         EnviarEnlaceCobroCommand = new ComandoDelegado(() => _ = EnviarEnlaceCobroAsync(),
+            () => _puedeEditar && _modulo.WebHuespedes is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null }]);
+        CopiarEnlacePersonasCommand = new ComandoDelegado(() => _ = CopiarEnlaceCobroAsync(personas: true), () => _puedeEditar && _modulo.WebHuespedes is not null && Ambito is [{ Datos.Anulada: false }]);
+        EnviarEnlacePersonasCommand = new ComandoDelegado(() => _ = EnviarEnlaceCobroAsync(personas: true),
             () => _puedeEditar && _modulo.WebHuespedes is { PuedeEnviar: true } && Ambito is [{ Datos.Anulada: false, Datos.IdApiAvaibook: not null }]);
         CrearCodigoAccesoCommand = new ComandoDelegado(() => _ = CrearCodigoAccesoAsync(), () => !_creandoCodigo && MotivoNoCrearCodigo is null);
         EnviarCodigoAccesoCommand = new ComandoDelegado(() => _ = EnviarCodigoAccesoAsync(),
@@ -469,7 +484,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (FichaCambiada && !ConfirmarDescartar()) { Avisar(); return; }
             _activa = value;
             Avisar();
-            Avisar(nameof(AyudaEnviarEnlaceCobro), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
+            Avisar(nameof(AyudaEnviarEnlaceCobro), nameof(AyudaEnviarEnlacePersonas), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
             CargarFicha(value?.Datos);
             CommandManager.InvalidateRequerySuggested();
         }
@@ -478,7 +493,7 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaVentaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro),
+        Avisar(nameof(Pie), nameof(TextoAnular), nameof(TextoReactivar), nameof(TextoEliminar), nameof(TextoFacturarSeleccionadas), nameof(AyudaEnviarEnlaceCobro), nameof(AyudaEnviarEnlacePersonas),
             nameof(TextoTasaMetalico), nameof(AyudaTasaMetalico), nameof(AyudaCrearCodigoAcceso), nameof(AyudaEnviarCodigoAcceso));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -615,6 +630,19 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         [{ Datos.IdApiAvaibook: null }] => "Esta reserva no tiene el id de su reserva en el API de Avaibook, que pide el envío: pulsa «Importar de Avaibook…» y vuelve a intentarlo. " +
             "Si no viene del API (alta manual), usa «Copiar enlace de cobro» y pégalo en el chat de la reserva.",
         [_] => "Enseña el mensaje con el enlace de cobro de la tasa turística y, si lo confirmas, lo deja en el chat de la reserva por Avaibook.",
+        _ => "Se envía de una en una: selecciona solo una reserva.",
+    };
+
+    /// <summary>Tooltip de «Enviar enlace para confirmar las personas…» (confirmar-personas): qué hace o, si sale en gris, por qué y qué hacer.</summary>
+    public string AyudaEnviarEnlacePersonas => Ambito switch
+    {
+        _ when !_puedeEditar => "No tienes permiso para editar ventas, que es el que pide el envío.",
+        _ when _modulo.WebHuespedes is not { PuedeEnviar: true } => "Este equipo no puede enviar mensajes por Avaibook. Usa «Copiar enlace para confirmar las personas» y pégalo en el chat de la reserva.",
+        [] => "Selecciona una reserva.",
+        [{ Datos.Anulada: true }] => "La venta está anulada.",
+        [{ Datos.IdApiAvaibook: null }] => "Esta reserva no tiene el id de su reserva en el API de Avaibook, que pide el envío: pulsa «Importar de Avaibook…» y vuelve a intentarlo. " +
+            "Si no viene del API (alta manual), usa «Copiar enlace para confirmar las personas» y pégalo en el chat de la reserva.",
+        [_] => "Enseña el mensaje con el enlace para que el huésped confirme adultos, niños, bebés y mascotas y, si lo confirmas, lo deja en el chat de la reserva por Avaibook.",
         _ => "Se envía de una en una: selecciona solo una reserva.",
     };
 
@@ -778,6 +806,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             if (_ficha.OrigenPersonas is string op) partes.Add("Personas " + OrigenOcupacion.Texto(op));
             if (_ficha.OrigenMenores is string om) partes.Add("menores " + OrigenOcupacion.Texto(om));
             if (_ficha.IdAvaibook is string id) partes.Add($"reserva {id} en la web de Avaibook");
+            if (_ficha.PersonasConfirmadas is DateTime conf)
+                partes.Add($"confirmadas por el huésped el {Formatos.Fecha(conf)} a las {conf:HH:mm}" +
+                    (_ficha.Bebes is int b and > 0 ? $", {Formatos.Plural(b, "bebé", "bebés")}{(_ficha.Cuna ? " con cuna" : " sin cuna")} (no cuentan en las personas)" : ", sin bebés") +
+                    (_ficha.Mascotas is int m and > 0 ? $", {Formatos.Plural(m, "mascota", "mascotas")}" : ", sin mascotas"));
+            else if (_ficha.EnlacePersonasEnviado is DateTime env) partes.Add($"enlace para confirmar las personas enviado el {Formatos.Fecha(env)}, sin respuesta");
             if (partes.Count == 0) return _ficha.Personas is null ? "Sin personas: no entra en el impuesto turístico hasta completarlas aquí o con «Importar ficheros de Avaibook…»." : "";
             var t = string.Join(" · ", partes);
             return char.ToUpper(t[0], Formatos.Cultura) + t[1..] + ".";
@@ -1123,6 +1156,8 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public bool HayWhatsApp => _modulo.WhatsApp is not null;
     public bool HayMensajesReserva => _modulo.MensajesAvaibook is not null;
     public ICommand EnviarEnlaceCobroCommand { get; }
+    public ICommand CopiarEnlacePersonasCommand { get; }
+    public ICommand EnviarEnlacePersonasCommand { get; }
 
     /// <summary>Si se ofrecen las acciones del enlace de cobro de la tasa turística (la aplicación da el servicio de la web de huéspedes).</summary>
     public bool HayWebHuespedes => _modulo.WebHuespedes is not null;
@@ -1133,28 +1168,36 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     private static string Errores(ProConta.Nucleo.Resultados.Resultado r) =>
         string.Join(" ", r.Errores.Select(e => e.Mensaje + (e.AccionCorrectora is { } a ? " " + a : "")));
 
-    /// <summary>«Copiar enlace de cobro» (enlace-para-el-huesped): firma el enlace de la venta y lo copia, para pegarlo en el chat de la reserva.</summary>
-    private async Task CopiarEnlaceCobroAsync()
+    /// <summary>
+    /// «Copiar enlace de cobro» (enlace-para-el-huesped) o, con <paramref name="personas"/>, «Copiar enlace para confirmar las personas» (confirmar-personas):
+    /// firma el enlace de la venta y lo copia, para pegarlo en el chat de la reserva.
+    /// </summary>
+    private async Task CopiarEnlaceCobroAsync(bool personas = false)
     {
         if (_modulo.WebHuespedes is not { } web || Ambito is not [var f]) return;
+        var que = personas ? "el enlace para confirmar las personas" : "el enlace de cobro";
+        var titulo = $"No se puede preparar {que}";
         try
         {
-            var r = await web.EnlaceAsync(f.Id);
+            var r = personas ? await web.EnlacePersonasAsync(f.Id) : await web.EnlaceAsync(f.Id);
             if (!r.EsCorrecto)
             {
-                _modulo.Dialogos.MostrarErrores("No se puede preparar el enlace de cobro", r.Errores, null,
+                _modulo.Dialogos.MostrarErrores(titulo, r.Errores, null,
                     new OpcionMensaje("Entendido", "No se ha copiado nada", Principal: true, Cancelar: true));
                 return;
             }
-            var pagada = r.Valor.Cobrado is decimal c ? $" Ojo: ya pagó {Formatos.Importe(c)} € en la web, y el enlace lo dirá." : "";
+            var pagada = r.Valor.Cobrado is decimal c
+                ? personas ? " Ojo: ya pagó la tasa en la web, así que el enlace no deja cambiar las personas." : $" Ojo: ya pagó {Formatos.Importe(c)} € en la web, y el enlace lo dirá."
+                : "";
             if (r.Valor.AvisoCorto is { } motivo) pagada += $" Va el enlace largo porque no he podido acortarlo: {motivo}";
-            if (_modulo.Dialogos.CopiarTexto(r.Valor.Url)) _modulo.Avisar($"Copiado el enlace de cobro de la tasa de {f.Datos.Rotulo}: pégalo en el chat de la reserva.{pagada}");
-            else _modulo.Avisar("No he podido usar el portapapeles: otro programa lo tiene ocupado. Vuelve a pulsar «Copiar enlace de cobro».");
+            if (_modulo.Dialogos.CopiarTexto(r.Valor.Url))
+                _modulo.Avisar($"Copiado {que}{(personas ? "" : " de la tasa")} de {f.Datos.Rotulo}: pégalo en el chat de la reserva.{pagada}");
+            else _modulo.Avisar($"No he podido usar el portapapeles: otro programa lo tiene ocupado. Vuelve a pulsar «{(personas ? "Copiar enlace para confirmar las personas" : "Copiar enlace de cobro")}».");
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.MostrarErrores("No se puede preparar el enlace de cobro", [ErrorDeExcepcion.Explicar(ex, "WebHuespedes.EnlaceFallido",
-                $"No he podido preparar el enlace de cobro de {f.Datos.Rotulo}.", "No he podido leer la venta o la conexión de la base de datos (conexión perdida o base de datos ocupada).",
+            _modulo.Dialogos.MostrarErrores(titulo, [ErrorDeExcepcion.Explicar(ex, "WebHuespedes.EnlaceFallido",
+                $"No he podido preparar {que} de {f.Datos.Rotulo}.", "No he podido leer la venta o la conexión de la base de datos (conexión perdida o base de datos ocupada).",
                 "Vuelve a intentarlo. Si sigue, copia el aviso y pásalo a quien te da soporte.")], null,
                 new OpcionMensaje("Entendido", "No se ha copiado nada", Principal: true, Cancelar: true));
         }
@@ -1169,41 +1212,45 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         ? $"al chat de la reserva en Avaibook y por WhatsApp a {movil} (con la plantilla en {(movil.StartsWith("+34", StringComparison.Ordinal) ? "español" : "inglés")})"
         : "al chat de la reserva en Avaibook";
 
-    private async Task EnviarEnlaceCobroAsync()
+    private async Task EnviarEnlaceCobroAsync(bool personas = false)
     {
         if (_modulo.WebHuespedes is not { } web || Ambito is not [var f]) return;
+        var que = personas ? "el enlace para confirmar las personas" : "el enlace de cobro";
         try
         {
-            var previo = await web.EnlaceAsync(f.Id);
+            var previo = personas ? await web.EnlacePersonasAsync(f.Id) : await web.EnlaceAsync(f.Id);
             if (!previo.EsCorrecto)
             {
-                _modulo.Dialogos.MostrarErrores("No se puede preparar el enlace de cobro", previo.Errores, null,
+                _modulo.Dialogos.MostrarErrores($"No se puede preparar {que}", previo.Errores, null,
                     new OpcionMensaje("Entendido", "No se ha enviado nada", Principal: true, Cancelar: true));
                 return;
             }
             var e = previo.Valor;
             var avisos = new List<string>();
-            if (e.Cobrado is decimal c) avisos.Add($"Ya pagó {Formatos.Importe(c)} € en la web.");
+            if (e.Cobrado is decimal c) avisos.Add(personas ? "Ya pagó la tasa en la web: el enlace no le dejará cambiar las personas." : $"Ya pagó {Formatos.Importe(c)} € en la web.");
+            if (personas && f.Datos.PersonasConfirmadas is DateTime conf) avisos.Add($"Ya las confirmó el {Formatos.Fecha(conf)} a las {conf:HH:mm}.");
             if (e.EnviadoAntes is DateTime antes) avisos.Add($"Ya se le envió el {Formatos.Fecha(antes)} a las {antes:HH:mm}.");
             if (e.AvisoCorto is { } motivo) avisos.Add($"Irá el enlace largo porque no he podido acortarlo: {motivo}");
-            if (_modulo.Dialogos.Preguntar($"Enviar el enlace de cobro a {f.Datos.Titular?.Trim() ?? f.Datos.Rotulo}",
-                    (avisos.Count > 0 ? string.Join(" ", avisos) + " " : "") + $"Este mensaje irá {Destinos(f)} y no se puede deshacer:",
+            // El de personas va solo por Avaibook: no hay plantilla de WhatsApp aprobada para él.
+            var destino = personas ? "al chat de la reserva en Avaibook" : Destinos(f);
+            if (_modulo.Dialogos.Preguntar($"Enviar {que} a {f.Datos.Titular?.Trim() ?? f.Datos.Rotulo}",
+                    (avisos.Count > 0 ? string.Join(" ", avisos) + " " : "") + $"Este mensaje irá {destino} y no se puede deshacer:",
                     [e.Mensaje],
                     new OpcionMensaje("Cancelar", "No envía nada", Cancelar: true), new OpcionMensaje("Enviar", "Lo deja en el chat de la reserva", Principal: true)) != 1) return;
-            var r = await web.EnviarAsync(f.Id, _s.Actor);
+            var r = personas ? await web.EnviarPersonasAsync(f.Id, _s.Actor) : await web.EnviarAsync(f.Id, _s.Actor);
             if (!r.EsCorrecto)
             {
-                _modulo.Dialogos.MostrarErrores("No se ha enviado el enlace de cobro", r.Errores, null,
+                _modulo.Dialogos.MostrarErrores($"No se ha enviado {que}", r.Errores, null,
                     new OpcionMensaje("Entendido", "El huésped no ha recibido nada", Principal: true, Cancelar: true));
                 return;
             }
             await CargarAsync();
-            _modulo.Avisar($"Enlace de cobro de la tasa de {f.Datos.Rotulo}. {r.Valor.Canales ?? "Enviado por Avaibook."}");
+            _modulo.Avisar($"{(personas ? "Enlace para confirmar las personas" : "Enlace de cobro de la tasa")} de {f.Datos.Rotulo}. {r.Valor.Canales ?? "Enviado por Avaibook."}");
         }
         catch (Exception ex)
         {
-            _modulo.Dialogos.MostrarErrores("No se ha podido enviar el enlace de cobro", [ErrorDeExcepcion.Explicar(ex, "WebHuespedes.EnvioFallido",
-                $"No he podido terminar el envío del enlace de cobro de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos (conexión perdida o base de datos ocupada).",
+            _modulo.Dialogos.MostrarErrores($"No se ha podido enviar {que}", [ErrorDeExcepcion.Explicar(ex, "WebHuespedes.EnvioFallido",
+                $"No he podido terminar el envío de {que} de {f.Datos.Rotulo}.", "No he podido leer o guardar en la base de datos (conexión perdida o base de datos ocupada).",
                 "Mira el chat de la reserva en Avaibook antes de volver a enviarlo, por si ya ha llegado.")], null,
                 new OpcionMensaje("Entendido", "Lo revisaré en Avaibook", Principal: true, Cancelar: true));
         }

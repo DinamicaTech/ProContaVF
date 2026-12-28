@@ -15,7 +15,17 @@ namespace ProConta.Facturacion.Ventas;
 
 /// <summary>Conexión de una sociedad con la web de huéspedes (la clave solo se descifra en memoria).</summary>
 /// <param name="MotivoClave">Por qué la clave guardada no se puede usar; null si se puede.</param>
-public sealed record ConexionWebHuespedes(string IdSociedad, bool Activa, string? Direccion, string? Clave, string? MotivoClave, int DiasAntes, string? TextoMensaje, int TipoIva);
+public sealed record ConexionWebHuespedes(string IdSociedad, bool Activa, string? Direccion, string? Clave, string? MotivoClave, int DiasAntes, string? TextoMensaje, int TipoIva)
+{
+    /// <summary>Plazas de cada piso para confirmar las personas (confirmar-personas); un bebé con cuna no ocupa plaza.</summary>
+    public int Plazas { get; init; } = ServicioWebHuespedes.PlazasPorDefecto;
+
+    /// <summary>Cunas de cada piso (confirmar-personas).</summary>
+    public int Cunas { get; init; } = 1;
+
+    /// <summary>Los pisos admiten mascotas (confirmar-personas).</summary>
+    public bool AdmiteMascotas { get; init; } = true;
+}
 
 /// <summary>
 /// Datos del enlace firmado de una reserva, con los nombres de campo del README de DinamicaTech/web-huespedes: <c>r</c> reserva, <c>c</c> código
@@ -23,7 +33,17 @@ public sealed record ConexionWebHuespedes(string IdSociedad, bool Activa, string
 /// tarifas en céntimos, <c>i</c> IVA en %, <c>x</c> caducidad. El idioma no va: la web usa el del navegador del huésped.
 /// </summary>
 public sealed record DatosEnlaceTasa(string Reserva, string Codigo, string Piso, string Municipio, DateTime Entrada, DateTime Salida, int Adultos, int Menores,
-    int TarifaGeneralCentimos, int RecargoCentimos, int TipoIva, DateTime Caducidad);
+    int TarifaGeneralCentimos, int RecargoCentimos, int TipoIva, DateTime Caducidad)
+{
+    /// <summary>
+    /// Enlace para confirmar las personas en vez de pagar la tasa (confirmar-personas): lleva además <c>f</c> "p", <c>pl</c> plazas, <c>cu</c> cunas y
+    /// <c>ma</c> si se admiten mascotas.
+    /// </summary>
+    public bool ConfirmarPersonas { get; init; }
+    public int Plazas { get; init; }
+    public int Cunas { get; init; }
+    public bool AdmiteMascotas { get; init; }
+}
 
 /// <summary>Enlace de cobro de una venta, con el mensaje para el huésped.</summary>
 /// <param name="AvisoCorto">Por qué va el enlace largo en vez del corto; null si va el corto (o no se ha pedido).</param>
@@ -71,6 +91,12 @@ public sealed class AcortadorEnlacesHttp(HttpClient http) : IAcortadorEnlaces
     private const string DondeSeCambia = "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
 }
 
+/// <summary>Lo que confirmó el huésped en la web sin pagar (confirmar-personas): adultos, niños (2 a 16), bebés, mascotas, cuna y cuándo (UTC).</summary>
+public sealed record PersonasWeb(string Reserva, int Adultos, int Ninos, int Bebes, int Mascotas, bool Cuna, DateTime Fecha);
+
+/// <summary>Respuesta de la web a la consulta de pagadas: las tasas pagadas y, desde confirmar-personas, lo que confirmaron los huéspedes.</summary>
+public sealed record RespuestaWebHuespedes(IReadOnlyList<PagoTasaWeb> Pagadas, IReadOnlyList<PersonasWeb> Personas);
+
 /// <summary>Una tasa pagada que recuerda la web de huéspedes (su almacén de reservas pagadas), sin datos personales.</summary>
 /// <param name="Reserva">La <c>r</c> del enlace con que se pagó.</param>
 /// <param name="Captura">Id de la captura de PayPal, que es el de la transacción que trae después «Descargar PayPal…»; null si la web no lo guardó.</param>
@@ -80,16 +106,17 @@ public sealed record PagoTasaWeb(string Reserva, decimal Importe, DateTime Fecha
 public interface IConsultaPagosWeb
 {
     /// <summary>Las pagadas de entre las reservas que van en la consulta firmada, o un fallo con el motivo (la web no responde, no acepta la firma…).</summary>
-    Task<Resultado<IReadOnlyList<PagoTasaWeb>>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default);
+    Task<Resultado<RespuestaWebHuespedes>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default);
 }
 
 /// <summary>
 /// <c>POST &lt;dirección&gt;/api/pagadas</c> con <c>{"t": "&lt;consulta firmada&gt;"}</c>; la web responde <c>{"pagadas": {"&lt;r&gt;": {"importe": "46.20",
-/// "fecha": "2026-12-26", "captura": "…", "adultos": 2, "menores": 1}}}</c> con solo las reservas pagadas.
+/// "fecha": "2026-12-26", "captura": "…", "adultos": 2, "menores": 1}}, "personas": {"&lt;r&gt;": {"a": 2, "n": 1, "b": 1, "m": 0, "cuna": true,
+/// "fecha": "2026-12-28T19:30:00Z"}}}</c> con solo las reservas pagadas y las confirmadas (una web anterior no manda «personas»).
 /// </summary>
 public sealed class ConsultaPagosWebHttp(HttpClient http) : IConsultaPagosWeb
 {
-    public async Task<Resultado<IReadOnlyList<PagoTasaWeb>>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default)
+    public async Task<Resultado<RespuestaWebHuespedes>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default)
     {
         var url = direccion.Trim().TrimEnd('/') + "/api/pagadas";
         try
@@ -98,7 +125,7 @@ public sealed class ConsultaPagosWebHttp(HttpClient http) : IConsultaPagosWeb
             using var respuesta = await http.PostAsync(url, contenido, cancelacion);
             var cuerpo = await respuesta.Content.ReadAsStringAsync(cancelacion);
             if (!respuesta.IsSuccessStatusCode)
-                return Resultado<IReadOnlyList<PagoTasaWeb>>.Fallo(new Error("WebHuespedes.ConsultaRechazada",
+                return Resultado<RespuestaWebHuespedes>.Fallo(new Error("WebHuespedes.ConsultaRechazada",
                     $"La web de huéspedes no ha dicho qué tasas están pagadas (respuesta {(int)respuesta.StatusCode}).", null,
                     (int)respuesta.StatusCode switch
                     {
@@ -107,11 +134,11 @@ public sealed class ConsultaPagosWebHttp(HttpClient http) : IConsultaPagosWeb
                         _ => null,
                     },
                     $"Revisa la dirección y la clave en {ServicioWebHuespedes.DondeSeCambia}. Mientras, «Descargar PayPal…» recoge los cobros."));
-            return Resultado<IReadOnlyList<PagoTasaWeb>>.Correcto(ServicioWebHuespedes.LeerPagadas(cuerpo));
+            return Resultado<RespuestaWebHuespedes>.Correcto(new RespuestaWebHuespedes(ServicioWebHuespedes.LeerPagadas(cuerpo), ServicioWebHuespedes.LeerPersonas(cuerpo)));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            return Resultado<IReadOnlyList<PagoTasaWeb>>.Fallo(new Error("WebHuespedes.SinRespuesta", "La web de huéspedes no responde.", null, ex.Message,
+            return Resultado<RespuestaWebHuespedes>.Fallo(new Error("WebHuespedes.SinRespuesta", "La web de huéspedes no responde.", null, ex.Message,
                 "Comprueba la conexión a internet y pulsa «Actualizar». Mientras, «Descargar PayPal…» recoge los cobros."));
         }
     }
@@ -124,13 +151,17 @@ public sealed record CobroTasaWeb(string Reserva, string IdTransaccion, DateTime
 /// <summary>Lo que ha hecho «recoger los cobros de la web» tras descargar PayPal (sin datos personales).</summary>
 public sealed record ResumenCobrosTasa(int Apuntados, decimal Importe, int SinCambios, IReadOnlyList<string> SinVenta, IReadOnlyList<string> Avisos)
 {
+    /// <summary>Reservas en que se ha apuntado lo que confirmó el huésped (confirmar-personas).</summary>
+    public int Confirmadas { get; init; }
+
     /// <summary>Texto corto para la barra de estado; null si no hay nada de la web.</summary>
     public string? Texto
     {
         get
         {
-            if (Apuntados == 0 && SinVenta.Count == 0 && Avisos.Count == 0) return null;
+            if (Apuntados == 0 && Confirmadas == 0 && SinVenta.Count == 0 && Avisos.Count == 0) return null;
             var partes = new List<string>();
+            if (Confirmadas > 0) partes.Add($"{(Confirmadas == 1 ? "1 reserva" : $"{Confirmadas} reservas")} con las personas confirmadas por el huésped");
             if (Apuntados > 0) partes.Add($"{(Apuntados == 1 ? "1 cobro" : $"{Apuntados} cobros")} de la tasa turística en la web apuntado{(Apuntados == 1 ? "" : "s")} en su reserva ({ServicioImpuestoTuristico.Euros(Importe)} €)");
             if (SinVenta.Count > 0) partes.Add($"{(SinVenta.Count == 1 ? "1 cobro" : $"{SinVenta.Count} cobros")} de la web sin venta que lo reconozca ({string.Join(", ", SinVenta)})");
             if (Avisos.Count > 0) partes.Add(string.Join(" ", Avisos));
@@ -168,6 +199,15 @@ public sealed class ServicioWebHuespedes
         "Te recordamos que la normativa actual nos exige cobrar una tasa turística a cada huésped adulto por cada noche de estancia. En este enlace puedes pagar de forma segura y encontrar el cálculo de la tasa turística así como más información:\n\n" +
         "{enlace}";
 
+    /// <summary>Texto del mensaje con el enlace para confirmar las personas (confirmar-personas, mensaje 1b), en inglés y en español.</summary>
+    public const string MensajePersonasPorDefecto =
+        "Hello! To get the flat ready, please tell us who is coming: adults, children, infants and pets. It only takes a minute at this link:\n\n" +
+        "¡Hola! Para preparar el piso, cuéntanos quién viene: adultos, niños, bebés y mascotas. Es un momento, en este enlace:\n\n" +
+        "{enlace}";
+
+    /// <summary>Plazas de cada piso si la conexión no dice otra cosa (propietario 2026-12-28: 4 plazas, dos habitaciones).</summary>
+    public const int PlazasPorDefecto = 4;
+
     internal const string DondeSeCambia = "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
 
     private readonly IBaseDatos _bd;
@@ -194,20 +234,33 @@ public sealed class ServicioWebHuespedes
     public Task<ConexionWebHuespedes?> ConexionAsync(string idSociedad) => _bd.EjecutarAsync(s => ConexionAsync(s, idSociedad));
 
     internal static Task<ConexionWebHuespedes?> ConexionAsync(ISesionDatos s, string idSociedad) =>
-        s.ConsultarPrimeroAsync($"SELECT IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TextoMensaje, TipoIva FROM {Tabla} WHERE IdSociedad = ?", f =>
+        s.ConsultarPrimeroAsync($"SELECT IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TextoMensaje, TipoIva, Plazas, Cunas, SinMascotas FROM {Tabla} WHERE IdSociedad = ?", f =>
         {
             var protegida = f.Texto("ClaveProtegida");
             var clave = SecretoProtegido.Desproteger(protegida);
             return new ConexionWebHuespedes((f.Texto("IdSociedad") ?? "").Trim(), f.Logico("Activa"), f.Texto("Direccion")?.Trim(), clave,
                 string.IsNullOrWhiteSpace(protegida) ? "no hay clave de enlaces guardada" : clave is null ? "la clave guardada no se puede descifrar en este equipo" : null,
-                f.EnteroNulo("DiasAntes") ?? 0, f.Texto("TextoMensaje"), f.EnteroNulo("TipoIva") ?? TipoIvaPorDefecto);
+                f.EnteroNulo("DiasAntes") ?? 0, f.Texto("TextoMensaje"), f.EnteroNulo("TipoIva") ?? TipoIvaPorDefecto)
+            {
+                Plazas = f.EnteroNulo("Plazas") is int pl and > 0 ? Math.Min(pl, 30) : PlazasPorDefecto,
+                Cunas = f.EnteroNulo("Cunas") is int cu and >= 0 ? Math.Min(cu, 5) : 1,
+                AdmiteMascotas = !f.Logico("SinMascotas"),
+            };
         }, idSociedad);
 
     // ---------- el enlace ----------
 
     /// <summary>Enlace de cobro de la tasa turística de una venta y el mensaje para el huésped.</summary>
     /// <remarks>Con acortador, el enlace es el corto de la web (/k/&lt;código&gt;); si la web no lo da, va el largo y <see cref="EnlaceTasa.AvisoCorto"/> dice por qué.</remarks>
-    public async Task<Resultado<EnlaceTasa>> EnlaceAsync(int idVentaPorFacturar, CancellationToken cancelacion = default)
+    public Task<Resultado<EnlaceTasa>> EnlaceAsync(int idVentaPorFacturar, CancellationToken cancelacion = default) => EnlaceAsync(idVentaPorFacturar, false, cancelacion);
+
+    /// <summary>
+    /// Enlace para que el huésped confirme las personas sin pagar (confirmar-personas): el mismo enlace firmado con <c>f</c> "p" y las plazas, cunas y
+    /// mascotas de la conexión, y el mensaje <see cref="MensajePersonasPorDefecto"/>.
+    /// </summary>
+    public Task<Resultado<EnlaceTasa>> EnlacePersonasAsync(int idVentaPorFacturar, CancellationToken cancelacion = default) => EnlaceAsync(idVentaPorFacturar, true, cancelacion);
+
+    private async Task<Resultado<EnlaceTasa>> EnlaceAsync(int idVentaPorFacturar, bool personas, CancellationToken cancelacion)
     {
         if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar))
             return Resultado<EnlaceTasa>.Fallo(new Error("Seguridad.SinPermiso", "No tienes permiso para preparar el enlace de cobro de la tasa turística.", null, null,
@@ -224,7 +277,8 @@ public sealed class ServicioWebHuespedes
             var pisos = await ServicioImpuestoTuristico.PisosAsync(s, v.IdSociedad);
             var datos = Datos(v, pisos, parametros, conexion!.TipoIva, _reloj.Ahora.Date);
             if (!datos.EsCorrecto) return Resultado<Preparado>.Fallo(datos.Errores);
-            return Resultado<Preparado>.Correcto(new Preparado(v, conexion, datos.Valor, Token(datos.Valor, conexion.Clave!)));
+            var d = personas ? ParaPersonas(datos.Valor, conexion) : datos.Valor;
+            return Resultado<Preparado>.Correcto(new Preparado(v, conexion, d, Token(d, conexion.Clave!)));
         });
         if (!r.EsCorrecto) return Resultado<EnlaceTasa>.Fallo(r.Errores);
         // Fuera de la sesión de datos, para no tener la BD abierta mientras responde la web.
@@ -238,9 +292,14 @@ public sealed class ServicioWebHuespedes
             else aviso = corto.Errores.FirstOrDefault() is { } f ? string.Join(" ", new[] { f.Mensaje, f.Causa }.Where(t => !string.IsNullOrWhiteSpace(t)))
                 : "La web de huéspedes no ha dado el enlace corto.";
         }
-        return Resultado<EnlaceTasa>.Correcto(new EnlaceTasa(venta.IdSociedad, venta.IdVentaPorFacturar, venta.Rotulo, url, Mensaje(cx.TextoMensaje, url, d, venta.Titular), d,
-            venta.IdApiAvaibook, venta.EnlaceTasaEnviado, venta.TasaCobrada, aviso));
+        var mensaje = personas ? Mensaje(MensajePersonasPorDefecto, url, d, venta.Titular) : Mensaje(cx.TextoMensaje, url, d, venta.Titular);
+        return Resultado<EnlaceTasa>.Correcto(new EnlaceTasa(venta.IdSociedad, venta.IdVentaPorFacturar, venta.Rotulo, url, mensaje, d,
+            venta.IdApiAvaibook, personas ? venta.EnlacePersonasEnviado : venta.EnlaceTasaEnviado, venta.TasaCobrada, aviso));
     }
+
+    /// <summary>Los datos del enlace para confirmar las personas: los del enlace de cobro con las plazas, cunas y mascotas de la conexión.</summary>
+    public static DatosEnlaceTasa ParaPersonas(DatosEnlaceTasa d, ConexionWebHuespedes c) =>
+        d with { ConfirmarPersonas = true, Plazas = Math.Clamp(c.Plazas, 1, 30), Cunas = Math.Clamp(c.Cunas, 0, 5), AdmiteMascotas = c.AdmiteMascotas };
 
     private sealed record Preparado(VentaPorFacturar Venta, ConexionWebHuespedes Conexion, DatosEnlaceTasa Datos, string Token);
 
@@ -324,6 +383,13 @@ public sealed class ServicioWebHuespedes
             w.WriteNumber("tm", d.RecargoCentimos);
             w.WriteNumber("i", d.TipoIva);
             w.WriteString("x", d.Caducidad.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (d.ConfirmarPersonas)
+            {
+                w.WriteString("f", "p");
+                w.WriteNumber("pl", d.Plazas);
+                w.WriteNumber("cu", d.Cunas);
+                w.WriteNumber("ma", d.AdmiteMascotas ? 1 : 0);
+            }
             w.WriteEndObject();
         }
         var cuerpo = Base64Url(memoria.ToArray());
@@ -418,6 +484,22 @@ public sealed class ServicioWebHuespedes
         ahora = ahora.AddTicks(-(ahora.Ticks % TimeSpan.TicksPerSecond));
         await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioEnlaceTasaAsync(s, idVentaPorFacturar, ahora); return true; });
         return Resultado<EnlaceTasa>.Correcto(e with { EnviadoAntes = ahora, Canales = canales.Texto });
+    }
+
+    /// <summary>
+    /// «Enviar enlace para confirmar las personas…» (confirmar-personas): deja el mensaje con el enlace en la conversación de la reserva por el API de
+    /// Avaibook y apunta cuándo. Solo por Avaibook: no hay plantilla de WhatsApp aprobada para este mensaje. No se puede deshacer: la pantalla lo confirma antes.
+    /// </summary>
+    public async Task<Resultado<EnlaceTasa>> EnviarPersonasAsync(int idVentaPorFacturar, Actor actor, CancellationToken cancelacion = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var enlace = await EnlacePersonasAsync(idVentaPorFacturar, cancelacion);
+        if (!enlace.EsCorrecto) return enlace;
+        if (await EnviarPorAvaibookAsync(enlace.Valor, cancelacion) is Error error) return Resultado<EnlaceTasa>.Fallo(error);
+        var ahora = _reloj.Ahora;
+        ahora = ahora.AddTicks(-(ahora.Ticks % TimeSpan.TicksPerSecond));
+        await _bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioEnlacePersonasAsync(s, idVentaPorFacturar, ahora); return true; });
+        return Resultado<EnlaceTasa>.Correcto(enlace.Valor with { EnviadoAntes = ahora, Canales = "Enviado por Avaibook." });
     }
 
     /// <summary>Envío por WhatsApp a la reserva (integraciones/whatsapp E5); sin él, solo por Avaibook.</summary>
@@ -610,6 +692,61 @@ public sealed class ServicioWebHuespedes
         return pagos;
     }
 
+    /// <summary>Lo que confirmaron los huéspedes, del bloque «personas» de la respuesta de /api/pagadas (confirmar-personas); vacío si no viene.</summary>
+    public static IReadOnlyList<PersonasWeb> LeerPersonas(string json)
+    {
+        var lista = new List<PersonasWeb>();
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("personas", out var personas) || personas.ValueKind != JsonValueKind.Object) return lista;
+        foreach (var p in personas.EnumerateObject())
+        {
+            if (p.Value.ValueKind != JsonValueKind.Object) continue;
+            var o = p.Value;
+            int? Entero(string n) => o.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out var i) && i is >= 0 and <= 30 ? i : null;
+            if (Entero("a") is not int a || a < 1 || Entero("n") is not int n || Entero("b") is not int b || Entero("m") is not int m) continue;
+            var cuna = o.TryGetProperty("cuna", out var c) && c.ValueKind == JsonValueKind.True;
+            var fecha = o.TryGetProperty("fecha", out var f) && f.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(f.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var fu) ? fu : DateTime.UtcNow;
+            lista.Add(new PersonasWeb(p.Name, a, n, b, m, cuna && b > 0, DateTime.SpecifyKind(fecha, DateTimeKind.Utc)));
+        }
+        return lista;
+    }
+
+    /// <summary>
+    /// Lleva a la venta lo que confirmó el huésped (confirmar-personas): personas = adultos + niños (sin bebés, como el resto del programa), menores =
+    /// niños, y bebés, mascotas, cuna y cuándo (hora de Madrid). Las personas o menores puestos a mano no se pisan. Devuelve null si ya estaba apuntado;
+    /// si no, un aviso (vacío si no hay nada que decir).
+    /// </summary>
+    public static string? AplicarConfirmadas(VentaPorFacturar v, PersonasWeb p)
+    {
+        var cuando = TimeZoneInfo.ConvertTimeFromUtc(p.Fecha, ZonaMadrid);
+        cuando = cuando.AddTicks(-(cuando.Ticks % TimeSpan.TicksPerSecond));
+        if (v.PersonasConfirmadas == cuando) return null;
+        var personas = p.Adultos + p.Ninos;
+        var respetadas = false;
+        if (v.OrigenPersonas == OrigenOcupacion.Mano) respetadas |= v.Personas != personas;
+        else { v.Personas = personas; v.OrigenPersonas = OrigenOcupacion.Web; }
+        if (OrigenOcupacion.RangoMenores(v.OrigenMenores) <= OrigenOcupacion.RangoMenores(OrigenOcupacion.Web)) { v.Menores = p.Ninos; v.OrigenMenores = OrigenOcupacion.Web; }
+        else respetadas |= v.Menores != p.Ninos;
+        v.Bebes = p.Bebes;
+        v.Mascotas = p.Mascotas;
+        v.Cuna = p.Cuna;
+        v.PersonasConfirmadas = cuando;
+        return respetadas
+            ? $"En {v.Rotulo} el huésped confirmó {p.Adultos} adulto{(p.Adultos == 1 ? "" : "s")} y {p.Ninos} niño{(p.Ninos == 1 ? "" : "s")}, " +
+              "pero la venta tiene otras personas apuntadas a mano: las dejo como están."
+            : "";
+    }
+
+    private static readonly TimeZoneInfo ZonaMadrid = BuscarZonaMadrid();
+
+    private static TimeZoneInfo BuscarZonaMadrid()
+    {
+        foreach (var id in new[] { "Romance Standard Time", "Europe/Madrid" })
+            try { return TimeZoneInfo.FindSystemTimeZoneById(id); } catch (TimeZoneNotFoundException) { }
+        return TimeZoneInfo.Local;
+    }
+
     /// <summary>Las ventas de las que se pregunta: no anuladas ni exentas, sin la tasa cobrada y cuyo enlace aún valdría (salida hace menos de 30 días).</summary>
     public static bool SePregunta(VentaPorFacturar v, DateTime hoy) =>
         !v.Anulada && !v.EstanciaExenta && !v.TasaPagada && CalendarioReservas.Salida(v) >= hoy.Date.AddDays(-DiasCaducidad);
@@ -636,19 +773,30 @@ public sealed class ServicioWebHuespedes
         var referencias = candidatas.SelectMany(v => new[] { Referencia(v), $"V{v.IdVentaPorFacturar.ToString(CultureInfo.InvariantCulture)}" })
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var pagos = new List<PagoTasaWeb>();
+        var confirmadas = new List<PersonasWeb>();
         for (var i = 0; i < referencias.Count; i += ReservasPorConsulta)
         {
             var lote = referencias.Skip(i).Take(ReservasPorConsulta).ToList();
             var r = await _consulta.PagadasAsync(conexion!.Direccion!, TokenConsulta(lote, _reloj.Ahora.ToUniversalTime(), conexion.Clave!), cancelacion);
             if (!r.EsCorrecto) return Resultado<ResumenCobrosTasa>.Fallo(r.Errores);
-            pagos.AddRange(r.Valor.Where(p => lote.Contains(p.Reserva, StringComparer.OrdinalIgnoreCase)));
+            pagos.AddRange(r.Valor.Pagadas.Where(p => lote.Contains(p.Reserva, StringComparer.OrdinalIgnoreCase)));
+            confirmadas.AddRange(r.Valor.Personas.Where(p => lote.Contains(p.Reserva, StringComparer.OrdinalIgnoreCase)));
         }
-        if (pagos.Count == 0) return Resultado<ResumenCobrosTasa>.Correcto(vacio);
+        if (pagos.Count == 0 && confirmadas.Count == 0) return Resultado<ResumenCobrosTasa>.Correcto(vacio);
         var resumen = await _bd.EnTransaccionAsync(async s =>
         {
-            int apuntados = 0;
+            int apuntados = 0, conPersonas = 0;
             decimal importe = 0m;
             var avisos = new List<string>();
+            // Primero lo confirmado (confirmar-personas) y después los cobros: si ya pagó, las personas que declaró al pagar son las que valen.
+            foreach (var p in confirmadas)
+            {
+                if (candidatas.FirstOrDefault(v => EsDeLaVenta(v, p.Reserva)) is not { } c) continue;
+                if (await RepositorioVentas.CargarAsync(s, c.IdVentaPorFacturar) is not { } v || AplicarConfirmadas(v, p) is not { } aviso) continue;
+                await RepositorioVentas.GuardarPersonasConfirmadasAsync(s, v);
+                conPersonas++;
+                if (aviso.Length > 0) avisos.Add(aviso);
+            }
             foreach (var p in pagos)
             {
                 if (candidatas.FirstOrDefault(v => EsDeLaVenta(v, p.Reserva)) is not { } c) continue;
@@ -663,7 +811,7 @@ public sealed class ServicioWebHuespedes
                     if (aviso.Length > 0) avisos.Add(aviso);
                 }
             }
-            return new ResumenCobrosTasa(apuntados, importe, 0, [], avisos);
+            return new ResumenCobrosTasa(apuntados, importe, 0, [], avisos) { Confirmadas = conPersonas };
         });
         return Resultado<ResumenCobrosTasa>.Correcto(resumen);
     }

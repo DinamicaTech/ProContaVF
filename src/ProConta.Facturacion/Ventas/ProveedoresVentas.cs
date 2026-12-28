@@ -405,6 +405,12 @@ public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
             Sinonimos = ["mensaje", "plantilla", "chat"],
             Ayuda = "Mensaje que recibe el huésped en el chat de la reserva. Usa {enlace}, {huesped}, {piso}, {entrada} y {salida}; si no pones {enlace}, va al final. " +
                     "Vacío: un texto en inglés y en castellano. Avaibook admite hasta 3.200 caracteres." },
+        new("Plazas", "Plazas de cada piso", TipoCampo.Entero) { Obligatorio = true, Minimo = 1, Maximo = 30, Ancho = "xs", NuevaFila = true, Sinonimos = ["plazas", "capacidad", "camas"],
+            Ayuda = "Personas que caben en cada piso: al confirmar las personas, la web no deja pasar de aquí. Un bebé con cuna no ocupa plaza." },
+        new("Cunas", "Cunas de cada piso", TipoCampo.Entero) { Obligatorio = true, Minimo = 0, Maximo = 5, Ancho = "xs", Sinonimos = ["cuna", "bebé"],
+            Ayuda = "Cunas disponibles: con un bebé, la web ofrece «Necesitamos cuna» y ese bebé no ocupa plaza. 0: no se ofrece." },
+        new("AdmiteMascotas", "Se admiten mascotas", TipoCampo.Logico) { Sinonimos = ["mascotas", "perros", "gatos"],
+            Ayuda = "Si los pisos admiten mascotas: la web deja indicarlas y enseña sus normas (ni sofá ni camas, sin ruido). Sin marcar, dice que no se admiten." },
         new("UltimoCambio", "Último cambio") { SoloLectura = true, Ancho = "f", NuevaFila = true, Ayuda = "Cuándo y quién guardó la conexión por última vez." },
     ];
 
@@ -420,11 +426,12 @@ public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
         {
             ["Activa"] = true, ["Direccion"] = null, ["Clave"] = null, ["EstadoClave"] = "No", ["DiasAntes"] = 0,
             ["TipoIva"] = ServicioWebHuespedes.TipoIvaPorDefecto, ["TextoMensaje"] = null, ["UltimoCambio"] = "Nunca",
+            ["Plazas"] = ServicioWebHuespedes.PlazasPorDefecto, ["Cunas"] = 1, ["AdmiteMascotas"] = true,
         }));
 
     private Task<RegistroMantenimiento?> LeerAsync(string idSociedad) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
-            $"SELECT IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TextoMensaje, TipoIva, FechaModificacion, OperadorModificacion FROM {Tabla} WHERE IdSociedad = ?", f =>
+            $"SELECT IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TextoMensaje, TipoIva, Plazas, Cunas, SinMascotas, FechaModificacion, OperadorModificacion FROM {Tabla} WHERE IdSociedad = ?", f =>
             {
                 var clave = f.Texto("ClaveProtegida");
                 return new RegistroMantenimiento((f.Texto("IdSociedad") ?? "").Trim(), new Dictionary<string, object?>
@@ -433,6 +440,7 @@ public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
                     ["EstadoClave"] = string.IsNullOrWhiteSpace(clave) ? "No" : SecretoProtegido.Desproteger(clave) is null ? "No se puede leer: escríbela de nuevo" : "Sí",
                     ["DiasAntes"] = f.EnteroNulo("DiasAntes") ?? 0, ["TipoIva"] = f.EnteroNulo("TipoIva") ?? ServicioWebHuespedes.TipoIvaPorDefecto,
                     ["TextoMensaje"] = f.Texto("TextoMensaje"),
+                    ["Plazas"] = f.EnteroNulo("Plazas") ?? ServicioWebHuespedes.PlazasPorDefecto, ["Cunas"] = f.EnteroNulo("Cunas") ?? 1, ["AdmiteMascotas"] = !f.Logico("SinMascotas"),
                     ["UltimoCambio"] = f.FechaNula("FechaModificacion") is DateTime u ? $"{u.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} · {f.Texto("OperadorModificacion")}" : "Nunca",
                 });
             }, idSociedad));
@@ -464,10 +472,13 @@ public sealed class ProveedorConexionWebHuespedes(IBaseDatos bd) : ProveedorBase
             var existe = Convert.ToInt32(await s.EscalarAsync($"SELECT COUNT(*) FROM {Tabla} WHERE IdSociedad = ?", sociedad), CultureInfo.InvariantCulture) > 0;
             if (!existe)
                 await s.EjecutarAsync($"INSERT INTO {Tabla} (IdSociedad, Activa, DiasAntes, TipoIva) VALUES (?, ?, ?, ?)", sociedad, r.Logico("Activa"), 0, ServicioWebHuespedes.TipoIvaPorDefecto);
-            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, Direccion = ?, DiasAntes = ?, TipoIva = ?, TextoMensaje = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
+            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, Direccion = ?, DiasAntes = ?, TipoIva = ?, TextoMensaje = ?, Plazas = ?, Cunas = ?, SinMascotas = ?, " +
+                                  "FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
                 r.Logico("Activa"), direccion, Convert.ToInt32(r["DiasAntes"] ?? 0, CultureInfo.InvariantCulture),
                 Convert.ToInt32(r["TipoIva"] ?? ServicioWebHuespedes.TipoIvaPorDefecto, CultureInfo.InvariantCulture),
-                string.IsNullOrWhiteSpace(r.Texto("TextoMensaje")) ? null : r.Texto("TextoMensaje")!.Trim(), ahora, c.Actor.Nombre, sociedad);
+                string.IsNullOrWhiteSpace(r.Texto("TextoMensaje")) ? null : r.Texto("TextoMensaje")!.Trim(),
+                Convert.ToInt32(r["Plazas"] ?? ServicioWebHuespedes.PlazasPorDefecto, CultureInfo.InvariantCulture), Convert.ToInt32(r["Cunas"] ?? 1, CultureInfo.InvariantCulture),
+                !r.Logico("AdmiteMascotas"), ahora, c.Actor.Nombre, sociedad);
             // Con una clave nueva, sustituye a la guardada; vacía, se conserva.
             if (!string.IsNullOrEmpty(clave))
                 await s.EjecutarAsync($"UPDATE {Tabla} SET ClaveProtegida = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(clave), sociedad);

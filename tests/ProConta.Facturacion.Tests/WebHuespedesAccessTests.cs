@@ -1,3 +1,4 @@
+using ProConta.Nucleo.Resultados;
 using ProConta.Datos.Persistencia;
 using ProConta.Facturacion.Ventas;
 using ProConta.Pruebas.Access;
@@ -94,5 +95,43 @@ public sealed class WebHuespedesAccessTests : IDisposable
         Assert.Equal("123456789", v.IdApiAvaibook);
         Assert.Equal(cuando, v.EnlaceTasaEnviado);
         Assert.Equal(0, v.Version);
+    }
+
+    private sealed class WebFalsa(RespuestaWebHuespedes respuesta) : IConsultaPagosWeb
+    {
+        public Task<Resultado<RespuestaWebHuespedes>> PagadasAsync(string direccion, string token, CancellationToken cancelacion = default) =>
+            Task.FromResult(Resultado<RespuestaWebHuespedes>.Correcto(respuesta));
+    }
+
+    private sealed class Reloj(DateTime ahora) : ProConta.Nucleo.Auditoria.IReloj
+    {
+        public DateTime Ahora => ahora;
+    }
+
+    [Fact]
+    public async Task LoConfirmadoEnLaWebSeGuardaEnLaReservaSinCambiarLaVersion()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética SL");
+        await Bd.EjecutarAsync(s => s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, EsDirecta, Activo) VALUES ('T01', 'AIRBNB', 'Airbnb', False, True)"));
+        var origen = Convert.ToInt32(await Bd.EjecutarAsync(s => s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta")));
+        var id = await VentaAsync(origen, "1A2B3C4D5E", 2, OrigenOcupacion.Avaibook);
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO ConexionesWebHuespedes (IdSociedad, Activa, Direccion, ClaveProtegida, DiasAntes, TipoIva, Plazas, Cunas, SinMascotas) VALUES ('T01', True, 'https://tasa.example/', ?, 0, 10, 4, 1, False)",
+            ProConta.Nucleo.Seguridad.SecretoProtegido.Proteger("clave-de-prueba-123456")));
+        var web = new WebFalsa(new RespuestaWebHuespedes([], [new PersonasWeb("1A2B3C4D5E", 2, 1, 1, 1, true, new DateTime(2026, 12, 28, 19, 30, 0, DateTimeKind.Utc))]));
+        var servicio = new ServicioWebHuespedes(Bd, reloj: new Reloj(new DateTime(2026, 12, 28, 21, 0, 0)), consulta: web);
+
+        var r = await servicio.ConsultarPagadasAsync("T01");
+        Assert.True(r.EsCorrecto, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
+        Assert.Equal(1, r.Valor.Confirmadas);
+        var v = (await Bd.EjecutarAsync(s => RepositorioVentas.CargarAsync(s, id)))!;
+        Assert.Equal((3, 1, 1, 1, true), (v.Personas, v.Menores, v.Bebes, v.Mascotas, v.Cuna));
+        Assert.Equal(new DateTime(2026, 12, 28, 20, 30, 0), v.PersonasConfirmadas);
+        Assert.Equal(0, v.Version);
+        Assert.Equal(0, (await servicio.ConsultarPagadasAsync("T01")).Valor.Confirmadas);
+
+        var cuando = new DateTime(2026, 12, 28, 21, 5, 0);
+        await Bd.EjecutarAsync(async s => { await RepositorioVentas.GuardarEnvioEnlacePersonasAsync(s, id, cuando); return true; });
+        Assert.Equal(cuando, (await Bd.EjecutarAsync(s => RepositorioVentas.CargarAsync(s, id)))!.EnlacePersonasEnviado);
     }
 }

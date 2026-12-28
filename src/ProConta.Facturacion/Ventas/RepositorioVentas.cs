@@ -9,7 +9,7 @@ internal static class RepositorioVentas
     private const string Columnas =
         "v.IdVentaPorFacturar, v.IdSociedad, v.IdOrigenVenta, v.IdCliente, v.IdActivo, v.IdConcepto, v.FechaReferencia, v.FechaFin, v.Cantidad, v.Importe, " +
         "v.Comision, v.TipoIva, v.CausaExencion, v.Descripcion, v.Referencia, v.Titular, v.EmailTitular, v.TelefonoTitular, " +
-        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.CodigoAcceso, v.CodigoAccesoEnviado, v.IdAutorizacionNuki, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
+        "v.Personas, v.PersonasAvaibook, v.OrigenPersonas, v.Menores, v.OrigenMenores, v.EstanciaExenta, v.MotivoExencion, v.IdAvaibook, v.IdApiAvaibook, v.EnlaceTasaEnviado, v.TasaCobrada, v.TasaFechaCobro, v.TasaTransaccion, v.TasaEnMetalico, v.Bebes, v.Mascotas, v.Cuna, v.PersonasConfirmadas, v.EnlacePersonasEnviado, v.CodigoAcceso, v.CodigoAccesoEnviado, v.IdAutorizacionNuki, v.HoraLlegada, v.Anulada, v.MotivoAnulacion, v.FacturadaFuera, v.IdFactura, " +
         "v.Fuente, v.IdExterno, v.Huella, v.Incidencia, v.Notas, v.FechaAlta, v.OperadorAlta, v.FechaModificacion, v.Version, v.MovilWhatsApp, v.MovilWhatsAppManual, " +
         "f.EstadoFactura AS EstadoFacturaEnlazada, f.NumeroFactura AS NumeroFacturaEnlazada";
 
@@ -53,6 +53,11 @@ internal static class RepositorioVentas
             TasaFechaCobro = r.FechaNula("TasaFechaCobro"),
             TasaTransaccion = r.Texto("TasaTransaccion")?.Trim(),
             TasaEnMetalico = r.Logico("TasaEnMetalico"),
+            Bebes = r.EnteroNulo("Bebes"),
+            Mascotas = r.EnteroNulo("Mascotas"),
+            Cuna = r.Logico("Cuna"),
+            PersonasConfirmadas = r.FechaNula("PersonasConfirmadas"),
+            EnlacePersonasEnviado = r.FechaNula("EnlacePersonasEnviado"),
             CodigoAcceso = r.Texto("CodigoAcceso")?.Trim(),
             CodigoAccesoEnviado = r.FechaNula("CodigoAccesoEnviado"),
             IdAutorizacionNuki = r.Texto("IdAutorizacionNuki")?.Trim() is { Length: > 0 } nuki ? nuki : null,
@@ -170,6 +175,19 @@ internal static class RepositorioVentas
     /// <summary>Pone el id de la reserva en el API de Avaibook sin tocar nada más ni la versión (enlace-para-el-huesped).</summary>
     public static Task GuardarIdApiAvaibookAsync(ISesionDatos s, int id, string idApi) =>
         s.EjecutarAsync("UPDATE VentasPorFacturar SET IdApiAvaibook = ? WHERE IdVentaPorFacturar = ?", Recortar(idApi, 20), id);
+
+    /// <summary>
+    /// Apunta lo que confirmó el huésped en la web (confirmar-personas): bebés, mascotas, cuna y cuándo, más personas y menores tal como los deja
+    /// <c>ServicioWebHuespedes.AplicarConfirmadas</c>. Sin tocar nada más ni la versión: no cambia lo que se factura.
+    /// </summary>
+    public static Task GuardarPersonasConfirmadasAsync(ISesionDatos s, VentaPorFacturar v) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET Personas = ?, OrigenPersonas = ?, Menores = ?, OrigenMenores = ?, Bebes = ?, Mascotas = ?, Cuna = ?, PersonasConfirmadas = ? " +
+                        "WHERE IdVentaPorFacturar = ?",
+            v.Personas, Recortar(v.OrigenPersonas, 10), v.Menores, Recortar(v.OrigenMenores, 10), v.Bebes, v.Mascotas, v.Cuna, v.PersonasConfirmadas, v.IdVentaPorFacturar);
+
+    /// <summary>Apunta cuándo se envió el enlace para confirmar las personas, sin tocar nada más ni la versión (confirmar-personas).</summary>
+    public static Task GuardarEnvioEnlacePersonasAsync(ISesionDatos s, int id, DateTime cuando) =>
+        s.EjecutarAsync("UPDATE VentasPorFacturar SET EnlacePersonasEnviado = ? WHERE IdVentaPorFacturar = ?", cuando, id);
 
     /// <summary>Apunta cuándo se envió el enlace de cobro de la tasa, sin tocar nada más ni la versión.</summary>
     public static Task GuardarEnvioEnlaceTasaAsync(ISesionDatos s, int id, DateTime cuando) =>

@@ -74,6 +74,21 @@ public sealed class VentaPorFacturar
     /// <summary>De dónde salen los menores (<see cref="OrigenOcupacion"/>): a mano, por edad, por registro o por «Niños».</summary>
     public string? OrigenMenores { get; set; }
 
+    /// <summary>Bebés (menos de 2 años) que confirmó el huésped en la web (confirmar-personas): no cuentan en <see cref="Personas"/>; null, sin dato.</summary>
+    public int? Bebes { get; set; }
+
+    /// <summary>Mascotas que confirmó el huésped en la web (confirmar-personas); null, sin dato.</summary>
+    public int? Mascotas { get; set; }
+
+    /// <summary>El huésped pidió cuna para el bebé (confirmar-personas).</summary>
+    public bool Cuna { get; set; }
+
+    /// <summary>Cuándo confirmó el huésped las personas en la web (confirmar-personas); null, no las ha confirmado.</summary>
+    public DateTime? PersonasConfirmadas { get; set; }
+
+    /// <summary>Cuándo se le envió el enlace para confirmar las personas (confirmar-personas); null, nunca.</summary>
+    public DateTime? EnlacePersonasEnviado { get; set; }
+
     /// <summary>Estancia entera exenta del impuesto turístico.</summary>
     public bool EstanciaExenta { get; set; }
 
@@ -219,7 +234,7 @@ public static class OrigenOcupacion
         Avaibook => "del API de Avaibook",
         Excel => "de «Exportar reservas»",
         Mano => "apuntado a mano",
-        Web => "declarado por el huésped al pagar la tasa en la web",
+        Web => "declarado por el huésped en la web",
         Edad => "por la edad de los viajeros",
         Registro => "por los viajeros registrados",
         Ninos => "por los «Niños» de la reserva",
