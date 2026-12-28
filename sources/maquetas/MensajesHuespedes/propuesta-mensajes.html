@@ -51,7 +51,7 @@ button.sec{background:transparent;color:var(--acc)}
 <body>
 <main>
 <h1>Mensajes a huéspedes · propuesta</h1>
-<div class="ver">Versión 1 · 28/12/2026 · textos base en español</div>
+<div class="ver">Versión 2 · 28/12/2026 · textos base en español</div>
 
 <div class="intro">
 <p><b>Qué es.</b> Todos los mensajes que recibiría un huésped, de la reserva a la salida, tal como llegarían con formato. Sustituyen a los siete de hoy.</p>
@@ -74,47 +74,45 @@ const M = [
  {id:'m1', n:'1', t:'Confirmación de la reserva', q:'a', cuando:'Evento «Al recibir o crear una reserva confirmada», en el momento.', adj:'—',
   asunto:'Tu reserva está confirmada',
   html:`<p>Hola ${P('viajero_solo_nombre')}:</p>
-<p>Gracias por tu reserva. Será un placer recibiros en <strong>${P('nombre_alojamiento')}</strong>.</p>
-<p><strong>Tu reserva</strong></p>
+<p>🎉 Gracias por tu reserva. Será un placer recibiros en <strong>${P('nombre_alojamiento')}</strong>.</p>
+<p><strong>📅 Tu reserva</strong></p>
 <ul><li>Entrada: <strong>${P('f_entrada')}</strong>, a partir de las ${P('hora_check_in')}</li><li>Salida: <strong>${P('f_salida')}</strong>, hasta las ${P('hora_check_out')}</li></ul>
-<p><strong>Qué necesitamos de ti</strong></p>
-<p>Respóndenos con cuántos vendréis: adultos, niños (con su edad), bebés y mascotas.</p>
-<p><strong>A tener en cuenta</strong></p>
+<p><strong>ℹ️ A tener en cuenta</strong></p>
 <ul><li>La entrada es autónoma, con un código que recibirás el día antes de la llegada.</li><li>Puedes entrar hasta las 23:00 h. Más tarde no podemos garantizar que nos localices si surge algo.</li><li>La tasa turística no está incluida y se paga en el check-in.</li></ul>
-<p>Unos días antes de llegar te enviaremos las instrucciones.</p>
+<p>En un momento recibirás otro mensaje con un enlace para confirmar cuántos vendréis. Unos días antes de llegar te enviaremos las instrucciones.</p>
 <p>Marta</p>`},
- {id:'m1b', n:'1b', t:'¿Cuántos sois?', q:'p', cuando:'Unos días antes de la entrada, solo si la reserva sigue sin las personas apuntadas.', adj:'—',
-  html:`<p>Hola [nombre]:</p><p>Para preparar el piso necesitamos saber cuántos vendréis: adultos, niños (con su edad), bebés y mascotas. Gracias.</p><p>Marta</p>`},
+ {id:'m1b', n:'1b', t:'¿Cuántos sois?', q:'p', cuando:'Al entrar la reserva, con el enlace para confirmar las personas; se repite unos días antes de la entrada si siguen sin confirmar.', adj:'—',
+  html:`<p>Hola [nombre]:</p><p>👥 Para preparar el piso, confírmanos cuántos vendréis (adultos, niños, bebés y mascotas) en este enlace. Te llevará un minuto:</p><p>[enlace de la reserva]</p><p>Gracias.</p><p>Marta</p>`},
  {id:'m2', n:'2', t:'Registro de viajeros', q:'a', cuando:'El Fast Check-in de Avaibook, como hoy.', adj:'—',
   asunto:'Completa el registro de viajeros',
   html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Ya queda poco para vuestra llegada. El registro de todos los huéspedes es obligatorio; complétalo aquí antes de llegar:</p><p>${P('enlace_fastcheckin')}</p><p>Puedes hacerlo en varias veces: los datos se guardan.</p><p>Marta</p>`},
  {id:'m3', n:'3', t:'Preparación de la llegada', q:'a', cuando:'Evento «En el check-in de la reserva», 2 días antes, por la mañana. Marcado «enviar aunque la reserva llegue con menos antelación».', adj:'—',
   asunto:'En dos días os esperamos',
   html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>En dos días os esperamos en ${P('localidad')}.</p>
-<p><strong>Hora de llegada</strong></p><p>¿A qué hora pensáis llegar? Así estaremos pendientes del teléfono.</p>
-<p><strong>Registro de viajeros</strong></p><p>Si aún no lo has hecho, complétalo aquí: ${P('enlace_fastcheckin')}</p>
-<p><strong>Tasa turística</strong></p><p>No está incluida en la reserva y se paga en el check-in. Si prefieres dejarla pagada antes de llegar, recibirás un enlace para pagarla con tarjeta o PayPal.</p>
-<p><strong>Guía del piso</strong></p><p>Cómo llegar, vídeos del acceso y del parking, y todo lo del piso: ${guia}</p>
+<p><strong>🕒 Hora de llegada</strong></p><p>¿A qué hora pensáis llegar? Así estaremos pendientes del teléfono.</p>
+<p><strong>📋 Registro de viajeros</strong></p><p>Si aún no lo has hecho, complétalo aquí: ${P('enlace_fastcheckin')}</p>
+<p><strong>💶 Tasa turística</strong></p><p>No está incluida en la reserva y se paga en el check-in. Si prefieres dejarla pagada antes de llegar, recibirás un enlace para pagarla con tarjeta o PayPal.</p>
+<p><strong>📖 Guía del piso</strong></p><p>Cómo llegar, vídeos del acceso y del parking, y todo lo del piso: ${guia}</p>
 <p>El día antes de la llegada recibirás el código de la puerta.</p><p>Marta</p>`},
  {id:'m3b', n:'3b', t:'Enlace de la tasa turística', q:'p', cuando:'Automatización que ya existe, unos días antes de la entrada.', adj:'—',
   html:`<p>El mensaje actual con el enlace de cobro y el importe calculado. Sin cambios.</p>`},
  {id:'m4b', n:'4', t:'Código de la puerta', q:'p', cuando:'24 horas antes de la hora de entrada, o al momento si la reserva llega más tarde. Sin depender de que el equipo esté encendido.', adj:'—',
-  html:`<p>Tu código para la puerta del piso: <strong>[código de 6 cifras]</strong></p><p>Vale desde las [hora] del [fecha] hasta las [hora] del [fecha].</p>`},
+  html:`<p>🔑 Tu código para la puerta del piso: <strong>[código de 6 cifras]</strong></p><p>Vale desde las [hora] del [fecha] hasta las [hora] del [fecha].</p>`},
  {id:'m4', n:'5', t:'Cómo entrar', q:'a', cuando:'Evento «En el check-in de la reserva», el mismo día, a primera hora. Marcado «enviar aunque la reserva llegue con menos antelación».', adj:'PDF «Guía de llegada» (acceso con fotos, parking, wifi y normas de la comunidad)',
   asunto:'Cómo entrar en el apartamento',
   html:`<p><strong>${P('direccion_alojamiento')}</strong><br>${F('Escalera B · 1.º 2.ª')}<br>${P('mapa_alojamiento')}<br>Entrada a partir de las ${P('hora_check_in')}</p>
-<p><strong>1. Puerta de la calle</strong></p><p>Abre la caja de llaves con el código ${F('0000')} y abre con esa llave la puerta peatonal.<br><strong>Importante:</strong> devuelve la llave a la caja, ciérrala y mueve los números. Tu llave está dentro del piso.</p>
-<p><strong>2. Puerta del piso</strong></p><p>${F('Escalera de la derecha, primera planta, puerta de la derecha.')} Teclea en el teclado negro de la pared el código de 6 cifras que has recibido en otro mensaje.</p>
-<p><strong>3. Dentro</strong></p><p>En el mueble del comedor están la llave del recinto y el mando del parking.</p>
-<p><strong>4. Parking</strong></p><p>${F('Plaza 17, en la esquina; se aparca en diagonal.')} Recoge antes el mando dentro del piso. En nuestra calle solo aparcan residentes; en las calles cercanas hay zona verde.</p>
-<p><strong>Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
-<p><strong>Si necesitas ayuda</strong></p><p>Marta: ${F('+34 600 000 000')}, hasta las 23:00 h</p>
+<p><strong>🚪 1. Puerta de la calle</strong></p><p>Abre la caja de llaves con el código ${F('0000')} y abre con esa llave la puerta peatonal.<br><strong>⚠️ Importante:</strong> devuelve la llave a la caja, ciérrala y mueve los números. Tu llave está dentro del piso.</p>
+<p><strong>🔑 2. Puerta del piso</strong></p><p>${F('Escalera de la derecha, primera planta, puerta de la derecha.')} Teclea en el teclado negro de la pared el código de 6 cifras que has recibido en otro mensaje.</p>
+<p><strong>🏠 3. Dentro</strong></p><p>En el mueble del comedor están la llave del recinto y el mando del parking.</p>
+<p><strong>🚗 4. Parking</strong></p><p>${F('Plaza 17, en la esquina; se aparca en diagonal.')} Recoge antes el mando dentro del piso. En nuestra calle solo aparcan residentes; en las calles cercanas hay zona verde.</p>
+<p><strong>📶 Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
+<p><strong>📞 Si necesitas ayuda</strong></p><p>Marta: ${F('+34 600 000 000')}, hasta las 23:00 h</p>
 <p>Guarda una captura de este mensaje por si llegas sin conexión. Vídeos y fotos del acceso: ${guia}</p>`},
  {id:'m5', n:'6', t:'Bienvenida y normas', q:'a', cuando:'Evento «En el check-in de la reserva», el mismo día, por la tarde.', adj:'PDF «Normas del piso y de la comunidad»',
   asunto:'Bienvenidos',
-  html:`<p>Bienvenidos. Esperamos que ya estéis instalados.</p>
-<p><strong>Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
-<p><strong>Normas básicas</strong></p>
+  html:`<p>👋 Bienvenidos. Esperamos que ya estéis instalados.</p>
+<p><strong>📶 Wifi</strong></p><p>Red: ${F('nombre-de-la-red')}<br>Contraseña: ${F('contraseña')}</p>
+<p><strong>📜 Normas básicas</strong></p>
 <ul><li>No se fuma dentro del piso; en el balcón sí.</li><li>Sin ruido a partir de las 22:00 h, también en la piscina.</li><li>Prohibido saltar del balcón a la piscina.</li><li>La puerta de la comunidad, siempre cerrada.</li><li>La basura, a los contenedores de la calle, nunca en el recinto.</li><li>Con el aire acondicionado encendido, ventanas cerradas; apágalo si salís varias horas.</li><li>Las toallas no salen del piso.</li><li>Las mascotas no suben al sofá.</li></ul>
 <p>El resto (electrodomésticos, comercios, restaurantes, actividades, cómo ir a Barcelona) está en la guía: ${guia}</p>
 <p>Y la norma principal: disfrutad de la estancia.</p><p>Marta</p>`},
@@ -122,7 +120,7 @@ const M = [
   asunto:'Mañana es vuestra salida',
   html:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Mañana, ${P('f_salida')}, es vuestra salida, hasta las ${P('hora_check_out')}.</p>
 <ul><li>Tirad la basura y las botellas en los contenedores de la calle.</li><li>Dejad las llaves y el mando del parking en el mueble del comedor.</li><li>Cerrad ventanas y apagad el aire acondicionado.</li><li>Si la tasa turística sigue pendiente, se paga antes de salir.</li></ul>
-<p>Gracias por alojaros con nosotros y buen viaje.</p><p>Marta</p>`}
+<p>Gracias por alojaros con nosotros y buen viaje. ✈️</p><p>Marta</p>`}
 ];
 
 const tag = q => q==='a' ? '<span class="tag a">Avaibook</span>' : '<span class="tag p">ProConta</span>';
@@ -140,7 +138,7 @@ document.getElementById('msgs').innerHTML = M.map(m=>{
 <div>Asunto: <code id="asu">${m.asunto}</code></div>
 <pre id="src">${esc(limpio(m.html))}</pre>
 <button data-c="src">Copiar el cuerpo</button><button class="sec" data-c="asu">Copiar el asunto</button><span class="ok" id="ok"></span>
-<h3 style="margin-top:14px">Prueba de emojis</h3>
+<h3 style="margin-top:14px">Prueba de emojis (hecha el 28/12: llegan bien de las dos formas)</h3>
 <div style="font-size:13px">Añade esta línea al final del cuerpo para ver si llegan escritos tal cual o como código.</div>
 <pre id="emo">${esc('<p style="line-height: normal;">Prueba 1: 🔑 🏠 ✅</p><p style="line-height: normal;">Prueba 2: &#128273; &#127968; &#9989;</p>')}</pre>
 <button class="sec" data-c="emo">Copiar la prueba</button></div>`;
