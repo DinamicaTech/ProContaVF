@@ -10,6 +10,7 @@ La página se abre con lo que ya se sabe de la reserva (por ejemplo, 2 adultos y
 
 ## Decisions
 - 2026-12-28 19:10 · Creado como borrador a petición del propietario (19:07: «Sí, crea el borrador»), desde facturacion/reservas/mensajes-a-huespedes. Sin diseñar: dónde guarda la web lo confirmado, si la confirmación cambia el importe de una tasa ya pagada, y si el mensaje 1 de Avaibook deja de pedir las personas.
+- 2026-12-28 19:50 · Maqueta v1 (el propietario, 19:45: «El primer paso es una maqueta de la web»): https://claude.ai/artifact/HRCq8Lb8sAqaz8xd1zb76a (`sources/maquetas/ConfirmarPersonas/confirmar-personas.html`). Misma web y estilo de la tasa; estados por confirmar, confirmada y tasa pagada; adultos (mínimo los reservados), niños 2-16, bebés <2 con cuna, mascotas, tope de plazas, importe de la tasa sin pagar y «Pagar ahora» opcional. Siete preguntas abiertas en la maqueta, sin respuesta: bebés aparte, menos adultos, plazas por piso, mascotas, cuna, pagar ya y cambios después.
 
 ## Requirements
 - 2026-12-28 19:04 · ¿Sería viable una URL para introducir el número de viajeros y adultos/niños? (no sé si nosotros podemos informar a Avaibook si conseguimos la información por nuestra cuenta)
