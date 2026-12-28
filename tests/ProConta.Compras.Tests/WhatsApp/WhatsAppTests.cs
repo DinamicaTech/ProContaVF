@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -154,8 +154,7 @@ public sealed class WhatsAppTests
         var zip = IntermediarioWhatsAppAws.ZipCodigo();
         Assert.Equal(zip, IntermediarioWhatsAppAws.ZipCodigo());
         using var archivo = new ZipArchive(new MemoryStream(zip));
-        var entrada = Assert.Single(archivo.Entries);
-        Assert.Equal("lambda_function.py", entrada.FullName);
+        var entrada = archivo.Entries.Single(e => e.FullName == "lambda_function.py");
         using var lector = new StreamReader(entrada.Open());
         var codigo = lector.ReadToEnd();
         Assert.Contains("def lambda_handler(", codigo);
@@ -188,6 +187,23 @@ public sealed class WhatsAppTests
         Assert.Equal(("codigo/x.zip", "verif", "secreto", "token", ClienteWhatsApp.VersionGraph),
             (ps["CodigoClave"], ps["TokenVerificacion"], ps["SecretoApp"], ps["TokenAcceso"], ps["VersionGraph"]));
         Assert.Contains($"Default: {ClienteWhatsApp.VersionGraph}", IntermediarioWhatsAppAws.Plantilla);
+        Assert.Equal(("", ""), (ps["TokenNuki"], ps["IdNumero"]));
+        var conNuki = IntermediarioWhatsAppAws.Parametros(new DatosIntermediario("T01", "verif", "secreto", "token") { TokenNuki = "nuki", IdNumero = "111" }, "codigo/x.zip")
+            .ToDictionary(p => p.ParameterKey, p => p.ParameterValue);
+        Assert.Equal(("nuki", "111"), (conNuki["TokenNuki"], conNuki["IdNumero"]));
+    }
+
+    [Fact]
+    public void El_zip_lleva_las_dos_funciones_y_la_plantilla_el_aviso_de_llegadas_cada_2_minutos()
+    {
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(IntermediarioWhatsAppAws.ZipCodigo()));
+        Assert.Equal(["lambda_function.py", "llegadas.py"], zip.Entries.Select(e => e.FullName).Order());
+        var p = IntermediarioWhatsAppAws.Plantilla;
+        Assert.Contains("rate(2 minutes)", p);
+        Assert.Contains("llegadas.lambda_handler", p);
+        Assert.Contains("TieneLlegadas", p);
+        using var json = JsonDocument.Parse(ProveedorConexionWhatsApp.PoliticaIam);
+        Assert.Contains(json.RootElement.GetProperty("Statement").EnumerateArray(), s => s.GetProperty("Sid").GetString() == "ReglaLlegadas");
     }
 
     [Fact]

@@ -14,10 +14,21 @@ using ProConta.WhatsApp;
 namespace ProConta.Compras.Integraciones.WhatsApp;
 
 /// <summary>Lo que necesita la pila del intermediario: los secretos van a la función como variables de entorno desde parámetros NoEcho.</summary>
-public sealed record DatosIntermediario(string IdSociedad, string TokenVerificacion, string SecretoApp, string TokenAcceso);
+public sealed record DatosIntermediario(string IdSociedad, string TokenVerificacion, string SecretoApp, string TokenAcceso)
+{
+    /// <summary>Token de Nuki (entrega 6): con él se instala también el aviso de llegadas; vacío, no.</summary>
+    public string? TokenNuki { get; init; }
+
+    /// <summary>Id del número de Meta desde el que se mandan los avisos de llegada.</summary>
+    public string? IdNumero { get; init; }
+}
 
 /// <summary>Lo instalado: región, pila, bucket y URL pública del webhook.</summary>
-public sealed record IntermediarioInstalado(string Region, string Pila, string Bucket, string UrlWebhook);
+public sealed record IntermediarioInstalado(string Region, string Pila, string Bucket, string UrlWebhook)
+{
+    /// <summary>Se ha instalado también el aviso de llegadas (la función que mira el registro de Nuki cada 2 minutos).</summary>
+    public bool AvisoLlegadas { get; init; }
+}
 
 /// <summary>Instala, actualiza y desinstala el intermediario de WhatsApp en una cuenta de AWS (sustituible en las pruebas).</summary>
 public interface IIntermediarioWhatsApp
@@ -82,23 +93,29 @@ public sealed class IntermediarioWhatsAppAws : IIntermediarioWhatsApp
     /// <summary>El código de la función Lambda (Python 3.12).</summary>
     public static string CodigoFuncion => Recurso("lambda_function.py");
 
+    /// <summary>El código de la función del aviso de llegadas (entrega 6), en el mismo zip.</summary>
+    public static string CodigoLlegadas => Recurso("llegadas.py");
+
     /// <summary>Zip del código, con fecha fija para que el mismo código dé el mismo zip.</summary>
     internal static byte[] ZipCodigo()
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            var entrada = zip.CreateEntry("lambda_function.py", CompressionLevel.Optimal);
-            entrada.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-            using var w = entrada.Open();
-            w.Write(System.Text.Encoding.UTF8.GetBytes(CodigoFuncion));
+            foreach (var (nombre, codigo) in new[] { ("lambda_function.py", CodigoFuncion), ("llegadas.py", CodigoLlegadas) })
+            {
+                var entrada = zip.CreateEntry(nombre, CompressionLevel.Optimal);
+                entrada.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                using var w = entrada.Open();
+                w.Write(System.Text.Encoding.UTF8.GetBytes(codigo));
+            }
         }
         return ms.ToArray();
     }
 
     /// <summary>Clave del zip en el bucket: cambia con el código, así CloudFormation sabe que hay que actualizar la función.</summary>
     internal static string ClaveCodigo() =>
-        $"codigo/whatsapp-{Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(CodigoFuncion)))[..16].ToLowerInvariant()}.zip";
+        $"codigo/whatsapp-{Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(CodigoFuncion + "\n" + CodigoLlegadas)))[..16].ToLowerInvariant()}.zip";
 
     internal static List<Parameter> Parametros(DatosIntermediario d, string claveCodigo) =>
     [
@@ -107,6 +124,8 @@ public sealed class IntermediarioWhatsAppAws : IIntermediarioWhatsApp
         new() { ParameterKey = "SecretoApp", ParameterValue = d.SecretoApp },
         new() { ParameterKey = "TokenAcceso", ParameterValue = d.TokenAcceso },
         new() { ParameterKey = "VersionGraph", ParameterValue = ClienteWhatsApp.VersionGraph },
+        new() { ParameterKey = "TokenNuki", ParameterValue = d.TokenNuki ?? "" },
+        new() { ParameterKey = "IdNumero", ParameterValue = d.IdNumero ?? "" },
     ];
 
     // ------------------------------------------------------------------ instalar y actualizar
@@ -179,7 +198,7 @@ public sealed class IntermediarioWhatsAppAws : IIntermediarioWhatsApp
             if (url is null)
                 return Resultado<IntermediarioInstalado>.Fallo(new Error("WhatsApp.SinUrl", $"La pila {pila} se ha instalado, pero no da la URL del webhook.", Titulo,
                     "La función no se ha creado.", "Vuelve a pulsar «Instalar o actualizar en AWS»; si sigue igual, desinstálalo y vuelve a instalarlo."));
-            return Resultado<IntermediarioInstalado>.Correcto(new IntermediarioInstalado(_region, pila, bucket, url));
+            return Resultado<IntermediarioInstalado>.Correcto(new IntermediarioInstalado(_region, pila, bucket, url) { AvisoLlegadas = Salida(actual, "AvisoLlegadas") is not null });
         }
         catch (AmazonServiceException e)
         {

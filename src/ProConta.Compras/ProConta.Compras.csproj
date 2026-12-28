@@ -30,5 +30,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Integraciones\WhatsApp\Aws\lambda_function.py" LogicalName="ProConta.Compras.WhatsApp.lambda_function.py" />
     <EmbeddedResource Include="Integraciones\WhatsApp\Aws\plantilla.yaml" LogicalName="ProConta.Compras.WhatsApp.plantilla.yaml" />
+    <EmbeddedResource Include="Integraciones\WhatsApp\Aws\llegadas.py" LogicalName="ProConta.Compras.WhatsApp.llegadas.py" />
   </ItemGroup>
 </Project>
