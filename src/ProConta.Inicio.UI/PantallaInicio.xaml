@@ -238,30 +238,32 @@
         <DataTrigger Binding="{Binding TonoPlazo}" Value="Cerca"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
       </Style.Triggers>
     </Style>
-    <Style x:Key="Celda.Periodo" TargetType="Border">
+    <!-- Mes de la línea «Cierre mensual»: el color acompaña al icono y al tooltip, nunca va solo. Los estados son los de EstadoMes. -->
+    <Style x:Key="Celda.Mes" TargetType="Border">
       <Setter Property="CornerRadius" Value="5" />
-      <Setter Property="Height" Value="20" />
-      <Setter Property="Margin" Value="1" />
+      <Setter Property="Padding" Value="0,2,0,3" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Background" Value="{StaticResource Pincel.Linea2}" />
-      <Setter Property="ToolTipService.ShowDuration" Value="30000" />
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Estado}" Value="Hecho"><Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Incompleto"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="ConErrores"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Revisado"><Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="ListoParaRevisar"><Setter Property="Background" Value="{StaticResource Pincel.AzulSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Faltan"><Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="CambiadoTrasRevisar"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" /></DataTrigger>
       </Style.Triggers>
     </Style>
-    <Style x:Key="TextoCelda.Periodo" TargetType="TextBlock">
+    <Style x:Key="TextoCelda.Mes" TargetType="TextBlock">
       <Setter Property="FontSize" Value="{StaticResource Letra.Pequena}" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
-      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Estado}" Value="Hecho"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Incompleto"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="ConErrores"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Revisado"><Setter Property="Foreground" Value="{StaticResource Pincel.Verde}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="ListoParaRevisar"><Setter Property="Foreground" Value="{StaticResource Pincel.Azul}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Faltan"><Setter Property="Foreground" Value="{StaticResource Pincel.Rojo}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="CambiadoTrasRevisar"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Foreground" Value="{StaticResource Pincel.Ambar}" /></DataTrigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="Seccion.Salud" TargetType="TextBlock">
@@ -931,44 +933,37 @@
                     <Button Content="Reintentar" Command="{Binding ReintentarCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Vuelve a revisar la salud de la contabilidad" />
                   </StackPanel>
 
-                  <!-- Estado de los periodos -->
-                  <StackPanel Visibility="{Binding HayPeriodos, Converter={StaticResource Visible}}">
-                    <TextBlock Text="ESTADO DE LOS PERIODOS" Style="{StaticResource Seccion.Salud}" Margin="6,2,6,4" />
-                    <Grid Margin="6,0,6,0">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="112" />
-                        <ColumnDefinition Width="*" />
-                      </Grid.ColumnDefinitions>
-                      <ItemsControl Grid.Column="1" ItemsSource="{Binding Meses}" Focusable="False">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate><TextBlock Text="{Binding}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Apagado}" HorizontalAlignment="Center" /></DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Periodos}" Margin="6,0,6,2" Focusable="False">
+                  <!-- Cierre mensual: una línea con los 12 meses (pantalla-de-inicio 2026-12-28); cada mes abre Contabilidad › Cierre mensual en ese mes -->
+                  <StackPanel Visibility="{Binding HayCierre, Converter={StaticResource Visible}}">
+                    <DockPanel Margin="6,2,6,4">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding ResumenCierre}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Apagado}" VerticalAlignment="Bottom" />
+                      <TextBlock Text="CIERRE MENSUAL" Style="{StaticResource Seccion.Salud}" ToolTip="Estado de cada mes del ejercicio en Contabilidad › Cierre mensual. Pulsa un mes para abrir su lista." />
+                    </DockPanel>
+                    <TextBlock Text="Calculando el estado de los meses…" Visibility="{Binding CargandoCierre, Converter={StaticResource Visible}}" FontSize="{StaticResource Letra.Pequena}"
+                               Foreground="{StaticResource Pincel.Apagado}" Margin="6,0,6,2" />
+                    <TextBox Text="{Binding ErrorCierre, Mode=OneWay}" Visibility="{Binding ErrorCierre, Converter={StaticResource Visible}}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                             TextWrapping="Wrap" Foreground="{StaticResource Pincel.Rojo}" Margin="6,0,6,2" Padding="0" />
+                    <ItemsControl ItemsSource="{Binding MesesCierre}" Margin="6,0,6,2" Focusable="False" AutomationProperties.Name="Cierre mensual">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type local:FilaPeriodoVM}">
-                          <Grid Background="Transparent" ToolTip="{Binding Ayuda}">
-                            <Grid.InputBindings>
-                              <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding Abrir}" />
-                            </Grid.InputBindings>
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="112" />
-                              <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Nombre}" FontSize="{StaticResource Letra.Secundaria}" Foreground="{StaticResource Pincel.Texto2}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Celdas}" Focusable="False">
-                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type local:CeldaPeriodoVM}">
-                                  <Border Style="{StaticResource Celda.Periodo}" ToolTip="{Binding Ayuda}">
-                                    <TextBlock Text="{Binding Texto}" Style="{StaticResource TextoCelda.Periodo}" />
-                                  </Border>
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                          </Grid>
+                        <DataTemplate DataType="{x:Type local:MesInicioVM}">
+                          <Button Command="{Binding Abrir}" ToolTip="{Binding Ayuda}" ToolTipService.ShowOnDisabled="True" ToolTipService.ShowDuration="30000"
+                                  AutomationProperties.Name="{Binding Ayuda}" Height="Auto" MinHeight="0" Padding="0" Margin="1" Cursor="Hand">
+                            <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                <Border x:Name="Fondo" Style="{StaticResource Celda.Mes}">
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding Letra}" FontSize="{StaticResource Letra.Pequena}" Foreground="{StaticResource Pincel.Apagado}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding Icono}" Style="{StaticResource TextoCelda.Mes}" />
+                                  </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fondo" Property="BorderBrush" Value="{StaticResource Pincel.Acento}" /></Trigger>
+                                  <Trigger Property="IsEnabled" Value="False"><Setter Property="Cursor" Value="Arrow" /></Trigger>
+                                </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Button.Template>
+                          </Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>

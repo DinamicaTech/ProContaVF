@@ -82,6 +82,15 @@ public sealed record AccionesInicio(
     public Action<IReadOnlyList<string>, string>? RepasarEnMayor { get; init; }
     /// <summary>Menú contextual de una tarea de la agenda: marcarla como hecha, aplazarla, abrirla…</summary>
     public Func<ProConta.Tareas.Tarea, System.Windows.Controls.ContextMenu?>? MenuTarea { get; init; }
+    /// <summary>
+    /// Línea «Cierre mensual» de la salud (pantalla-de-inicio 2026-12-28, contabilidad/procesos/cierre-mensual entrega 2): calcula los 12 meses del
+    /// ejercicio de trabajo con la revisión de la Salud ya hecha, sin repetirla.
+    /// </summary>
+    public Func<InformeSalud, Task<ProConta.Inicio.CierreMensual.ListaCierreMensual>>? LeerCierreMensual { get; init; }
+    /// <summary>Si el operador puede abrir Contabilidad › Cierre mensual (permiso PROCESOS.CIERRE_MENSUAL).</summary>
+    public Func<Task<bool>>? PuedeCierreMensual { get; init; }
+    /// <summary>Abre Contabilidad › Cierre mensual con ese mes (1 a 12) elegido.</summary>
+    public Action<int>? AbrirCierreMensual { get; init; }
 }
 
 /// <summary>Lo que enseña la tarjeta «Revisiones de renta IPC/IRAV»: cuántas por avisar y una línea por cada una (cliente, revisión y plazo).</summary>
