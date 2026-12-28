@@ -185,3 +185,4 @@ Usar WhatsApp como segundo canal, además del correo, con un número por socieda
 - 2026-12-28 12:04 · answer: ¿Cómo quieres responder desde «Mensajes de la reserva…»? → Caja de respuesta con canal: abajo de la ventana, caja de texto y selector Avaibook/WhatsApp, por defecto el canal del último mensaje del huésped. Sin cambio de esquema.
 - 2026-12-28 12:05 · answer: ¿Hace falta confirmar antes de enviar a Avaibook? → A, sin confirmación, como en el chat de WhatsApp.
 - 2026-12-28 12:05 · answer: ¿La ventana se actualiza sola mientras está abierta? → A, sí, cada minuto.
+- 2026-12-28 12:38 · Validado, es ok.
