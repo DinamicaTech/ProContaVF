@@ -510,11 +510,11 @@ public static class MigracionesPlataforma
     {
         Descripciones =
         [
-            new("NukiTercerosWhatsApp", null, "Terceros que intervienen por WhatsApp en lo de Nuki de la sociedad, cada uno con su función (AVISO_LLEGADA: reciben el aviso de la primera entrada de cada huésped). Se eligen en Integraciones › «Nuki · Avisos por WhatsApp»."),
+            new("NukiTercerosWhatsApp", null, "Terceros que intervienen por WhatsApp en lo de Nuki de la sociedad, cada uno con su función (AVISO_LLEGADA: reciben el aviso de la primera entrada de cada huésped; AVISO_CERRADURA: el de batería baja o cerradura sin conexión). Se eligen en Integraciones › «Nuki · Avisos por WhatsApp»."),
             new("NukiTercerosWhatsApp", "IdNukiTerceroWhatsApp", "Identificador de la fila."),
             new("NukiTercerosWhatsApp", "IdSociedad", "Sociedad de las cerraduras."),
             new("NukiTercerosWhatsApp", "IdTercero", "Tercero (persona) al que se le escribe a su primer móvil activo con la casilla WhatsApp."),
-            new("NukiTercerosWhatsApp", "Funcion", "Para qué: AVISO_LLEGADA, recibe el aviso de la primera entrada de cada huésped (lo manda el intermediario de AWS, también con el programa cerrado)."),
+            new("NukiTercerosWhatsApp", "Funcion", "Para qué: AVISO_LLEGADA, recibe el aviso de la primera entrada de cada huésped; AVISO_CERRADURA, el de batería baja o cerradura sin conexión (los manda el intermediario de AWS, también con el programa cerrado)."),
             new("NukiTercerosWhatsApp", "Activo", "Desactivado, se conserva pero no se le escribe."),
             new("VentasPorFacturar", "AvisoLlegada", "Cuándo se avisó por WhatsApp de la primera entrada del huésped por Nuki; vacía si aún no ha entrado o no se ha avisado. Con ella no se avisa dos veces."),
         ],

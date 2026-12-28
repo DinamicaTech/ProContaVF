@@ -49,6 +49,11 @@ public sealed class LlegadasWhatsAppAccessTests : IDisposable
         }
     }
 
+    private const string PlantillaCerradura = """
+        {"name":"aviso_cerradura","language":"es","status":"APPROVED","category":"UTILITY","id":"402","components":[
+          {"type":"BODY","text":"Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}. Revísala cuando puedas."}]}
+        """;
+
     private const string PlantillaAviso = """
         {"name":"aviso_llegada","language":"es","status":"APPROVED","category":"UTILITY","id":"401","components":[
           {"type":"BODY","text":"Hola, {{1}}. {{2}} acaba de entrar por primera vez en {{3}} a las {{4}}. Reserva {{5}}, del {{6}} al {{7}}."}]}
@@ -66,13 +71,13 @@ public sealed class LlegadasWhatsAppAccessTests : IDisposable
             await s.EjecutarAsync("INSERT INTO ConexionesWhatsApp (IdSociedad, Activa, IdNumeroTelefono, IdCuentaWhatsApp, TokenProtegido, RegionAws, BucketAws) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 Sociedad, true, "1000001", "2000002", SecretoProtegido.Proteger("EAAprueba"), "eu-west-1", Bucket);
             await RepositorioWhatsApp.GuardarPlantillasAsync(s, Sociedad,
-                PlantillaWhatsApp.DeRespuesta($"{{\"data\":[{(aprobada ? PlantillaAviso : PlantillaAviso.Replace("APPROVED", "PENDING"))}]}}"), Hoy);
+                PlantillaWhatsApp.DeRespuesta($"{{\"data\":[{(aprobada ? PlantillaAviso : PlantillaAviso.Replace("APPROVED", "PENDING"))},{PlantillaCerradura}]}}"), Hoy);
             foreach (var (id, whatsApp) in new[] { (marta, true), (otro, true) })
                 await s.EjecutarAsync("INSERT INTO DatosContacto (IdTercero, Tipo, Etiqueta, Valor, Activo, EnvioFacturas, EnviosAdministrativos, WhatsApp) VALUES (?, 'TELEFONO', 'Móvil', ?, True, False, False, ?)",
                     id, id == marta ? "630 000 001" : "630 000 002", whatsApp);
             await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES (?, ?, 'AVISO_LLEGADA', True)", Sociedad, marta);
             await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES (?, ?, 'AVISO_LLEGADA', False)", Sociedad, otro);
-            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES (?, ?, 'COMANDOS', True)", Sociedad, otro);
+            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES (?, ?, 'AVISO_CERRADURA', True)", Sociedad, otro);
             await s.EjecutarAsync("INSERT INTO OrigenesVenta (IdSociedad, Codigo, Nombre, EsDirecta, Activo) VALUES (?, 'AIRBNB', 'Airbnb', False, True)", Sociedad);
             var o = Convert.ToInt32(await s.EscalarAsync("SELECT MAX(IdOrigenVenta) FROM OrigenesVenta"));
             await s.EjecutarAsync(
@@ -130,6 +135,11 @@ public sealed class LlegadasWhatsAppAccessTests : IDisposable
              primera.GetProperty("autorizacion").GetString()));
         // La estancia en UTC: del principio del día de entrada al final del de salida, en hora de Madrid (invierno, +1).
         Assert.Equal(("2026-12-27T23:00:00.000Z", "2027-01-01T22:59:59.999Z"), (primera.GetProperty("desdeUtc").GetString(), primera.GetProperty("hastaUtc").GetString()));
+
+        // Avisos de cerradura: la cerradura con el nombre del piso, a quien tiene AVISO_CERRADURA y la plantilla aprobada.
+        Assert.Equal(("111", "Piso sintético"), (p.GetProperty("cerraduras")[0].GetProperty("id").GetString(), p.GetProperty("cerraduras")[0].GetProperty("nombre").GetString()));
+        Assert.Equal("Pedro", Assert.Single(p.GetProperty("destinatariosCerradura").EnumerateArray()).GetProperty("nombre").GetString());
+        Assert.Equal("aviso_cerradura", Assert.Single(p.GetProperty("plantillasCerradura").EnumerateArray()).GetProperty("nombre").GetString());
 
         // Sin cambios no se vuelve a escribir.
         var escrituras = almacen.Escrituras;
@@ -195,5 +205,23 @@ public sealed class LlegadasWhatsAppAccessTests : IDisposable
         Assert.True((await servicio.RecogerAsync(Sociedad)).EsCorrecto);
         var m = Assert.Single(await servicio.MensajesDeTerceroAsync(Sociedad, marta));
         Assert.Equal((EstadoMensajeWhatsApp.Fallido, "Template name does not exist (HTTP 400)"), (m.Estado, m.Error));
+    }
+
+    [Fact]
+    public async Task Recoge_el_aviso_de_cerradura_al_historial_de_quien_lo_recibe()
+    {
+        var (bd, servicio, almacen, _, _, _) = await PrepararAsync();
+        var pedro = Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT IdTercero FROM NukiTercerosWhatsApp WHERE Funcion = 'AVISO_CERRADURA'")));
+        almacen.Ficheros["llegadas/avisos-cerradura/111-bateria-20261228150000-34630000002.json"] = $$"""
+            {"cerradura":"111","nombreCerradura":"Piso sintético","incidencia":"bateria","movil":"34630000002","idTercero":{{pedro}},"nombre":"Pedro",
+             "plantilla":"aviso_cerradura","idioma":"es","parametros":["Pedro","Piso sintético","batería baja de la cerradura (18 %)"],"wamid":"wamid.CERR",
+             "error":null,"fecha":"2026-12-28T15:00:05+00:00","desdeUtc":"2026-12-28T15:00:00.000Z"}
+            """;
+        Assert.True((await servicio.RecogerAsync(Sociedad)).EsCorrecto);
+        var m = Assert.Single(await servicio.MensajesDeTerceroAsync(Sociedad, pedro));
+        Assert.Equal(("wamid.CERR", LlegadasWhatsApp.TipoOrigenCerradura), (m.IdMeta, m.TipoOrigen));
+        Assert.NotNull(m.IdOrigen);
+        Assert.Equal("Hola, Pedro. Aviso de la cerradura de Piso sintético: batería baja de la cerradura (18 %). Revísala cuando puedas.", m.Texto);
+        Assert.DoesNotContain(almacen.Ficheros.Keys, k => k.StartsWith(LlegadasWhatsApp.PrefijoAvisosCerradura, StringComparison.Ordinal));
     }
 }

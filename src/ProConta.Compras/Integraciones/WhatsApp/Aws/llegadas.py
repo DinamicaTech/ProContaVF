@@ -12,6 +12,12 @@ En el bucket:
 - llegadas/avisados/<id>-<movil>.json   un aviso hecho (enviado, o fallido tras tres intentos): con el no se avisa dos veces.
 - llegadas/intentos/<id>-<movil>.json   los intentos fallidos de un aviso que aun se reintenta en la siguiente ejecucion.
 - llegadas/avisos/<id>-<movil>.json     lo enviado, para que el programa lo apunte en el historial y en la reserva (y lo borre).
+- llegadas/cerraduras/estado.json       avisos de cerradura: la ultima consulta y cada incidencia abierta con a quien ya se aviso.
+- llegadas/avisos-cerradura/<...>.json  lo enviado por una incidencia de cerradura, para el historial del programa (que lo borra).
+
+Avisos de cerradura (derived from integraciones/nuki/gestion-cerraduras, propietario 2026-12-28 10:32): cada 15 minutos lee el estado de
+las cerraduras (GET /smartlock, una llamada para todas) y avisa una vez por incidencia de bateria baja de la cerradura (batteryCritical o
+menos del 25 %), del teclado (keypadBatteryCritical) o de cerradura sin conexion mas de una hora; si se resuelve y vuelve, avisa otra vez.
 
 Variables de entorno (desde parametros NoEcho de la pila): ALMACEN, TOKEN_ACCESO (Meta), TOKEN_NUKI, ID_NUMERO, VERSION_GRAPH.
 """
@@ -32,6 +38,11 @@ API_NUKI = "https://api.nuki.io"
 MAXIMO_REGISTRO = 50
 PAGINAS_REGISTRO = 4
 INTENTOS = 3
+ESTADO_CERRADURAS = "llegadas/cerraduras/estado.json"
+AVISOS_CERRADURA = "llegadas/avisos-cerradura/"
+CADA_CERRADURAS = datetime.timedelta(minutes=15)
+SIN_CONEXION = datetime.timedelta(hours=1)
+BATERIA_MINIMA = 25
 
 _s3 = None
 
@@ -252,6 +263,16 @@ def procesar(entorno, almacen, ahora=None, llamar=pedir):
     config = almacen.leer(RESERVAS)
     if not config:
         return {"resumen": "sin lista de reservas"}
+    resumen = procesar_llegadas(entorno, almacen, config, ahora, llamar)
+    try:
+        resumen["cerraduras"] = procesar_cerraduras(entorno, almacen, config, ahora, llamar)
+    except (RuntimeError, ValueError, OSError) as error:
+        resumen["cerraduras"] = {"errores": [str(error)]}
+    return resumen
+
+
+def procesar_llegadas(entorno, almacen, config, ahora, llamar=pedir):
+    """El aviso de la primera entrada de cada reserva."""
     plantilla = config.get("plantilla")
     if not plantilla or not plantilla.get("nombre") or not plantilla.get("idioma"):
         return {"resumen": "sin plantilla aprobada"}
@@ -293,6 +314,124 @@ def procesar(entorno, almacen, ahora=None, llamar=pedir):
                 "fecha": ahora.isoformat(), "llegadaUtc": fecha_api(fecha_uso), "hora": hora,
             })
             resumen["enviados" if wamid else "fallidos"] += 1
+    return resumen
+
+
+# ------------------------------------------------------------------ cerraduras
+
+
+def idioma_movil(movil):
+    return "es" if str(movil or "").startswith("34") else "en"
+
+
+def plantilla_para(plantillas, movil):
+    """La plantilla aprobada en el idioma del movil (espanol si es +34; si no, ingles) o, si no la hay, la otra."""
+    idioma = idioma_movil(movil)
+    validas = [p for p in plantillas or [] if p.get("nombre") and p.get("idioma")]
+    return next((p for p in validas if str(p["idioma"]).split("_")[0] == idioma), validas[0] if validas else None)
+
+
+def incidencias(estado_nuki):
+    """Las incidencias activas de una cerradura segun Nuki: {clave: datos} con 'bateria', 'teclado' y 'conexion'."""
+    estado = estado_nuki.get("state") or {}
+    salida = {}
+    carga = estado.get("batteryCharge")
+    try:
+        carga = int(carga) if carga is not None else None
+    except (TypeError, ValueError):
+        carga = None
+    if estado.get("batteryCritical") or (carga is not None and carga < BATERIA_MINIMA):
+        salida["bateria"] = {"carga": carga}
+    if estado.get("keypadBatteryCritical"):
+        salida["teclado"] = {}
+    if str(estado_nuki.get("serverState")) == "4":
+        salida["conexion"] = {}
+    return salida
+
+
+def texto_incidencia(clave, datos, desde, idioma):
+    if clave == "bateria":
+        carga = datos.get("carga")
+        if idioma == "es":
+            return "batería baja de la cerradura" + (f" ({carga} %)" if carga is not None else "")
+        return "low lock battery" + (f" ({carga}%)" if carga is not None else "")
+    if clave == "teclado":
+        return "batería baja del teclado" if idioma == "es" else "low keypad battery"
+    local = a_madrid(desde)
+    if idioma == "es":
+        return f"sin conexión desde las {local:%H:%M} del {local:%d/%m/%Y}"
+    return f"offline since {local:%H:%M} on {local:%d/%m/%Y}"
+
+
+def estado_cerraduras(token, llamar=pedir):
+    estado, texto = llamar("GET", f"{API_NUKI}/smartlock", token)
+    if estado != 200:
+        raise RuntimeError(f"Nuki ha contestado {estado} al leer las cerraduras: {texto[:300]}")
+    lista = json.loads(texto or "[]")
+    return {str(c.get("smartlockId")): c for c in lista if isinstance(c, dict) and c.get("smartlockId") is not None} if isinstance(lista, list) else {}
+
+
+def procesar_cerraduras(entorno, almacen, config, ahora, llamar=pedir):
+    """Avisos de bateria baja y de cerradura sin conexion, cada 15 minutos, una vez por incidencia y destinatario."""
+    cerraduras = config.get("cerraduras") or []
+    destinatarios = config.get("destinatariosCerradura") or []
+    plantillas = config.get("plantillasCerradura") or []
+    token_nuki, token_meta = entorno.get("TOKEN_NUKI"), entorno.get("TOKEN_ACCESO")
+    id_numero = config.get("idNumero") or entorno.get("ID_NUMERO")
+    if not cerraduras or not destinatarios or not plantillas or not token_nuki or not token_meta or not id_numero:
+        return {"resumen": "sin cerraduras, destinatarios, plantilla o tokens"}
+    guardado = almacen.leer(ESTADO_CERRADURAS) or {}
+    ultima = leer_fecha(guardado.get("ultimaConsulta"))
+    if ultima and ahora - ultima < CADA_CERRADURAS:
+        return {"resumen": "consultadas hace menos de 15 minutos"}
+    version = entorno.get("VERSION_GRAPH") or "v23.0"
+    nuki = estado_cerraduras(token_nuki, llamar)
+    abiertas = guardado.get("cerraduras") or {}
+    nuevas, resumen = {}, {"incidencias": 0, "enviados": 0, "fallidos": 0, "errores": []}
+    for c in cerraduras:
+        id_ = str(c.get("id"))
+        if id_ not in nuki:
+            # Si Nuki no la devuelve, se conserva lo que se sabia (no se resuelve ni se avisa).
+            if id_ in abiertas:
+                nuevas[id_] = abiertas[id_]
+            continue
+        anteriores = abiertas.get(id_) or {}
+        actuales = {}
+        for clave, datos in incidencias(nuki[id_]).items():
+            previa = anteriores.get(clave) or {}
+            inc = {"desde": previa.get("desde") or ahora.isoformat(), "avisados": list(previa.get("avisados") or []),
+                   "intentos": dict(previa.get("intentos") or {}), "datos": datos}
+            actuales[clave] = inc
+            desde = leer_fecha(inc["desde"]) or ahora
+            if clave == "conexion" and ahora - desde < SIN_CONEXION:
+                continue
+            resumen["incidencias"] += 1
+            for d in destinatarios:
+                movil = str(d.get("movil") or "")
+                if not movil or movil in inc["avisados"]:
+                    continue
+                plantilla = plantilla_para(plantillas, movil)
+                if not plantilla:
+                    continue
+                idioma = str(plantilla["idioma"]).split("_")[0]
+                valores = [texto_parametro(d.get("nombre")), texto_parametro(c.get("nombre")), texto_parametro(texto_incidencia(clave, datos, desde, idioma))]
+                wamid, error = enviar_plantilla(token_meta, id_numero, version, movil, plantilla, valores, llamar)
+                intentos = int(inc["intentos"].get(movil) or 0) + 1
+                if wamid is None and intentos < INTENTOS:
+                    inc["intentos"][movil] = intentos
+                    resumen["errores"].append(error)
+                    continue
+                inc["avisados"].append(movil)
+                inc["intentos"].pop(movil, None)
+                almacen.guardar(f"{AVISOS_CERRADURA}{nombre_seguro(id_)}-{clave}-{desde:%Y%m%d%H%M%S}-{nombre_seguro(movil)}.json", {
+                    "cerradura": id_, "nombreCerradura": c.get("nombre"), "incidencia": clave, "movil": movil, "idTercero": d.get("idTercero"),
+                    "nombre": d.get("nombre"), "plantilla": plantilla["nombre"], "idioma": plantilla["idioma"], "parametros": valores,
+                    "wamid": wamid, "error": error, "fecha": ahora.isoformat(), "desdeUtc": fecha_api(desde),
+                })
+                resumen["enviados" if wamid else "fallidos"] += 1
+        if actuales:
+            nuevas[id_] = actuales
+    almacen.guardar(ESTADO_CERRADURAS, {"ultimaConsulta": ahora.isoformat(), "cerraduras": nuevas})
     return resumen
 
 

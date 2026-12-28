@@ -79,6 +79,10 @@ Resources:
             Status: Enabled
             Prefix: llegadas/intentos/
             ExpirationInDays: 30
+          - Id: avisos-cerradura-90-dias
+            Status: Enabled
+            Prefix: llegadas/avisos-cerradura/
+            ExpirationInDays: 90
       Tags:
         - Key: proconta
           Value: whatsapp
@@ -133,6 +137,8 @@ Resources:
                   - !Sub "${Almacen.Arn}/llegadas/avisados/*"
                   - !Sub "${Almacen.Arn}/llegadas/avisos/*"
                   - !Sub "${Almacen.Arn}/llegadas/intentos/*"
+                  - !Sub "${Almacen.Arn}/llegadas/cerraduras/*"
+                  - !Sub "${Almacen.Arn}/llegadas/avisos-cerradura/*"
               - Effect: Allow
                 Action: s3:GetObject
                 Resource: !Sub "${Almacen.Arn}/llegadas/*"
@@ -236,7 +242,7 @@ Resources:
     Condition: TieneLlegadas
     Properties:
       Name: !Sub "${AWS::StackName}-llegadas"
-      Description: ProContaVF - aviso de llegadas cada 2 minutos
+      Description: ProContaVF - aviso de llegadas cada 2 minutos y de cerraduras cada 15
       ScheduleExpression: rate(2 minutes)
       State: ENABLED
       Targets:

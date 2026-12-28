@@ -214,10 +214,12 @@ public sealed class ProveedorCerradurasNuki : ProveedorTablaAccess
 public static class FuncionesTercerosNuki
 {
     public const string AvisoLlegada = "AVISO_LLEGADA";
+    public const string AvisoCerradura = "AVISO_CERRADURA";
 
     public static IReadOnlyList<OpcionCampo> Opciones { get; } =
     [
         new(AvisoLlegada, "Aviso de llegada"),
+        new(AvisoCerradura, "Aviso de cerradura"),
     ];
 }
 
@@ -255,6 +257,7 @@ public sealed class ProveedorTercerosWhatsAppNuki : ProveedorTablaAccess
             Ayuda = "A quién se le escribe: a su primer móvil activo con la casilla WhatsApp de su ficha. Sin esa casilla no recibe nada." },
         new("Funcion", "Función", TipoCampo.Lista) { Obligatorio = true, Opciones = FuncionesTercerosNuki.Opciones, Ancho = "m",
             Ayuda = "Aviso de llegada: un WhatsApp (plantilla aviso_llegada) la primera vez que un huésped usa su código de Nuki, a cualquier hora y con el programa cerrado. " +
+                    "Aviso de cerradura: un WhatsApp (plantilla aviso_cerradura) cuando una cerradura o su teclado tienen la batería baja o la cerradura lleva más de una hora sin conexión (se mira cada 15 minutos; una vez por incidencia). " +
                     "Hace falta el intermediario de AWS instalado con la conexión de Nuki activa (ficha «WhatsApp», «Instalar o actualizar en AWS»)." },
         new("Activo", "Activo", TipoCampo.Logico) { Ayuda = "Desactivado, se conserva pero no se le escribe." },
     ];

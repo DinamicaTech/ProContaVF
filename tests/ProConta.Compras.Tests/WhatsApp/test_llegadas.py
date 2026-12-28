@@ -188,5 +188,94 @@ class PruebasLlegadas(unittest.TestCase):
         self.assertEqual(ll.clave_avisado({"id": 5}, {"movil": "34 630/1"}), "llegadas/avisados/5-34_630_1.json")
 
 
+def config_cerraduras(destinatarios=None):
+    c = config(reservas=[])
+    c["cerraduras"] = [{"id": "999", "nombre": "Castelldefels 133 B1"}, {"id": "998", "nombre": "Piso dos"}]
+    c["destinatariosCerradura"] = destinatarios if destinatarios is not None else [
+        {"idTercero": 7, "nombre": "Marta", "movil": "34630000001"}, {"idTercero": 9, "nombre": "Ann", "movil": "447700900123"}]
+    c["plantillasCerradura"] = [{"nombre": "aviso_cerradura", "idioma": "es"}, {"nombre": "aviso_cerradura", "idioma": "en"}]
+    return c
+
+
+class NukiCerraduras(Llamadas):
+    def __init__(self, cerraduras, meta=(200, {"messages": [{"id": "wamid.C"}]})):
+        super().__init__(meta=meta)
+        self.cerraduras = cerraduras
+
+    def __call__(self, metodo, url, token, cuerpo=None, tiempo=20):
+        if url == ll.API_NUKI + "/smartlock":
+            self.peticiones.append((metodo, url, token, cuerpo))
+            return 200, json.dumps(self.cerraduras)
+        return super().__call__(metodo, url, token, cuerpo, tiempo)
+
+
+def cerradura(id_, critica=False, carga=80, teclado=False, servidor=0):
+    return {"smartlockId": int(id_), "name": "X", "serverState": servidor,
+            "state": {"batteryCritical": critica, "batteryCharge": carga, "keypadBatteryCritical": teclado}}
+
+
+class PruebasCerraduras(unittest.TestCase):
+    def test_bateria_baja_avisa_una_vez_en_el_idioma_de_cada_movil_y_otra_si_vuelve(self):
+        almacen = Almacen({ll.RESERVAS: config_cerraduras()})
+        nuki = NukiCerraduras([cerradura(999, carga=18), cerradura(998), cerradura(555, critica=True)])
+        r = ll.procesar(ENTORNO, almacen, AHORA, nuki)["cerraduras"]
+        self.assertEqual((r["incidencias"], r["enviados"]), (1, 2))
+        envios = nuki.envios()
+        self.assertEqual([e[3]["template"]["language"]["code"] for e in envios], ["es", "en"])
+        self.assertEqual([p["text"] for p in envios[0][3]["template"]["components"][0]["parameters"]],
+                         ["Marta", "Castelldefels 133 B1", "batería baja de la cerradura (18 %)"])
+        self.assertEqual(envios[1][3]["template"]["components"][0]["parameters"][2]["text"], "low lock battery (18%)")
+        avisos = [k for k in almacen.ficheros if k.startswith(ll.AVISOS_CERRADURA)]
+        self.assertEqual(len(avisos), 2)
+        self.assertEqual(almacen.ficheros[sorted(avisos)[0]]["incidencia"], "bateria")
+        # Antes de 15 minutos no se vuelve a consultar Nuki; despues, la misma incidencia no se repite.
+        nuki.peticiones.clear()
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=10), nuki)
+        self.assertEqual(nuki.peticiones, [])
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=16), nuki)
+        self.assertEqual(nuki.envios(), [])
+        # Se cambia la bateria (resuelta) y vuelve a bajar: aviso nuevo.
+        nuki.cerraduras = [cerradura(999, carga=90), cerradura(998)]
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=32), nuki)
+        self.assertEqual(almacen.ficheros[ll.ESTADO_CERRADURAS]["cerraduras"], {})
+        nuki.cerraduras = [cerradura(999, critica=True, carga=None), cerradura(998)]
+        nuki.peticiones.clear()
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=48), nuki)
+        self.assertEqual(len(nuki.envios()), 2)
+        self.assertEqual(nuki.envios()[0][3]["template"]["components"][0]["parameters"][2]["text"], "batería baja de la cerradura")
+
+    def test_sin_conexion_solo_avisa_pasada_una_hora_y_el_teclado_aparte(self):
+        almacen = Almacen({ll.RESERVAS: config_cerraduras(destinatarios=[{"idTercero": 7, "nombre": "Marta", "movil": "34630000001"}])})
+        nuki = NukiCerraduras([cerradura(999, servidor=4), cerradura(998, teclado=True)])
+        r = ll.procesar(ENTORNO, almacen, AHORA, nuki)["cerraduras"]
+        self.assertEqual(r["enviados"], 1)
+        self.assertEqual(nuki.envios()[0][3]["template"]["components"][0]["parameters"][2]["text"], "batería baja del teclado")
+        nuki.peticiones.clear()
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=45), nuki)
+        self.assertEqual(nuki.envios(), [])
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=61), nuki)
+        self.assertEqual([p["text"] for p in nuki.envios()[0][3]["template"]["components"][0]["parameters"]],
+                         ["Marta", "Castelldefels 133 B1", "sin conexión desde las 16:00 del 28/12/2026"])
+
+    def test_si_meta_falla_reintenta_y_despues_queda_fallido(self):
+        almacen = Almacen({ll.RESERVAS: config_cerraduras(destinatarios=[{"idTercero": 7, "nombre": "Marta", "movil": "34630000001"}])})
+        nuki = NukiCerraduras([cerradura(999, critica=True)], meta=(400, {"error": {"message": "Template name does not exist"}}))
+        for i in range(ll.INTENTOS):
+            ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=16 * i), nuki)
+        avisos = [v for k, v in almacen.ficheros.items() if k.startswith(ll.AVISOS_CERRADURA)]
+        self.assertEqual(len(avisos), 1)
+        self.assertIsNone(avisos[0]["wamid"])
+        self.assertEqual(len(nuki.envios()), ll.INTENTOS)
+        ll.procesar(ENTORNO, almacen, AHORA + datetime.timedelta(minutes=64), nuki)
+        self.assertEqual(len(nuki.envios()), ll.INTENTOS)
+
+    def test_sin_plantilla_o_destinatarios_de_cerradura_no_llama_a_nuki(self):
+        c = config_cerraduras()
+        c["plantillasCerradura"] = []
+        nuki = NukiCerraduras([cerradura(999, critica=True)])
+        ll.procesar(ENTORNO, Almacen({ll.RESERVAS: c}), AHORA, nuki)
+        self.assertEqual(nuki.peticiones, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -439,6 +439,22 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
             if (aplicados.Count > 0) await s3.BorrarAsync(bucket, aplicados, ct);
             avisos.RemoveAll(x => !aplicados.Contains(x.Clave));
         }
+        // Avisos de cerradura (batería baja, sin conexión): al historial de quien los recibe, y se borran del bucket.
+        var deCerradura = new List<(string Clave, AvisoCerraduraEnviado Aviso)>();
+        foreach (var clave in (await s3.ListarAsync(bucket, LlegadasWhatsApp.PrefijoAvisosCerradura, ct)).Where(k => k.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+            if (LlegadasWhatsApp.LeerAvisoCerradura(await s3.LeerAsync(bucket, clave, ct)) is { } a) deCerradura.Add((clave, a));
+        if (deCerradura.Count > 0)
+        {
+            await bd.EnTransaccionAsync(async s =>
+            {
+                var plantillas = await RepositorioWhatsApp.PlantillasAsync(s, c.IdSociedad);
+                foreach (var (_, a) in deCerradura.OrderBy(x => x.Aviso.Fecha))
+                    await LlegadasWhatsApp.AplicarAsync(s, c.IdSociedad, a,
+                        plantillas.FirstOrDefault(p => string.Equals(p.Nombre, a.Plantilla, StringComparison.OrdinalIgnoreCase) && p.Idioma == a.Idioma));
+                return 0;
+            });
+            await s3.BorrarAsync(bucket, deCerradura.Select(x => x.Clave).ToList(), ct);
+        }
         var publicacion = LlegadasWhatsApp.Serializar(await bd.EjecutarAsync(s => LlegadasWhatsApp.PublicacionAsync(s, c.IdSociedad, c.IdNumero, ahora)));
         if (!Publicado.TryGetValue(bucket, out var antes) || antes != publicacion)
         {
