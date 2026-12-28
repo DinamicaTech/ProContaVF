@@ -8,11 +8,11 @@ threads:
 ## Summary
 Idea en debate, sin programar: mejorar los mensajes que reciben los huéspedes de los pisos turísticos desde que reservan hasta que se van. Hoy son siete mensajes, largos, en dos idiomas a la vez, con peticiones repetidas y alguna contradicción (cuándo se paga la tasa).
 Tres frentes: 1) los textos y su reparto en el tiempo (propuesta de partida: cinco mensajes cortos más el de salida, cada uno con lo que el huésped necesita en ese momento, y lo vital para entrar siempre dentro del mensaje); 2) quién los envía: Avaibook con sus mensajes automáticos, como hasta ahora, o ProContaVF, que puede no estar operativo; 3) una guía pública por piso en easybookspain.com con lo que no cabe en un mensaje (vídeos, fotos, parking, normas, alrededores), alineada con la web de contenidos.
-Decidido con el propietario (2026-12-28): reparto de envíos (Avaibook envía lo fijo por piso; ProContaVF solo el código de Nuki, el enlace de la tasa y el recordatorio de «¿cuántos sois?»); idioma del huésped si se puede y, si no, inglés y español en el mismo mensaje con el inglés primero; la tasa se paga en el check-in; no se pide la foto del documento; guía pública por piso en easybookspain.com, sin códigos ni wifi, en los cinco idiomas de la web de reservas.
-Hay una primera versión de los textos en español (apartado «Propuesta de textos»), pendiente de la revisión del propietario y de tres preguntas abiertas; el inglés se escribe cuando el contenido esté aprobado.
+Decidido con el propietario (2026-12-28): reparto de envíos (Avaibook envía lo fijo por piso; ProContaVF solo el código de Nuki, el enlace de la tasa y el recordatorio de «¿cuántos sois?»); un idioma por huésped en los mensajes de Avaibook, que admite una plantilla en 9 idiomas (en los de ProContaVF, que no conoce el idioma, inglés y español con el inglés primero); la tasa se paga en el check-in, con el enlace de cobro para quien quiera dejarla pagada antes; el wifi va en el mensaje de acceso; no se pide la foto del documento; guía pública por piso en easybookspain.com, sin códigos ni wifi, en los cinco idiomas de la web de reservas.
+Hay una primera versión de los textos en español (apartado «Propuesta de textos»), pendiente de la revisión del propietario; los demás idiomas se escriben cuando el contenido esté aprobado.
 
-## Propuesta de textos (v1, 2026-12-28)
-Texto plano, sin HTML ni emojis (Avaibook los rompe); «▶» y rayas como únicos adornos. Entre corchetes, lo que cambia en cada reserva o piso. En cada mensaje va primero el inglés y debajo el español mientras no se sepa el idioma del huésped. Quien envía: A = automático de Avaibook, P = ProContaVF.
+## Propuesta de textos (v2, 2026-12-28)
+Texto plano, sin HTML ni emojis (Avaibook los rompe); «▶» y rayas como únicos adornos. Entre corchetes, lo que cambia en cada reserva o piso. Los mensajes de Avaibook (A) se escriben una vez por idioma en su plantilla y el huésped recibe solo el suyo; los de ProContaVF (P) llevan el inglés y debajo el español. Quien envía: A = automático de Avaibook, P = ProContaVF.
 
 **1 · Al reservar (A)**
 ```
@@ -64,7 +64,7 @@ Si aún no lo has hecho, completa el Fast Check-in que te enviamos: es obligator
 
 ▶ TASA TURÍSTICA
 No está incluida en la reserva y se paga en el check-in.
-[texto según la respuesta a la pregunta del enlace de cobro]
+Si prefieres dejarla pagada antes de llegar, recibirás un enlace para pagarla con tarjeta o PayPal.
 
 ▶ GUÍA DEL PISO
 Cómo llegar, vídeos del acceso y del parking, y todo lo del piso:
@@ -98,6 +98,11 @@ En el mueble del comedor están la llave del recinto y el mando del parking.
 Recoge antes el mando dentro del piso. [cómo aparcar, en una línea]
 En nuestra calle solo aparcan residentes; en las calles cercanas hay zona verde.
 
+▶ WIFI
+Red: [red]
+Contraseña: [contraseña]
+Llega hasta la puerta del piso, por si te quedas sin datos al entrar.
+
 ▶ SI NECESITAS AYUDA
 Marta: [teléfono], hasta las 23:00 h
 
@@ -115,7 +120,9 @@ Vale desde las [hora] del [fecha] hasta las [hora] del [fecha].
 ```
 Bienvenidos. Esperamos que ya estéis instalados.
 
-[▶ WIFI: red y contraseña, según la respuesta a su pregunta]
+▶ WIFI
+Red: [red]
+Contraseña: [contraseña]
 
 ▶ NORMAS BÁSICAS
 - No se fuma dentro del piso; en el balcón sí.
@@ -163,6 +170,8 @@ Marta
 - 2026-12-28 10:50 · Respuestas del propietario (10:40): envío repartido (Avaibook lo fijo; ProContaVF el código de Nuki, el enlace de la tasa y el recordatorio de «¿cuántos sois?» cuando la reserva no tiene personas); idioma del huésped si se tiene y, si no, inglés y español en el mismo mensaje con el inglés primero; la tasa se paga en el check-in; se deja de pedir la foto del documento y queda el Fast Check-in; guía pública por piso en easybookspain.com sin códigos ni wifi, en español, inglés, alemán, francés e italiano. Sustituye a la postura de partida del hilo en la tasa (proponía pagar antes de llegar) y en los idiomas de la guía (proponía dos).
 - 2026-12-28 10:50 · Idioma del huésped, comprobado en la especificación del API de Avaibook (Owner API 1.0, leída el 2026-12-28 sin token ni llamadas): la reserva que se lee no trae el idioma; `travellerLanguage` (Spanish, English, Catalan, German, French, Italian, Portuguese, Dutch, Russian) solo existe al crear una reserva. ProContaVF no lo tiene, salvo aproximarlo por el prefijo del móvil, como ya hace WhatsApp (+34 español, el resto inglés). Para los mensajes que envía Avaibook, depende de si su panel deja un texto por idioma: lo tiene que mirar el propietario. Mientras tanto, inglés y español en el mismo mensaje.
 - 2026-12-28 10:50 · Primera versión de los textos en español, en el apartado «Propuesta de textos»: seis mensajes (reserva, registro, preparación, acceso, bienvenida, salida) más el recordatorio de personas y el del código. El mensaje de acceso no lleva el código de Nuki, que sale aparte desde ProContaVF; lleva todo lo demás para entrar sin conexión. Sin datos reales en el repositorio: dirección, códigos y teléfonos van entre corchetes.
+- 2026-12-28 11:00 · Respuestas del propietario (10:54): el mensaje de dos días antes ofrece el enlace de cobro de la tasa a quien quiera dejarla pagada, aunque la tasa se paga en el check-in; el wifi va en los mensajes y además antes de entrar, en el de acceso, por si el huésped se queda bloqueado en la puerta (se repite en el de bienvenida). Textos pasados a v2.
+- 2026-12-28 11:00 · Idioma en Avaibook, comprobado por el propietario en su panel (captura de «Nueva plantilla»): cada plantilla de mensaje automático tiene una pestaña por idioma, nueve en total (español, inglés, italiano, portugués, catalán, francés, alemán, neerlandés y ruso), con asunto y descripción propios, así que los mensajes que envía Avaibook van en un solo idioma, el del huésped. Sustituye en eso a «inglés y español en el mismo mensaje» del 2026-12-28 10:50, que queda solo para los mensajes de ProContaVF. La plantilla tiene además destinatarios con parámetros automáticos (botón «#»), un editor con formato y código HTML, y adjunto en PDF de hasta 3 MB; según lo que ha visto el propietario, el HTML no llega formateado al gestor de correo del huésped y el adjunto tampoco llega, por lo que se mantiene el texto plano y no se cuenta con adjuntos. Sin comprobar: qué idioma recibe un huésped cuyo idioma está vacío en la plantilla.
 
 ## Requirements
 - 2026-12-28 10:20 · idea: Mejorar los mensajes que enviamos a los huéspedes de los pisos turísticos: reorganizarlos para que sean más digeribles, decidir si se configuran en Avaibook para su envío automático (como hasta ahora) o los envía ProContaVF, que tiene el riesgo de no poder estar operativo, y alinearlo con alimentar easybookspain.com con información común para los viajeros.
@@ -184,6 +193,11 @@ Marta
 - 2026-12-28 10:40 · answer: ¿Dónde vive la guía del piso? → a) Página pública por piso en easybookspain.com, sin códigos ni wifi.
 - 2026-12-28 10:40 · answer: ¿En qué idiomas se escribe la guía? → b) Los cinco de la web de reservas (español, inglés, alemán, francés e italiano).
 - 2026-12-28 10:40 · answer: ¿«¿Cuántos sois?» como recordatorio automático? → a) Sí, desde ProContaVF, solo si la reserva no tiene las personas apuntadas.
-- 2026-12-28 10:50 · question: La tasa «en el check-in»: ¿el mensaje de preparación de la llegada sigue ofreciendo el enlace de cobro para quien quiera dejarla pagada antes? a) Sí: «se paga a la llegada; si prefieres dejarla pagada, usa el enlace que recibirás» (recomendada: el enlace ya se envía solo y ahorra el cobro en mano). b) No: los mensajes solo dicen que se paga en el check-in y el enlace se manda después de entrar.
-- 2026-12-28 10:50 · question: ¿Puedes mirar en el panel de Avaibook si los mensajes automáticos dejan poner un texto distinto por idioma del huésped? a) Sí deja: un idioma por huésped. b) No deja: inglés y español en el mismo mensaje, primero el inglés (lo que se hará mientras no se sepa).
-- 2026-12-28 10:50 · question: ¿Se añade la contraseña del wifi al mensaje de bienvenida (después de entrar)? a) Sí (recomendada: va por el chat privado de la reserva, no por la web pública). b) No, solo en un cartel dentro del piso.
+- 2026-12-28 10:50 · [answered 2026-12-28 10:54] question: La tasa «en el check-in»: ¿el mensaje de preparación de la llegada sigue ofreciendo el enlace de cobro para quien quiera dejarla pagada antes? a) Sí: «se paga a la llegada; si prefieres dejarla pagada, usa el enlace que recibirás» (recomendada: el enlace ya se envía solo y ahorra el cobro en mano). b) No: los mensajes solo dicen que se paga en el check-in y el enlace se manda después de entrar.
+- 2026-12-28 10:50 · [answered 2026-12-28 10:54] question: ¿Puedes mirar en el panel de Avaibook si los mensajes automáticos dejan poner un texto distinto por idioma del huésped? a) Sí deja: un idioma por huésped. b) No deja: inglés y español en el mismo mensaje, primero el inglés (lo que se hará mientras no se sepa).
+- 2026-12-28 10:50 · [answered 2026-12-28 10:54] question: ¿Se añade la contraseña del wifi al mensaje de bienvenida (después de entrar)? a) Sí (recomendada: va por el chat privado de la reserva, no por la web pública). b) No, solo en un cartel dentro del piso.
+- 2026-12-28 10:54 · answer: ¿El mensaje de preparación de la llegada sigue ofreciendo el enlace de cobro? → Ok, sí.
+- 2026-12-28 10:54 · answer: ¿El panel de Avaibook deja un texto por idioma del huésped? → Sí, admite mensajes en 9 idiomas.
+- 2026-12-28 10:54 · answer: ¿Se añade el wifi al mensaje de bienvenida? → Sí, de hecho es bueno que tengan la clave Wifi antes de entrar por si se quedan bloqueados en la puerta.
+- 2026-12-28 10:54 · En el editor veo que se pueden adjuntar ficheros y parece que se puede trabajar con código HTML, pero por lo que he visto, no lo formatean para que el gestor de correo lo interprete como HTML ni tampoco llega el adjunto
+- 2026-12-28 11:00 · question: ¿En qué idiomas se escriben las plantillas de Avaibook? a) Los cinco de la guía: español, inglés, alemán, francés e italiano (recomendada). b) Los nueve que admite. c) Solo español e inglés.
