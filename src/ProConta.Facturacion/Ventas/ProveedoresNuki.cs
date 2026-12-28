@@ -215,11 +215,17 @@ public static class FuncionesTercerosNuki
 {
     public const string AvisoLlegada = "AVISO_LLEGADA";
     public const string AvisoCerradura = "AVISO_CERRADURA";
+    /// <summary>Recibe el aviso del cierre de las reservas del día (integraciones/avaibook).</summary>
+    public const string AvisoCierre = "AVISO_CIERRE";
+    /// <summary>Puede mandar comandos por WhatsApp, como «bloquea» (integraciones/avaibook).</summary>
+    public const string Comandos = "COMANDOS";
 
     public static IReadOnlyList<OpcionCampo> Opciones { get; } =
     [
         new(AvisoLlegada, "Aviso de llegada"),
         new(AvisoCerradura, "Aviso de cerradura"),
+        new(AvisoCierre, "Aviso del cierre de reservas"),
+        new(Comandos, "Comandos por WhatsApp («bloquea»)"),
     ];
 }
 
@@ -233,13 +239,13 @@ public sealed class ProveedorTercerosWhatsAppNuki : ProveedorTablaAccess
     private IReadOnlyList<OpcionCampo> _terceros = [];
 
     public ProveedorTercerosWhatsAppNuki(IBaseDatos bd) : base(bd, "tercerosnukiwhatsapp", "Nuki · Avisos por WhatsApp", "Integraciones",
-        "Quién recibe por WhatsApp los avisos de Nuki (por ejemplo, la primera entrada de cada huésped), a su primer móvil activo con la casilla WhatsApp.",
+        "Quién recibe por WhatsApp los avisos de Nuki y del cierre de reservas (por ejemplo, la primera entrada de cada huésped) y quién puede mandar comandos como «bloquea», por su primer móvil activo con la casilla WhatsApp.",
         AmbitoMantenimiento.Sociedad, "destinatario", "NukiTercerosWhatsApp", "IdNukiTerceroWhatsApp", ClaveNueva.Autonumerica, [], [])
     {
         _bd = bd;
         ColumnaAmbito = "IdSociedad";
         Orden = "Funcion, IdTercero";
-        Alias = ["nuki", "whatsapp", "aviso de llegada", "llegadas", "primera entrada", "marta", "operadora"];
+        Alias = ["nuki", "whatsapp", "aviso de llegada", "llegadas", "primera entrada", "marta", "operadora", "bloquea", "comandos", "cierre de reservas"];
         Titular = r => r["IdTercero"] is { } id ? _terceros.FirstOrDefault(o => Equals(o.Valor, Convert.ToInt32(id, CultureInfo.InvariantCulture)))?.Texto ?? $"Tercero {id}" : "Nuevo destinatario";
         Subtitular = r => FuncionesTercerosNuki.Opciones.FirstOrDefault(o => Equals(o.Valor, r.Texto("Funcion")))?.Texto;
         AntesDeGuardar = async (s, r, c) =>
@@ -258,6 +264,8 @@ public sealed class ProveedorTercerosWhatsAppNuki : ProveedorTablaAccess
         new("Funcion", "Función", TipoCampo.Lista) { Obligatorio = true, Opciones = FuncionesTercerosNuki.Opciones, Ancho = "m",
             Ayuda = "Aviso de llegada: un WhatsApp (plantilla aviso_llegada) la primera vez que un huésped usa su código de Nuki, a cualquier hora y con el programa cerrado. " +
                     "Aviso de cerradura: un WhatsApp (plantilla aviso_cerradura) cuando una cerradura o su teclado tienen la batería baja o la cerradura lleva más de una hora sin conexión (se mira cada 15 minutos; una vez por incidencia). " +
+                    "Aviso del cierre de reservas: un WhatsApp (plantillas cierre_reservas y cierre_reservas_fallo) cuando la automatización «Cerrar las reservas del día» cierra la noche en Avaibook. " +
+                    "Comandos por WhatsApp: puede escribir «bloquea» para cerrar en ese momento la noche de hoy en todos los pisos; se le contesta con el resultado. " +
                     "Hace falta el intermediario de AWS instalado con la conexión de Nuki activa (ficha «WhatsApp», «Instalar o actualizar en AWS»)." },
         new("Activo", "Activo", TipoCampo.Logico) { Ayuda = "Desactivado, se conserva pero no se le escribe." },
     ];

@@ -1,4 +1,4 @@
-using ProConta.Datos.Persistencia;
+﻿using ProConta.Datos.Persistencia;
 
 namespace ProConta.Datos.Esquema.Migraciones;
 
@@ -526,7 +526,7 @@ public static class MigracionesVentas
     /// </summary>
     public static Migracion BloqueosAvaibook { get; } = new(
         "20261228_1030_BLOQUEOS_AVAIBOOK", 261228103,
-        "Avaibook: noches que el programa ha bloqueado en el calendario para cerrar las reservas del día, y cuándo las liberó.",
+        "Avaibook: noches que el programa ha bloqueado en el calendario para cerrar las reservas del día, y cuándo las liberó; en los WhatsApp recibidos, cuándo se atendió su comando «bloquea».",
         "integraciones/avaibook",
         // Sin relación con Sociedades (máximo de Access), como ConexionesAvaibook.
         new CrearTabla("BloqueosAvaibook",
@@ -535,7 +535,8 @@ public static class MigracionesVentas
             "Noche DATETIME NOT NULL, Origen TEXT(20) NOT NULL, FechaBloqueo DATETIME NOT NULL, Operador TEXT(100), FechaLiberado DATETIME, Nota TEXT(255))"),
         new CrearIndice("BloqueosAvaibook", "UX_BloqueosAvaibook_Noche",
             "CREATE UNIQUE INDEX UX_BloqueosAvaibook_Noche ON BloqueosAvaibook (IdAlojamientoAvaibook, Noche)"),
-        new CrearIndice("BloqueosAvaibook", "IX_BloqueosAvaibook_Pendientes", "CREATE INDEX IX_BloqueosAvaibook_Pendientes ON BloqueosAvaibook (IdSociedad, FechaLiberado)"))
+        new CrearIndice("BloqueosAvaibook", "IX_BloqueosAvaibook_Pendientes", "CREATE INDEX IX_BloqueosAvaibook_Pendientes ON BloqueosAvaibook (IdSociedad, FechaLiberado)"),
+        new AnadirColumna("MensajesWhatsApp", "ComandoAtendido", "DATETIME"))
     {
         Descripciones =
         [
@@ -549,6 +550,7 @@ public static class MigracionesVentas
             new("BloqueosAvaibook", "Operador", "Operador o proceso que la bloqueó (Agente, o el tercero que mandó el comando)."),
             new("BloqueosAvaibook", "FechaLiberado", "Cuándo se liberó en Avaibook, ya pasada la noche; vacío, sigue bloqueada."),
             new("BloqueosAvaibook", "Nota", "Lo último que pasó al liberarla, si Avaibook no la quiso liberar."),
+            new("MensajesWhatsApp", "ComandoAtendido", "Cuándo se atendió este WhatsApp como comando («bloquea», de un tercero con la función «Comandos por WhatsApp»); vacío, no era un comando o aún no se ha atendido. Cada comando se atiende una sola vez."),
         ],
     };
 }

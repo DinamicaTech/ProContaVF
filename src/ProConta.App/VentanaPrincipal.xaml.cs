@@ -331,11 +331,15 @@ public partial class VentanaPrincipal : Window
         _puedeGestionarSeguridad = () => new ServicioOperadores(bd).PuedeGestionarAsync(sesion.IdOperador);
         // Configuración › Automatizaciones (plataforma/automatizaciones): el mismo motor que usa el agente sin pantalla, con su permiso propio.
         _puedeAutomatizaciones = () => new AutorizadorAccionesAccess(bd, new ServicioOperadores(bd), sesion.IdOperador).PuedeAsync(Acciones.Automatizaciones);
+        // WhatsApp con la gente de la casa (integraciones/avaibook): aviso del cierre y comando «bloquea», con las claves de AWS para recoger.
+        ProConta.WhatsApp.WhatsAppCasa WhatsAppCasa() => new(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp),
+            ProConta.WhatsApp.WhatsAppCasa.CredencialesAws(bd)));
         ProConta.Automatizaciones.MotorAutomatizaciones MotorAutomatizaciones() => new(bd,
             [.. ProConta.Automatizaciones.CatalogoAutomatizaciones.Todas, ProConta.Facturacion.Ventas.AccionEnlaceTasa.Crear(bd, HttpPayPal,
                 new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp)))),
                 // Cierre de las reservas del día (integraciones/avaibook).
-                ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, HttpPayPal)],
+                ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, HttpPayPal, new ProConta.Facturacion.Ventas.AvisoCierreWhatsApp(bd, WhatsAppCasa())),
+                new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, HttpPayPal, WhatsAppCasa()), WhatsAppCasa())],
             avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
             MotorAutomatizaciones(),
@@ -607,9 +611,13 @@ public partial class VentanaPrincipal : Window
         _whatsApp = whatsApp;
         // El bloque de Inicio se vuelve a leer tras cada recogida (también para que «hace 5 min» siga al día) y cuando se ve o asigna un chat.
         whatsApp.Cambiado += (_, _) => _ = inicio.Modelo.Fase4?.WhatsAppAsync();
+        var comandosWhatsApp = ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, HttpPayPal, new ProConta.WhatsApp.WhatsAppCasa(servicioWhatsApp));
         _recogerWhatsApp = new DispatcherTimer(TimeSpan.FromMinutes(2), DispatcherPriority.Background, async (_, _) =>
         {
             if (!await whatsApp.RecogerEnSegundoPlanAsync() && inicio.Modelo.Fase4 is { } f4) await f4.WhatsAppAsync();
+            // Comando «bloquea» por WhatsApp (integraciones/avaibook): tras cada recogida, con el programa abierto, sin esperar al agente.
+            try { await comandosWhatsApp.AtenderAsync(contexto.Contexto.IdSociedad); }
+            catch (Exception ex) { ErroresInesperados.Registro.Registrar(ex, "Comandos de WhatsApp, tras recoger"); }
         }, Dispatcher);
         _recogerWhatsApp.Start();
         // Recepción (correo/recepcion): el buzón POP3 de cada cuenta activa se mira mientras la aplicación está abierta.

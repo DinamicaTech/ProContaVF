@@ -3,6 +3,7 @@ using ProConta.Datos.Esquema.Migraciones;
 using ProConta.Datos.Persistencia;
 using ProConta.Facturacion.Ventas;
 using ProConta.Nucleo.Auditoria;
+using ProConta.Nucleo.Mensajeria;
 using ProConta.Nucleo.Resultados;
 using ProConta.Nucleo.Seguridad;
 using ProConta.Pruebas.Access;
@@ -204,6 +205,167 @@ public sealed class CierreReservasAccessTests : IDisposable
         Assert.Contains("bloquea", r.Fallo!.QueHacer);
         Assert.Single(aviso.Fallos);
         Assert.Empty(aviso.Cierres);
+    }
+
+    // ---------- aviso por WhatsApp y comando «bloquea» ----------
+
+    private async Task<(int Ronald, int Marta, int Otro)> TercerosCasaAsync(CasaFalsa casa)
+    {
+        var ronald = await DatosSinteticos.TerceroPersonaAsync(Bd, "Ronald", "Sintetico");
+        var marta = await DatosSinteticos.TerceroPersonaAsync(Bd, "Marta", "Operadora");
+        var otro = await DatosSinteticos.TerceroPersonaAsync(Bd, "Pedro", "Sinpermiso");
+        await Bd.EjecutarAsync(async s =>
+        {
+            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES ('T01', ?, 'AVISO_CIERRE', True)", ronald);
+            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES ('T01', ?, 'AVISO_CIERRE', True)", marta);
+            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES ('T01', ?, 'COMANDOS', True)", ronald);
+            await s.EjecutarAsync("INSERT INTO NukiTercerosWhatsApp (IdSociedad, IdTercero, Funcion, Activo) VALUES ('T01', ?, 'AVISO_LLEGADA', True)", otro);
+            return true;
+        });
+        casa.Moviles[ronald] = "34600000001";
+        casa.Moviles[marta] = "34600000002";
+        casa.Moviles[otro] = "34600000003";
+        return (ronald, marta, otro);
+    }
+
+    private Task RecibidoAsync(string movil, string texto, DateTime fecha) =>
+        Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO MensajesWhatsApp (IdSociedad, Movil, Sentido, Tipo, Texto, Estado, FechaMensaje, Visto) VALUES ('T01', ?, 'Recibido', 'Texto', ?, 'Recibido', ?, False)",
+            movil, texto, fecha));
+
+    [Fact]
+    public async Task ElAvisoVaALosTercerosDelCierreConLaFechaYLosPisosEnUnaLinea()
+    {
+        await PrepararAsync();
+        var casa = new CasaFalsa();
+        var (ronald, marta, otro) = await TercerosCasaAsync(casa);
+        var aviso = new AvisoCierreWhatsApp(Bd, casa);
+        var cierre = (await Servicio().CerrarNocheAsync("T01", Hoy, ServicioCierreReservas.OrigenAutomatico, "Agente")).Valor;
+
+        var lineas = await aviso.AvisarAsync("T01", cierre);
+        Assert.Equal([ronald, marta], casa.Avisos.Select(a => a.Tercero));
+        Assert.DoesNotContain(casa.Avisos, a => a.Tercero == otro);
+        Assert.All(casa.Avisos, a => Assert.Equal(AvisoCierreWhatsApp.Plantilla, a.Plantilla));
+        Assert.Equal(["23/02", "cerrados: Piso Dos, Piso Tres, Piso Uno"], casa.Avisos[0].Valores);
+        Assert.Equal(["Avisado Ronald: WhatsApp a +34 600 000 001", "Avisado Marta: WhatsApp a +34 600 000 001"], lineas);
+
+        await aviso.AvisarFalloAsync("T01", Hoy, new Error("X", "Avaibook no contesta.\nReinténtalo.", null, null, null));
+        Assert.Equal(AvisoCierreWhatsApp.PlantillaFallo, casa.Avisos[^1].Plantilla);
+        Assert.Equal("Avaibook no contesta. Reinténtalo.", casa.Avisos[^1].Valores[1]);
+    }
+
+    [Fact]
+    public async Task SinDestinatariosNoSeAvisaYSeDiceDondePonerlos()
+    {
+        await PrepararAsync();
+        var casa = new CasaFalsa();
+        var cierre = (await Servicio().CerrarNocheAsync("T01", Hoy, ServicioCierreReservas.OrigenAutomatico, "Agente")).Valor;
+        var lineas = await new AvisoCierreWhatsApp(Bd, casa).AvisarAsync("T01", cierre);
+        Assert.Contains("Nuki · Avisos por WhatsApp", Assert.Single(lineas));
+        Assert.Empty(casa.Avisos);
+    }
+
+    [Theory]
+    [InlineData("bloquea", true)]
+    [InlineData("  Bloquea. ", true)]
+    [InlineData("BLOQUÉA!", true)]
+    [InlineData("«bloquea»", true)]
+    [InlineData("bloquear", false)]
+    [InlineData("no bloquea", false)]
+    [InlineData("", false)]
+    public void ReconoceElComandoBloquea(string texto, bool esperado) => Assert.Equal(esperado, ComandosWhatsAppReservas.EsBloquea(texto));
+
+    [Fact]
+    public async Task BloqueaDeUnAutorizadoCierraLaNocheYContestaUnaSolaVez()
+    {
+        await PrepararAsync();
+        var casa = new CasaFalsa();
+        await TercerosCasaAsync(casa);
+        _avaibook.Ocupadas.Add(("102", Hoy));
+        await RecibidoAsync("34600000001", "Bloquea", Hoy.AddHours(20).AddMinutes(1));
+        await RecibidoAsync("34600000002", "bloquea", Hoy.AddHours(20).AddMinutes(2)); // Marta: recibe el aviso, pero no manda comandos
+        await RecibidoAsync("34600000001", "Hola", Hoy.AddHours(20).AddMinutes(3));     // no es un comando
+        var comandos = new ComandosWhatsAppReservas(Bd, casa, Servicio(), _reloj);
+
+        Assert.Equal(1, await comandos.PorAtenderAsync("T01"));
+        var lineas = await comandos.AtenderAsync("T01");
+        Assert.Contains("cerrados: Piso Tres, Piso Uno", Assert.Single(lineas));
+        var (movil, texto) = Assert.Single(casa.Respuestas);
+        Assert.Equal("34600000001", movil);
+        Assert.Equal("Hecho. Noche del 23/02: cerrados: Piso Tres, Piso Uno; ya ocupados o cerrados en Avaibook: Piso Dos.", texto);
+        Assert.All(await BloqueosAsync(), b => Assert.Equal(ServicioCierreReservas.OrigenComando, b.Origen));
+
+        // Ya atendido: ni el programa ni el agente lo vuelven a atender.
+        Assert.Equal(0, await comandos.PorAtenderAsync("T01"));
+        Assert.Empty(await comandos.AtenderAsync("T01"));
+        Assert.Single(casa.Respuestas);
+    }
+
+    [Fact]
+    public async Task UnBloqueaVistoTardeNoCierraNadaYLoDice()
+    {
+        await PrepararAsync();
+        var casa = new CasaFalsa();
+        await TercerosCasaAsync(casa);
+        await RecibidoAsync("34600000001", "bloquea", Hoy.AddHours(18));
+        var lineas = await new ComandosWhatsAppReservas(Bd, casa, Servicio(), _reloj).AtenderAsync("T01");
+        Assert.Contains("visto tarde", Assert.Single(lineas));
+        Assert.StartsWith("He visto tarde tu «bloquea» de las 18:00", Assert.Single(casa.Respuestas).Texto);
+        Assert.Empty(await BloqueosAsync());
+        Assert.Empty(_avaibook.Bloqueadas);
+    }
+
+    [Fact]
+    public async Task LaAccionDeComandosRecogeYAtiendeSoloSiHayAutorizados()
+    {
+        await PrepararAsync();
+        var casa = new CasaFalsa();
+        var accion = new AccionComandosWhatsApp(new ComandosWhatsAppReservas(Bd, casa, Servicio(), _reloj), casa);
+        var c = Contexto(Bd, _reloj.Ahora);
+        Assert.Null(await accion.PendienteAsync(c, default));
+        Assert.Equal(0, casa.Recogidas);
+
+        await TercerosCasaAsync(casa);
+        await RecibidoAsync("34600000001", "bloquea", Hoy.AddHours(20));
+        var p = await accion.PendienteAsync(c, default);
+        Assert.Equal(1, casa.Recogidas);
+        Assert.Equal(1, p!.Cantidad);
+        var r = await accion.EjecutarAsync(c, p, null, default);
+        Assert.Equal("1 comando atendido", r.Texto);
+        Assert.Null(await accion.PendienteAsync(c, default));
+    }
+
+    private sealed class CasaFalsa : IWhatsAppCasa
+    {
+        public List<(int Tercero, string Plantilla, IReadOnlyList<string> Valores)> Avisos { get; } = [];
+        public List<(string Movil, string Texto)> Respuestas { get; } = [];
+        public int Recogidas { get; private set; }
+
+        public Task<bool> DisponibleAsync(string idSociedad) => Task.FromResult(true);
+
+        public Task<Resultado<string>> EnviarAvisoAsync(string idSociedad, int idTercero, string plantilla, IReadOnlyList<string> valores, string tipoOrigen, string operador,
+            CancellationToken cancelacion = default)
+        {
+            Avisos.Add((idTercero, plantilla, valores));
+            return Task.FromResult(Resultado<string>.Correcto("WhatsApp a +34 600 000 001"));
+        }
+
+        public Task<Resultado<string>> ResponderAsync(string idSociedad, string movil, string texto, string operador, CancellationToken cancelacion = default)
+        {
+            Respuestas.Add((movil, texto));
+            return Task.FromResult(Resultado<string>.Correcto("WhatsApp a " + movil));
+        }
+
+        public Dictionary<int, string> Moviles { get; } = [];
+
+        public Task<IReadOnlyList<string>> MovilesAsync(int idTercero) =>
+            Task.FromResult<IReadOnlyList<string>>(Moviles.TryGetValue(idTercero, out var m) ? [m] : []);
+
+        public Task<Resultado> RecogerAsync(string idSociedad, CancellationToken cancelacion = default)
+        {
+            Recogidas++;
+            return Task.FromResult(Resultado.Correcto());
+        }
     }
 
     private sealed class AvisoFalso : IAvisoCierreReservas
