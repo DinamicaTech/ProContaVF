@@ -36,8 +36,9 @@ public static class FirmaPdf
     static FirmaPdf()
     {
         // Sin resolutor propio, PDFsharp Core usa las fuentes de Windows (Arial para la firma visible).
-        if (GlobalFontSettings.FontResolver is null && !GlobalFontSettings.UseWindowsFontsUnderWindows)
-            GlobalFontSettings.UseWindowsFontsUnderWindows = true;
+        // Leer el ajuste ya lo bloquea, así que se fija sin mirarlo; si alguien lo fijó antes, se deja como está.
+        try { GlobalFontSettings.UseWindowsFontsUnderWindows = true; }
+        catch (InvalidOperationException) { }
     }
 
     /// <summary>
