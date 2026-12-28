@@ -154,6 +154,19 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
         return new Vistas.VistaPanelDocumentos { DataContext = vm };
     }
 
+    /// <summary>
+    /// Panel Documentos y, aparte, la vista previa del documento que se elige en él (la ficha del contrato la pone en su panel derecho,
+    /// generar-contratos-a-partir-de-pdf 2026-12-28).
+    /// </summary>
+    public (FrameworkElement Panel, FrameworkElement Previa) CrearPanelConPrevia(Vinculo destino, Vinculo? tambien = null)
+    {
+        var panel = CrearPanel(destino, tambien);
+        var previa = new Vistas.VistaPrevia { AvisoVacio = "Elige un documento de la lista para verlo aquí." };
+        System.Windows.Data.BindingOperations.SetBinding(previa, Vistas.VistaPrevia.RutaProperty,
+            new System.Windows.Data.Binding("Actual.Ruta") { Source = panel.DataContext, Mode = System.Windows.Data.BindingMode.OneWay });
+        return (panel, previa);
+    }
+
     /// <summary>Lo llama cualquier parte tras cambiar documentos: la pantalla y los paneles abiertos vuelven a leer.</summary>
     internal void Cambiado(object? origen = null)
     {

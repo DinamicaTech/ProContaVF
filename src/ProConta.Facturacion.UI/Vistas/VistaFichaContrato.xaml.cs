@@ -30,12 +30,44 @@ public partial class VistaFichaContrato : UserControl
         {
             _vm.DocumentoCambiado -= Repintar;
             _vm.EnfocarCampo -= Enfocar;
+            _vm.PropertyChanged -= AlCambiarVm;
         }
         _vm = vm;
         if (vm is null) return;
         vm.DocumentoCambiado += Repintar;
         vm.EnfocarCampo += Enfocar;
+        vm.PropertyChanged += AlCambiarVm;
         Repintar();
+        Repartir();
+    }
+
+    private void AlCambiarVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(FichaContratoVM.SinPanelDerecho) or "" or null) Repartir();
+    }
+
+    private GridLength? _anchoIzquierda;
+
+    /// <summary>En Tareas la lista ocupa todo el ancho; al salir, cada lado vuelve a su ancho.</summary>
+    private void Repartir()
+    {
+        var sin = _vm?.SinPanelDerecho == true;
+        if (sin && _anchoIzquierda is null)
+        {
+            _anchoIzquierda = ColumnaIzquierda.Width;
+            ColumnaIzquierda.Width = new GridLength(1, GridUnitType.Star);
+            ColumnaDerecha.MinWidth = 0;
+            ColumnaDerecha.Width = new GridLength(0);
+            Divisor.Visibility = Visibility.Collapsed;
+        }
+        else if (!sin && _anchoIzquierda is { } ancho)
+        {
+            ColumnaIzquierda.Width = ancho;
+            ColumnaDerecha.Width = new GridLength(1, GridUnitType.Star);
+            ColumnaDerecha.MinWidth = 420;
+            Divisor.Visibility = Visibility.Visible;
+            _anchoIzquierda = null;
+        }
     }
 
     private void Enfocar(string campo)

@@ -16,6 +16,7 @@ Incorporar a ProConta los contratos de alquiler vigentes que ya están firmados 
 - 2026-12-28 19:16 · Ficha: en «Más ▾», «Adjuntar el contrato firmado…» (guarda antes los cambios y pide el PDF) y «Enlazar con la programada…» (solo sin programada; propone las libres que facturan el activo del contrato, primero las de sus arrendatarios). Listado y ficha enseñan «Firmado».
 - 2026-12-28 19:16 · Conector: `proponer_contrato` aplica los valores del tipo a lo que no se indique, valida como la ficha, comprueba terceros, activo, programada libre y PDF, y avisa sin bloquear de lo que conviene mirar (sin PDF, sin programada, importe de la programada distinto de la renta, otro contrato en el mismo activo); `grabar_propuesta_contrato` graba exactamente lo propuesto una sola vez: el contrato, el enlace con la programada y el PDF, y dice lo que haya quedado pendiente. Las notas del contrato llevan «Propuesto por el asistente IA (Claude)». `proponer_cambio_tercero` cambia solo nombre, apellidos, razón social, documento y su tipo, teléfono y correo, valida con las reglas de la ficha del tercero y `grabar_cambio_tercero` lo rechaza si la ficha ha cambiado desde la propuesta. Con la copia de pruebas, el conector desvía como el programa lo que escribiría fuera de su carpeta (plataforma/entorno-pruebas).
 - 2026-12-28 20:05 · Pestaña «Documentos» en la ficha del contrato (propietario 2026-12-28 19:50, opción a a las 19:56): el panel común del gestor documental con los documentos del contrato y los de su activo, columna «De» (Contrato, Activo o Contrato y activo); lo que se añade, se suelta o se vincula desde ahí queda vinculado al contrato y al activo, para que el certificado energético o la cédula sirvan al siguiente contrato del piso. «Desvincular de aquí» quita el vínculo con el contrato, o con el activo si el documento solo estaba por él. Sale al guardar el contrato.
+- 2026-12-28 20:40 · Panel derecho de la ficha según la pestaña (propietario 2026-12-28 20:30 y 20:34): en Documentos enseña el documento elegido con la vista previa del gestor documental (PDF con el visor de Edge, imágenes; el resto con un aviso para abrirlo) y «Elige un documento de la lista» sin selección; en Tareas no hay panel derecho y la lista ocupa todo el ancho; en Datos, Cláusulas y Faltan sigue el texto del contrato.
 
 ## Requirements
 - 2026-12-28 18:46 · Tengo los contratos de alquiler en formato PDF. Necesito que los proceses (iremos de uno en uno) y generes el contrato en ProConta con los datos del contrato y que adjuntes el contrato firmado a dicho contrato.
@@ -26,6 +27,8 @@ Incorporar a ProConta los contratos de alquiler vigentes que ya están firmados 
 - 2026-12-28 18:55 · Ok, adelante
 - 2026-12-28 19:50 · Faltaría una pestaña 'documentos' en la ficha del contrato donde poder consultar y añadir documentos relacionados con el contrato (certificado energético, cédula de habitabilidad, etc.)
 - 2026-12-28 19:56 · (a)
+- 2026-12-28 20:30 · Bueno, sería útil que al seleccionar un documento, se vea a la derecha en lugar del contrato de alquiler, que no tiene mucha utilidad en esa pestaña
+- 2026-12-28 20:34 · Vale, la duda es si realmente hemos de mostrar el 'borrador' del contrato en la pestaña de tareas ...
 
 ## Criterios de aceptación
 - Proponer un contrato o un cambio de tercero no graba nada; grabar hace exactamente lo propuesto y una sola vez.

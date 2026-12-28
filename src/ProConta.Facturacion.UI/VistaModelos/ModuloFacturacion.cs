@@ -398,7 +398,8 @@ public sealed class ModuloFacturacion
     /// Panel Documentos de un contrato (generar-contratos-a-partir-de-pdf 2026-12-28): id y rótulo del contrato, id y nombre de su activo (o null).
     /// Junta los documentos del contrato y los de su activo; lo que se añade queda vinculado a los dos. Lo pone el programa con el gestor documental.
     /// </summary>
-    public Func<int, string, int?, string?, System.Windows.FrameworkElement>? DocumentosDeContrato { get; set; }
+    /// La segunda pieza es la vista previa del documento elegido, que la ficha enseña a la derecha.
+    public Func<int, string, int?, string?, (System.Windows.FrameworkElement Panel, System.Windows.FrameworkElement Previa)>? DocumentosDeContrato { get; set; }
 
     /// <summary>Abre (o activa) la pestaña Contratos.</summary>
     public void AbrirContratos()

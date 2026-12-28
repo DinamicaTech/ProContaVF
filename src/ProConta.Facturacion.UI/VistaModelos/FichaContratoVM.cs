@@ -276,8 +276,12 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public string MensajeEstado { get => _mensajeEstado; private set => Fijar(ref _mensajeEstado, value); }
     public string TituloEstado => Estado == EstadoVista.Error ? "No he podido abrir el contrato" : "Leyendo el contrato…";
 
-    /// <summary>0 Datos, 1 Cláusulas, 2 Faltan.</summary>
-    public int Pestana { get => _pestana; set => Fijar(ref _pestana, value); }
+    /// <summary>0 Datos, 1 Cláusulas, 2 Faltan, 3 Documentos, 4 Tareas.</summary>
+    public int Pestana
+    {
+        get => _pestana;
+        set { if (Fijar(ref _pestana, value)) Avisar(nameof(VerDocumentoElegido), nameof(SinPanelDerecho), nameof(VerContrato)); }
+    }
 
     /// <summary>Pide a la vista que lleve el foco al campo (por el nombre de la propiedad del contrato).</summary>
     public event Action<string>? EnfocarCampo;
@@ -361,7 +365,7 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             _activos = await _servicio.ActivosAsync(c.IdSociedad, _tipo, c.IdActivo);
             _activo = _activos.FirstOrDefault(a => a.Id == c.IdActivo);
             // Se rehace al mostrar el contrato guardado: así recoge el PDF firmado recién adjuntado y un cambio de activo.
-            if (!c.EsNuevo) _documentosPanel = _modulo.DocumentosDeContrato?.Invoke(c.Id, c.Rotulo, c.IdActivo, _activo?.Nombre);
+            if (!c.EsNuevo && _modulo.DocumentosDeContrato?.Invoke(c.Id, c.Rotulo, c.IdActivo, _activo?.Nombre) is { } par) (_documentosPanel, _previaDocumento) = (par.Panel, par.Previa);
             _lugar = c.LugarFirma ?? "";
             _firma = TextoFecha(c.FechaFirma);
             _inicio = TextoFecha(c.FechaInicio);
@@ -590,6 +594,15 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     public bool HayTareas => _tareas is not null;
 
     private System.Windows.FrameworkElement? _documentosPanel;
+    private System.Windows.FrameworkElement? _previaDocumento;
+    public const int PestanaDocumentos = 3, PestanaTareas = 4;
+
+    /// <summary>Vista previa del documento elegido en la pestaña Documentos; ocupa el panel derecho en lugar del texto del contrato.</summary>
+    public System.Windows.FrameworkElement? PreviaDocumento => _previaDocumento;
+    public bool VerDocumentoElegido => _pestana == PestanaDocumentos && _previaDocumento is not null;
+    /// <summary>En Tareas no hay panel derecho: la lista ocupa todo el ancho.</summary>
+    public bool SinPanelDerecho => _pestana == PestanaTareas;
+    public bool VerContrato => !VerDocumentoElegido && !SinPanelDerecho;
 
     /// <summary>Apartado Documentos del contrato y de su activo (generar-contratos-a-partir-de-pdf 2026-12-28); null mientras no esté guardado.</summary>
     public System.Windows.FrameworkElement? PanelDocumentos => _documentosPanel;
