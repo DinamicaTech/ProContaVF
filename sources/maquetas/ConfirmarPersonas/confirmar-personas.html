@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Confirmar las personas · maqueta</title>
-<meta name="claude:search" content="Maqueta de una página web móvil donde el huésped de un piso turístico confirma cuántos adultos, niños, bebés y mascotas vienen, con los valores de su reserva ya puestos. Tiene cuatro estados (por confirmar, confirmada, tasa pagada, cambio de idioma), un panel con lo que se apuntaría en la reserva y las preguntas abiertas del diseño.">
+<meta name="claude:search" content="Maqueta de una página web móvil donde el huésped de un piso turístico confirma cuántos adultos, niños, bebés y mascotas vienen, con los valores de su reserva ya puestos. Tiene tres estados (por confirmar, confirmada, tasa pagada en el check-in), un panel con lo que se apuntaría en la reserva y las decisiones del diseño.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#E9EDF1,#0B141C);--ink:light-dark(#13212E,#E6EDF3);--soft:light-dark(#4A5A68,#9DB0C0);--card:light-dark(#fff,#13212E);--line:light-dark(#DCE3E9,#26394A);--navy:#0E3B5C;--amber:#F2A541}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -76,11 +76,11 @@ td.n{text-align:right;font-weight:700;white-space:nowrap}
 <body>
 <div class="maq">
 <h1>Confirmar las personas de la reserva</h1>
-<p>Maqueta de la página que abre el enlace del mensaje 1b. Es la misma web de la tasa, con su aspecto, y se abre con lo que sabemos de la reserva. Los contadores funcionan; pulsa los estados para ver cada momento. Datos ficticios. <b>Versión 1 · 28/12/2026.</b></p>
+<p>Maqueta de la página que abre el enlace del mensaje 1b. Es la misma web de la tasa, con su aspecto, y se abre con lo que sabemos de la reserva. No habla de la tasa, que se paga en el check-in. Los contadores funcionan; pulsa los estados para ver cada momento. Datos ficticios. <b>Versión 2 · 28/12/2026.</b></p>
 <div class="estados" role="group" aria-label="Estado">
 <button type="button" data-estado="pendiente" aria-pressed="true">1 · Por confirmar</button>
 <button type="button" data-estado="confirmada" aria-pressed="false">2 · Confirmada</button>
-<button type="button" data-estado="pagada" aria-pressed="false">3 · Tasa ya pagada</button>
+<button type="button" data-estado="pagada" aria-pressed="false">3 · Tasa ya pagada en el check-in</button>
 </div>
 <div class="cols">
 <div class="movil"><div class="web" id="web"></div></div>
@@ -95,16 +95,16 @@ td.n{text-align:right;font-weight:700;white-space:nowrap}
 <p class="nota">ProConta lo lee como hoy lee las tasas pagadas: al abrir el calendario o el planning y al pulsar «Actualizar». Bebés y mascotas son datos nuevos de la reserva. Si alguien lo ha corregido a mano en ProConta, no se pisa. Avaibook no se entera.</p>
 </section>
 <section class="panel">
-<h2>Lo que necesito que decidas</h2>
-<ol class="preg">
-<li><b>Bebés: ¿aparte de los niños?</b><span>Propongo tres edades: adultos (17 o más), niños (2 a 16) y bebés (menos de 2). Para la tasa, niños y bebés son «menores de 17», así que el cálculo no cambia.</span></li>
-<li><b>¿Pueden poner menos adultos que los reservados?</b><span>Hoy la web de la tasa no deja bajar de lo reservado y pide escribir por el chat. Propongo lo mismo aquí, para que confirmar y pagar sigan la misma regla.</span></li>
-<li><b>Máximo de personas por piso.</b><span>Propongo un tope por piso (plazas) y un aviso si lo pasan. Dime cuántas plazas tiene cada piso de Castelldefels.</span></li>
-<li><b>Mascotas.</b><span>¿Las admiten los dos pisos? ¿Llevan suplemento o alguna condición? Si un piso no las admite, la página lo diría en lugar de enseñar el contador.</span></li>
-<li><b>Cuna para el bebé.</b><span>Si ponen un bebé, la maqueta ofrece «Necesitamos cuna». ¿Lo dejamos, o no tenéis cuna?</span></li>
-<li><b>Tras confirmar, ¿se puede pagar ya?</b><span>La tasa se paga en el check-in. Propongo enseñar el importe y un botón «Pagar ahora» opcional; si no, el enlace de pago llega dos días antes, como hasta ahora.</span></li>
-<li><b>Cambios después.</b><span>Propongo que puedan cambiar las personas hasta el día de entrada, mientras la tasa no esté pagada. Una vez pagada, solo por el chat.</span></li>
-</ol>
+<h2>Lo que has decidido (v2)</h2>
+<ul class="preg">
+<li><b>Sin la tasa en la página.</b><span>Ni importe ni botón de pago, para que nadie apunte un adulto como niño para pagar menos. La tasa se paga en el check-in.</span></li>
+<li><b>Tres edades.</b><span>Adultos (17 o más), niños (2 a 16) y bebés (menos de 2).</span></li>
+<li><b>Nunca menos adultos que en la reserva inicial.</b><span>Ni al confirmar ni al cambiar después; el botón «−» se para ahí. Para menos, por el chat.</span></li>
+<li><b>4 plazas por piso.</b><span>Dos habitaciones: una con cama de matrimonio y otra con dos camas. Un bebé con cuna no ocupa plaza.</span></li>
+<li><b>Mascotas, sí.</b><span>Con sus normas a la vista al poner una: ni sofá ni camas, y sin ruido.</span></li>
+<li><b>Cuna, sí.</b><span>Al poner un bebé sale «Necesitamos cuna». Supongo una cuna por piso; dime si tenéis más.</span></li>
+<li><b>Cambios hasta la entrada.</b><span>Puede volver al enlace y cambiarlo mientras la tasa no esté pagada.</span></li>
+</ul>
 </section>
 </div>
 </div>
@@ -117,13 +117,13 @@ const T = {
     titulo: "¿Cuántos sois?", intro: "Confírmenos quién viene para preparar el piso. Hemos rellenado lo que sabemos por su reserva.",
     estancia: "Su estancia", entrada: "Entrada", salida: "Salida", noches: "Noches", reserva: "Reserva",
     personas: "Personas", adultos: "Adultos", adultosN: "17 años o más", ninos: "Niños", ninosN: "De 2 a 16 años", bebes: "Bebés", bebesN: "Menos de 2 años",
-    mascotas: "Mascotas", mascotasN: "Perros o gatos", cuna: "Necesitamos cuna",
+    mascotas: "Mascotas", mascotasN: "Perros o gatos", cuna: "Necesitamos cuna", cunaN: "El bebé en cuna no ocupa plaza.",
+    normasMascota: "Las mascotas no pueden subir al sofá ni a las camas, y no deben hacer ruido.",
     menosAdultos: "Para indicar menos adultos de los reservados, escríbanos por el chat de la reserva.",
-    tope: (n) => `El piso admite ${n} personas como máximo.`,
-    tasa: "Tasa turística", tasaTexto: (t) => `Con estos adultos, la tasa será de ${t}. Se paga al llegar; le enviaremos el enlace dos días antes.`,
-    confirmar: "Confirmar", confirmadaTitulo: "¡Gracias! Lo tenemos apuntado", confirmadaTexto: "Si cambia algo antes de llegar, vuelva a abrir este enlace.",
-    cambiar: "Cambiar las personas", pagarAhora: "Pagar la tasa ahora (opcional)",
-    pagadaTitulo: "La tasa turística ya está pagada", pagadaTexto: "Para cambiar las personas, escríbanos por el chat de su reserva.",
+    tope: (n) => `El piso tiene ${n} plazas: dos habitaciones, una con cama de matrimonio y otra con dos camas.`,
+    confirmar: "Confirmar", confirmadaTitulo: "¡Gracias! Lo tenemos apuntado", confirmadaTexto: "Si cambia algo antes de llegar, vuelva a abrir este enlace (nunca menos adultos de los reservados).",
+    cambiar: "Cambiar las personas",
+    pagadaTitulo: "Gracias, ya estáis registrados", pagadaTexto: "La tasa turística se pagó en el check-in. Para cambiar las personas, escríbanos por el chat de su reserva.",
     contacto: "¿Algo no cuadra? Escríbanos por el chat de su reserva.", avisoLegal: "Aviso legal", privacidad: "Privacidad",
     resumen: (a, n, b, m) => [a + (a === 1 ? " adulto" : " adultos"), n && n + (n === 1 ? " niño" : " niños"), b && b + (b === 1 ? " bebé" : " bebés"), m && m + (m === 1 ? " mascota" : " mascotas")].filter(Boolean).join(", "),
   },
@@ -131,31 +131,29 @@ const T = {
     titulo: "How many of you are coming?", intro: "Let us know who is coming so we can get the flat ready. We have filled in what we know from your booking.",
     estancia: "Your stay", entrada: "Check-in", salida: "Check-out", noches: "Nights", reserva: "Booking",
     personas: "Guests", adultos: "Adults", adultosN: "17 or over", ninos: "Children", ninosN: "Aged 2 to 16", bebes: "Infants", bebesN: "Under 2",
-    mascotas: "Pets", mascotasN: "Dogs or cats", cuna: "We need a cot",
+    mascotas: "Pets", mascotasN: "Dogs or cats", cuna: "We need a cot", cunaN: "An infant in a cot does not take up a place.",
+    normasMascota: "Pets must stay off the sofa and the beds, and must not make noise.",
     menosAdultos: "To report fewer adults than booked, please message us in your booking chat.",
-    tope: (n) => `The flat sleeps ${n} people at most.`,
-    tasa: "Tourist tax", tasaTexto: (t) => `With these adults, the tax will be ${t}. It is paid on arrival; we will send you the link two days before.`,
-    confirmar: "Confirm", confirmadaTitulo: "Thank you! We have it noted", confirmadaTexto: "If anything changes before you arrive, just open this link again.",
-    cambiar: "Change guests", pagarAhora: "Pay the tax now (optional)",
-    pagadaTitulo: "Your tourist tax is already paid", pagadaTexto: "To change the number of guests, please message us in your booking chat.",
+    tope: (n) => `The flat sleeps ${n}: two bedrooms, one with a double bed and one with two single beds.`,
+    confirmar: "Confirm", confirmadaTitulo: "Thank you! We have it noted", confirmadaTexto: "If anything changes before you arrive, just open this link again (never fewer adults than booked).",
+    cambiar: "Change guests",
+    pagadaTitulo: "Thank you, you are checked in", pagadaTexto: "The tourist tax was paid at check-in. To change the number of guests, please message us in your booking chat.",
     contacto: "Something not right? Message us in your booking chat.", avisoLegal: "Legal notice", privacidad: "Privacy",
     resumen: (a, n, b, m) => [a + (a === 1 ? " adult" : " adults"), n && n + (n === 1 ? " child" : " children"), b && b + (b === 1 ? " infant" : " infants"), m && m + (m === 1 ? " pet" : " pets")].filter(Boolean).join(", "),
   },
 };
 const IDIOMAS = ["es", "en", "fr", "de", "it", "pt"];
 const LOC = { es: "es-ES", en: "en-GB" };
-const R = { piso: "Castelldefels 133", codigo: "AV-48213", e: "2027-01-14", s: "2027-01-19", a: 2, n: 1, plazas: 4, tarifa: 250, iva: 10, mascotasOk: true };
+const R = { piso: "Castelldefels 133", codigo: "AV-48213", e: "2027-01-14", s: "2027-01-19", a: 2, n: 1, plazas: 4, cunas: 1, mascotasOk: true };
 const est = { estado: "pendiente", idioma: "es", a: R.a, n: R.n, b: 0, m: 0, cuna: false, hora: "" };
 const $ = (i) => document.getElementById(i);
 const noches = Math.round((Date.parse(R.s) - Date.parse(R.e)) / 864e5);
-const euros = (c) => new Intl.NumberFormat(LOC[est.idioma], { style: "currency", currency: "EUR" }).format(c / 100);
 const fecha = (iso) => new Intl.DateTimeFormat(LOC[est.idioma], { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
-const tasa = () => { const c = est.a * Math.min(noches, 7) * R.tarifa; return c + Math.floor((c * R.iva + 50) / 100); };
-const total = () => est.a + est.n + est.b;
+const total = () => est.a + est.n + Math.max(0, est.b - (est.cuna ? R.cunas : 0));
 
 function contador(k, t, nota, min) {
   const v = est[k], cambio = (k === "a" && v !== R.a) || (k === "n" && v !== R.n) || ((k === "b" || k === "m") && v > 0);
-  const lleno = k !== "m" && total() >= R.plazas;
+  const lleno = k !== "m" && total() >= R.plazas && !(k === "b" && est.cuna && est.b < R.cunas);
   return `<div class="fila"><span>${t}<span class="suave">${nota}</span></span><div class="contador">
 <button type="button" data-c="${k}:-1" aria-label="− ${t}" ${v <= min ? "disabled" : ""}>−</button>
 <output class="${cambio ? "cambiado" : ""}">${v}</output>
@@ -181,12 +179,12 @@ function pinta() {
 ${contador("a", t.adultos, t.adultosN, R.a)}
 ${contador("n", t.ninos, t.ninosN, 0)}
 ${contador("b", t.bebes, t.bebesN, 0)}
-${est.b ? `<label class="chk"><input type="checkbox" id="cuna" ${est.cuna ? "checked" : ""}> ${t.cuna}</label>` : ""}
+${est.b ? `<label class="chk"><input type="checkbox" id="cuna" ${est.cuna ? "checked" : ""}> ${t.cuna}</label><p class="suave">${t.cunaN}</p>` : ""}
 ${R.mascotasOk ? contador("m", t.mascotas, t.mascotasN, 0) : ""}
+${est.m ? `<p class="aviso">${t.normasMascota}</p>` : ""}
 <p class="suave">${t.menosAdultos}</p>
 ${total() >= R.plazas ? `<p class="aviso">${t.tope(R.plazas)}</p>` : ""}
 </section>
-<section class="caja"><h2>${t.tasa}</h2><p>${t.tasaTexto(euros(tasa()))}</p></section>
 <button type="button" class="primario" data-ir="confirmada">${t.confirmar}</button>
 <p class="suave" style="text-align:center">${t.contacto}</p>`;
   } else {
@@ -196,10 +194,9 @@ ${total() >= R.plazas ? `<p class="aviso">${t.tope(R.plazas)}</p>` : ""}
 <h1>${pagada ? t.pagadaTitulo : t.confirmadaTitulo}</h1><p>${pagada ? t.pagadaTexto : t.confirmadaTexto}</p></section>
 ${estancia(t)}
 <section class="caja"><div class="linea"><span>${t.personas}</span><b>${t.resumen(est.a, est.n, est.b, est.m)}</b></div>
-${est.b && est.cuna ? `<div class="linea"><span>${t.cuna}</span><b>✓</b></div>` : ""}
-<div class="linea"><span>${t.tasa}</span><b>${euros(tasa())}</b></div></section>
-${pagada ? "" : `<button type="button" class="secundario" data-ir="pendiente">${t.cambiar}</button>
-<button type="button" class="primario" data-ir="pagada">${t.pagarAhora}</button>`}
+${est.b && est.cuna ? `<div class="linea"><span>${t.cuna}</span><b>✓</b></div>` : ""}</section>
+${est.m ? `<p class="aviso">${t.normasMascota}</p>` : ""}
+${pagada ? "" : `<button type="button" class="secundario" data-ir="pendiente">${t.cambiar}</button>`}
 <p class="suave" style="text-align:center">${t.contacto}</p>`;
   }
   $("web").innerHTML = `<header><div class="piso">${casa}${R.piso}</div><nav class="idiomas" aria-label="Language">${idiomas}</nav></header>
@@ -219,14 +216,14 @@ function pintaPc() {
   $("nota-pc").innerHTML = est.estado === "pendiente"
     ? 'Aún sin confirmar: ProConta solo tiene lo que dio Avaibook.'
     : est.estado === "pagada"
-      ? '<span class="marca">Confirmada y pagada</span> La tasa se calcula con estos adultos. Las personas ya no se pueden cambiar desde la web.'
+      ? '<span class="marca">Tasa pagada en el check-in</span> Las personas ya no se pueden cambiar desde la web.'
       : '<span class="marca">Confirmada por el huésped</span> Con fecha y hora. Si la reserva tenía el recordatorio del 1b pendiente, ya no sale.';
 }
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button,input");
   if (!b) return;
-  if (b.id === "cuna") { est.cuna = b.checked; return; }
+  if (b.id === "cuna") { est.cuna = b.checked; pinta(); return; }
   if (b.dataset.estado) { est.estado = b.dataset.estado; pinta(); }
   else if (b.dataset.ir) { est.estado = b.dataset.ir; pinta(); $("web").scrollIntoView({ block: "nearest" }); }
   else if (b.dataset.l) { if (T[b.dataset.l]) { est.idioma = b.dataset.l; pinta(); } }
