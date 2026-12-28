@@ -41,6 +41,7 @@ Viene de la idea creative-lab/asistente-ia, que sigue en el laboratorio para lo 
 - 2026-11-18 18:48 · Derived from plataforma/registro-errores: guardar en el registro de errores los fallos inesperados de las herramientas y del proceso, y decir a Claude dónde está el fichero.
 - 2026-12-03 14:26 · Derived from usabilidad/mensajes-de-error-que-no-lleven-a-callejon-sin-salida: los mensajes de error del área dicen por qué pasa y cómo resolverlo y se enseñan con el aviso común
 - 2026-12-13 12:40 · Derived from contabilidad/cuenta-contable: `buscar_cuentas` acepta varios criterios separados por «;» que se cumplen todos.
+- 2026-12-28 18:55 · Derived from facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf: herramientas para dar de alta contratos ya firmados (lectura de terceros, activos, programadas, tipos y contratos; proponer_contrato y grabar_propuesta_contrato) y para corregir datos de un tercero (proponer_cambio_tercero y grabar_cambio_tercero), con el OK del operador antes de grabar.
 
 ## Configuración en Claude Desktop
 Lo normal es configurarlo desde ProContaVF con «IA › Abrir Claude». A mano: en Claude Desktop, Configuración › Desarrollador › Editar configuración, y en `claude_desktop_config.json`, dentro del objeto que ya hay (no debajo):
@@ -70,4 +71,3 @@ Después hay que cerrar y volver a abrir Claude Desktop. Las herramientas de lec
 
 ## Estado (2026-11-16 10:25)
 Hecho: conector, menú «IA › Abrir Claude», 16 pruebas y prueba de punta a punta por MCP con la copia de validación (consultas, rechazo de un asiento de factura y corrección grabada del asiento 11377 en la copia). El Claude Desktop del propietario ya tiene la entrada con el conector de C:\Docs\ProConta\Conector y la copia de validación ProConta-conector-01.accdb; se carga al reiniciarlo. Pendiente: que el propietario lo pruebe en Claude Desktop y, al instalar ProContaVF en producción en C:\Docs\ProConta, pulsar «IA › Abrir Claude» con la BD de producción abierta para que la configuración apunte a ella.
-- 2026-12-28 18:55 · Derived from facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf: herramientas para dar de alta contratos ya firmados (lectura de terceros, activos, programadas, tipos y contratos; proponer_contrato y grabar_propuesta_contrato) y para corregir datos de un tercero (proponer_cambio_tercero y grabar_cambio_tercero), con el OK del operador antes de grabar.
