@@ -30,6 +30,13 @@
                   ToolTip="{Binding Calendario.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="{Binding Calendario.Listado.TextoTasaMetalico}" Command="{Binding Calendario.Listado.TasaMetalicoCommand}"
                   ToolTip="{Binding Calendario.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
+        <Separator Visibility="{Binding Calendario.Listado.HayNuki, Converter={StaticResource Visible}}" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CrearCodigoAcceso}" Header="Crear el código de acceso" Command="{Binding Calendario.Listado.CrearCodigoAccesoCommand}"
+                  Visibility="{Binding Calendario.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Calendario.Listado.AyudaCrearCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarCodigoAcceso}" Header="Enviar el código de acceso al huésped…" Command="{Binding Calendario.Listado.EnviarCodigoAccesoCommand}"
+                  Visibility="{Binding Calendario.Listado.HayNuki, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Calendario.Listado.AyudaEnviarCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />
         <Separator />
         <MenuItem Header="Enviar WhatsApp…" Command="{Binding Calendario.Listado.EnviarWhatsAppCommand}" Visibility="{Binding Calendario.Listado.HayWhatsApp, Converter={StaticResource Visible}}"
                   ToolTip="Escribe al huésped por WhatsApp: texto libre si ha escrito en las últimas 24 horas; si no, el saludo contacto_reserva" ToolTipService.ShowOnDisabled="True" />
