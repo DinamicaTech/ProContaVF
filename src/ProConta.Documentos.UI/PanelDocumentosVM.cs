@@ -8,6 +8,8 @@ namespace ProConta.Documentos.UI;
 /// Panel Documentos de una ficha (documentos 2026-11-18, maqueta validada): los documentos vinculados a ese registro con sus otros vínculos;
 /// «Añadir…» y soltar ficheros los archivan y vinculan a él directamente (si falta el tipo o la fecha, quedan en «Por clasificar» ya vinculados);
 /// «Vincular uno archivado…» busca entre los ya archivados. Menú contextual sobre el documento: abrir, carpeta, vínculos, versión y desvincular.
+/// Con <see cref="Tambien"/> (la ficha del contrato con su activo, generar-contratos-a-partir-de-pdf 2026-12-28) la lista junta los documentos
+/// de los dos registros, la columna «De» dice de cuál es cada uno y lo que se añade o vincula queda vinculado a los dos.
 /// </summary>
 public sealed class PanelDocumentosVM : ModeloVista
 {
@@ -18,11 +20,12 @@ public sealed class PanelDocumentosVM : ModeloVista
     private bool _ocupado;
     private string _mensaje = "";
 
-    internal PanelDocumentosVM(ModuloDocumentos modulo, Vinculo destino)
+    internal PanelDocumentosVM(ModuloDocumentos modulo, Vinculo destino, Vinculo? tambien = null)
     {
         _modulo = modulo;
         _acciones = new AccionesDocumentos(modulo);
         Destino = destino;
+        Tambien = tambien;
         AnadirCommand = new ComandoDelegado(() => _ = AnadirAsync(), () => !_ocupado);
         VincularArchivadoCommand = new ComandoDelegado(() => _ = VincularArchivadoAsync(), () => !_ocupado);
         AbrirCommand = new ComandoDelegado(p => _acciones.Abrir(Fila(p)), p => Fila(p) is not null);
@@ -38,8 +41,13 @@ public sealed class PanelDocumentosVM : ModeloVista
     }
 
     public Vinculo Destino { get; }
-    public string Titulo => $"Documentos de {Destino.Etiqueta}";
-    public string TextoSoltar => $"Suelta aquí ficheros: se archivan y quedan vinculados a {Destino.Etiqueta}";
+    /// <summary>Segundo registro cuyos documentos se ven también aquí (el activo del contrato); null en las demás fichas.</summary>
+    public Vinculo? Tambien { get; }
+    public bool ConTambien => Tambien is not null;
+    private IReadOnlyList<Vinculo> Destinos => Tambien is null ? [Destino] : [Destino, Tambien];
+    private string Etiquetas => Tambien is null ? Destino.Etiqueta : $"{Destino.Etiqueta} y {Tambien.Etiqueta}";
+    public string Titulo => Tambien is null ? $"Documentos de {Destino.Etiqueta}" : $"Documentos de {Destino.Etiqueta} y de su {TiposEntidad.Nombre(Tambien.TipoEntidad).ToLowerInvariant()}";
+    public string TextoSoltar => $"Suelta aquí ficheros: se archivan y quedan vinculados a {Etiquetas}";
 
     public ICommand AnadirCommand { get; }
     public ICommand VincularArchivadoCommand { get; }
@@ -67,9 +75,11 @@ public sealed class PanelDocumentosVM : ModeloVista
     {
         try
         {
-            var docs = await _modulo.Contexto.Servicio.DeAsync(_modulo.Contexto.IdSociedad, Destino);
+            var docs = (await _modulo.Contexto.Servicio.DeAsync(_modulo.Contexto.IdSociedad, Destino)).ToList();
+            if (Tambien is not null)
+                docs.AddRange((await _modulo.Contexto.Servicio.DeAsync(_modulo.Contexto.IdSociedad, Tambien)).Where(d => docs.All(x => x.IdDocumento != d.IdDocumento)));
             Cargado = true;
-            Filas = docs.Select(d => new FilaDocumentoVM(d, () => { }) { Excluir = Destino }).ToList();
+            Filas = docs.Select(d => new FilaDocumentoVM(d, () => { }) { Excluir = Destino, ExcluirTambien = Tambien }).ToList();
             Mensaje = "";
         }
         catch (Exception ex)
@@ -86,14 +96,14 @@ public sealed class PanelDocumentosVM : ModeloVista
     {
         if (rutas.Count == 0 || Ocupado) return;
         Ocupado = true;
-        try { await _modulo.AnadirAsync(rutas, mover: false, Destino); }
+        try { await _modulo.AnadirAsync(rutas, mover: false, Destino, Tambien); }
         finally { Ocupado = false; }
         await CargarAsync();
     }
 
     private async Task AnadirAsync()
     {
-        if (_modulo.Dialogos.ElegirFicheros($"Añadir documentos a {Destino.Etiqueta}", varios: true) is { Count: > 0 } rutas) await SoltarAsync(rutas);
+        if (_modulo.Dialogos.ElegirFicheros($"Añadir documentos a {Etiquetas}", varios: true) is { Count: > 0 } rutas) await SoltarAsync(rutas);
     }
 
     /// <summary>Busca entre los documentos archivados y vincula los elegidos a este registro.</summary>
@@ -101,17 +111,17 @@ public sealed class PanelDocumentosVM : ModeloVista
     {
         if (!await _modulo.Contexto.Servicio.PuedeAsync()) { _modulo.SinPermiso(); return; }
         var archivados = await _modulo.Contexto.Servicio.ListarAsync(_modulo.Contexto.IdSociedad, EstadosDocumento.Archivado);
-        var libres = archivados.Where(d => !d.Vinculos.Any(v => v.MismoDestino(Destino))).ToList();
+        var libres = archivados.Where(d => !Destinos.All(t => d.Vinculos.Any(v => v.MismoDestino(t)))).ToList();
         if (libres.Count == 0)
         {
             _modulo.Dialogos.Error("No hay documentos que vincular", "Todos los documentos archivados ya están vinculados aquí, o aún no hay ninguno. Usa «Añadir…» para subir uno nuevo.");
             return;
         }
-        var elegido = _modulo.Dialogos.ElegirDocumentos($"Vincular a {Destino.Etiqueta}", "Busca por título, tipo o vínculo y marca los que quieras vincular aquí. Siguen también en sus otros vínculos.", libres);
+        var elegido = _modulo.Dialogos.ElegirDocumentos($"Vincular a {Etiquetas}", "Busca por título, tipo o vínculo y marca los que quieras vincular aquí. Siguen también en sus otros vínculos.", libres);
         if (elegido is not { Count: > 0 }) return;
-        var r = await _modulo.Contexto.Servicio.VincularAsync(elegido, [Destino], reemplazar: false);
+        var r = await _modulo.Contexto.Servicio.VincularAsync(elegido, Destinos, reemplazar: false);
         if (!r.EsCorrecto) { _modulo.Dialogos.MostrarErrores("No se ha vinculado", [r.Error!]); return; }
-        _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(elegido.Count, "documento vinculado", "documentos vinculados")} a {Destino.Etiqueta}.");
+        _modulo.Contexto.Avisar($"{ModuloDocumentos.Plural(elegido.Count, "documento vinculado", "documentos vinculados")} a {Etiquetas}.");
         _modulo.Cambiado(this);
         await CargarAsync();
     }
@@ -131,6 +141,8 @@ public sealed class PanelDocumentosVM : ModeloVista
 
     private async Task DesvincularAsync(FilaDocumentoVM f)
     {
-        if (await _acciones.DesvincularAsync(f, f.Datos.Vinculos.First(v => v.MismoDestino(Destino)), this)) await CargarAsync();
+        // Desvincula del registro de la ficha; un documento que solo está aquí por el activo se desvincula del activo.
+        var vinculo = f.Datos.Vinculos.FirstOrDefault(v => v.MismoDestino(Destino)) ?? f.Datos.Vinculos.FirstOrDefault(v => Tambien is not null && v.MismoDestino(Tambien));
+        if (vinculo is not null && await _acciones.DesvincularAsync(f, vinculo, this)) await CargarAsync();
     }
 }

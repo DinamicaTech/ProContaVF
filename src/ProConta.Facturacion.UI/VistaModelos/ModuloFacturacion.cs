@@ -394,6 +394,12 @@ public sealed class ModuloFacturacion
     /// <summary>Apartado «Tareas» de un contrato (su Id y su código), con su número en la pestaña (docs/tareas.md). Null, no se ofrece.</summary>
     public Func<int, string, System.Windows.FrameworkElement>? TareasDeContrato { get; set; }
 
+    /// <summary>
+    /// Panel Documentos de un contrato (generar-contratos-a-partir-de-pdf 2026-12-28): id y rótulo del contrato, id y nombre de su activo (o null).
+    /// Junta los documentos del contrato y los de su activo; lo que se añade queda vinculado a los dos. Lo pone el programa con el gestor documental.
+    /// </summary>
+    public Func<int, string, int?, string?, System.Windows.FrameworkElement>? DocumentosDeContrato { get; set; }
+
     /// <summary>Abre (o activa) la pestaña Contratos.</summary>
     public void AbrirContratos()
     {

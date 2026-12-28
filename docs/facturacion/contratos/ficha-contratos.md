@@ -16,6 +16,7 @@ Pantalla de contratos de alquiler con su fecha de firma, inmueble y factura prog
 - 2026-12-27 13:45 · Derived from integraciones/whatsapp (entrega 4): botones «Enviar por WhatsApp…» (el último PDF generado del contrato, o lo genera; con varios arrendatarios pregunta a cuál; solo con WhatsApp activo) y «Certificado de empadronamiento…» (facturacion/contratos/certificado-empadronamiento) junto a «Enviar por correo…».
 - 2026-12-27 14:29 · Derived from facturacion/contratos/certificado-empadronamiento: «Enviar por WhatsApp…» y «Certificado de empadronamiento…» pasan a «Más ▾» en el pie (en una ventana estrecha el último botón quedaba fuera); el listado lleva «Certificado de empadronamiento…» en el menú contextual.
 - 2026-12-28 19:16 · Derived from facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf: estado «Firmado» en listado y ficha; en «Más ▾», «Adjuntar el contrato firmado…» y «Enlazar con la programada…» (pendiente de validar).
+- 2026-12-28 20:05 · Derived from facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf: pestaña «Documentos» con los documentos del contrato y de su activo (pendiente de validar).
 
 ## Requirements
 - 2026-12-04 17:56 · Cada contrato tiene su propia fecha de revisión (es un año desde la firma del contrato)

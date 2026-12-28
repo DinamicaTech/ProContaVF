@@ -540,6 +540,12 @@
             </ScrollViewer>
           </TabItem>
 
+          <!-- Documentos (generar-contratos-a-partir-de-pdf 2026-12-28): los del contrato y los de su activo -->
+          <TabItem Header="Documentos" Visibility="{Binding HayDocumentos, Converter={StaticResource Visible}}"
+                   ToolTip="Documentos del contrato y de su activo (contrato firmado, certificado energético, cédula…); lo que añadas aquí queda vinculado a los dos">
+            <ContentControl Content="{Binding PanelDocumentos}" Margin="12,8" />
+          </TabItem>
+
           <!-- Tareas (tareas 2026-12-15): recordatorios vinculados al contrato -->
           <TabItem Header="{Binding PanelTareas.DataContext.TituloPestana, FallbackValue=Tareas, TargetNullValue=Tareas}" Visibility="{Binding HayTareas, Converter={StaticResource Visible}}"
                    ToolTip="Tareas y recordatorios del contrato: avisan en la agenda de Inicio con la antelación de cada una">

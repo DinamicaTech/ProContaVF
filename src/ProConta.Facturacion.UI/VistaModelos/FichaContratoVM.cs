@@ -360,6 +360,8 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
             _tipo = _biblioteca!.Tipo(c.IdTipoContrato) ?? _biblioteca.Tipos[0];
             _activos = await _servicio.ActivosAsync(c.IdSociedad, _tipo, c.IdActivo);
             _activo = _activos.FirstOrDefault(a => a.Id == c.IdActivo);
+            // Se rehace al mostrar el contrato guardado: así recoge el PDF firmado recién adjuntado y un cambio de activo.
+            if (!c.EsNuevo) _documentosPanel = _modulo.DocumentosDeContrato?.Invoke(c.Id, c.Rotulo, c.IdActivo, _activo?.Nombre);
             _lugar = c.LugarFirma ?? "";
             _firma = TextoFecha(c.FechaFirma);
             _inicio = TextoFecha(c.FechaInicio);
@@ -586,6 +588,12 @@ public sealed partial class FichaContratoVM : ModeloVista, IPestanaTrabajo
     /// <summary>Apartado Tareas del contrato (tareas 2026-12-15); null mientras no esté guardado.</summary>
     public System.Windows.FrameworkElement? PanelTareas => _tareas;
     public bool HayTareas => _tareas is not null;
+
+    private System.Windows.FrameworkElement? _documentosPanel;
+
+    /// <summary>Apartado Documentos del contrato y de su activo (generar-contratos-a-partir-de-pdf 2026-12-28); null mientras no esté guardado.</summary>
+    public System.Windows.FrameworkElement? PanelDocumentos => _documentosPanel;
+    public bool HayDocumentos => _documentosPanel is not null;
 
     public string TextoPestanaFaltan => NumeroFaltan > 0 ? $"Faltan ({NumeroFaltan})" : "Faltan";
     public string InfoPie => NumeroFaltan > 0
