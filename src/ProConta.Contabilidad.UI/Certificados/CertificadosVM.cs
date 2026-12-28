@@ -127,6 +127,13 @@ public sealed class FilaCertificadoVM(FilaCertificado fila, DestinoCertificados?
             : "Los importes de hoy no son los del documento guardado (una factura o un asiento ha cambiado): «Volver a generar» lo actualiza",
     };
     public string Generado => Fila.FechaGeneracion is DateTime f && Fila.Generado ? Formatos.Fecha(f) : "—";
+    /// <summary>Firma electrónica del PDF vigente (firma-digital-pdf): la fecha, o por qué no.</summary>
+    public string Firmado => Fila.FechaFirma is DateTime f && Fila.Generado ? Formatos.Fecha(f) : !FirmaCertificados.SeFirma(Fila.Tipo) ? "No se firma" : "—";
+    public string AyudaFirmado => Fila.FechaFirma is not null && Fila.Generado ? $"Firmado electrónicamente por {Fila.Firmante} el {Fila.FechaFirma:dd/MM/yyyy HH:mm}"
+        : !FirmaCertificados.SeFirma(Fila.Tipo) ? "Este documento no certifica nada en nombre de la sociedad: no se firma"
+        : !Fila.Generado ? "Aún no se ha generado"
+        : !Fila.Definitivo ? "Los borradores no se firman"
+        : "Sin firma electrónica: «Firmar» (clic derecho) lo firma con el certificado de la empresa";
     public bool SinEmail => Destino is { TieneEmail: false } || Calculado.IdTercero is null;
     public string Enviado => Fila.FechaEnvio is DateTime f ? Formatos.Fecha(f) : SinEmail ? "Sin email" : "—";
     public string AyudaEnviado => Fila.FechaEnvio is not null ? $"Enviado a {Fila.EnviadoA}"
@@ -426,6 +433,7 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             new(textoGenerar + (m.Count > 1 ? $" ({generables.Count})" : ""),
                 generables.Count == 0 ? "Ya no salen en su modelo: no hay nada que generar" : $"Saldrá{(generables.Count == 1 ? "" : "n")} como {(definitivo ? "definitivo" : "borrador")}; se guarda en Documentos",
                 generables.Count > 0 && _ctx.HtmlAPdf is not null, new ComandoDelegado(() => _ = GenerarAsync(generables))),
+            Firmar(m),
             new("Enviar por correo…",
                 conEmail == 0 ? (m.Count == 1 ? "El tercero no tiene email en su ficha" : "Ninguno tiene email en su ficha") : conEmail < m.Count ? $"{m.Count - conEmail} sin email no se envían" : null,
                 conEmail > 0 && _ctx.EnviarLote is not null, new ComandoDelegado(() => _ = EnviarAsync(m))),
@@ -445,6 +453,61 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
             new("Abrir la ficha del tercero", uno is { Calculado.IdTercero: null } ? "Este NIF no tiene ficha de tercero" : uno is null ? "Solo con uno seleccionado" : null,
                 uno is { Calculado.IdTercero: not null } && _ctx.AbrirFicha is not null, new ComandoDelegado(() => _ctx.AbrirFicha!(uno!.Calculado.IdTercero!.Value, null))),
         ];
+    }
+
+    /// <summary>«Firmar» (firma-digital-pdf): los definitivos al día ya generados de los tipos que certifican y sin firmar.</summary>
+    private OpcionMenuVM Firmar(IReadOnlyList<FilaCertificadoVM> m)
+    {
+        var firmables = m.Where(PuedeFirmarse).ToList();
+        string? motivo = firmables.Count > 0 ? (firmables.Count < m.Count ? $"Firma {firmables.Count}; {m.Count - firmables.Count} no se pueden firmar (se dice por qué)"
+                : "Firma el PDF con el certificado de la empresa y lo guarda como versión nueva en Documentos")
+            : m.All(f => !FirmaCertificados.SeFirma(f.Fila.Tipo)) ? "La relación de los inquilinos y las operaciones del 347 no se firman"
+            : m.All(f => f.Fila.Firmado) ? (m.Count == 1 ? "Ya está firmado" : "Ya están firmados")
+            : m.Any(f => !f.Fila.Generado) ? "Genéralo antes; los borradores no se firman"
+            : "Solo se firman los definitivos al día (no los borradores ni los desactualizados)";
+        return new("Firmar" + (m.Count > 1 ? $" ({firmables.Count})" : ""), motivo, firmables.Count > 0, new ComandoDelegado(() => _ = FirmarAsync(m)));
+    }
+
+    private static bool PuedeFirmarse(FilaCertificadoVM f) =>
+        FirmaCertificados.SeFirma(f.Fila.Tipo) && f.Fila.Generado && f.Fila.Definitivo && !f.Fila.Firmado && !f.Fila.YaNoSale && f.Fila.Estado == EstadoCertificado.Definitivo;
+
+    /// <summary>Errores del certificado de la empresa: valen para todos, así que se para al primero.</summary>
+    private static bool ErrorDelCertificado(Error e) =>
+        e.Codigo is "Firma.SinCertificado" or "Firma.CertificadoNoInstalado" or "Firma.CertificadoCaducado" or "Firma.CertificadoNoVigente" or "Firma.ClaveNoDisponible" or "Firma.AlmacenCertificados";
+
+    /// <summary>
+    /// «Firmar»: firma los elegidos que se pueden firmar y guarda cada uno como versión nueva en Documentos; de los demás dice por qué no. Si falla el
+    /// certificado de la empresa, para y lo dice una vez.
+    /// </summary>
+    public async Task FirmarAsync(IReadOnlyList<FilaCertificadoVM> filas)
+    {
+        if (Ocupado || filas.Count == 0) return;
+        Ocupado = true;
+        var errores = new List<Error>();
+        var firmados = 0;
+        var hechos = new HashSet<int>();
+        try
+        {
+            for (var i = 0; i < filas.Count; i++)
+            {
+                // Los arrendatarios de un mismo contrato comparten el documento: se firma una vez.
+                if (filas[i].Fila.IdDocumento is int doc && hechos.Contains(doc)) continue;
+                Progreso = $"Firmando {i + 1} de {filas.Count}: {filas[i].Tercero}…";
+                var r = await _ctx.Servicio.FirmarAsync(_ctx.Trabajo, filas[i].Fila, _ctx.Actor);
+                if (r.EsCorrecto) { firmados++; hechos.Add(r.Valor.IdDocumento); continue; }
+                errores.AddRange(r.Errores);
+                if (r.Errores.Any(ErrorDelCertificado)) break;
+            }
+        }
+        finally
+        {
+            Progreso = "";
+            Ocupado = false;
+        }
+        if (firmados > 0)
+            _ctx.Avisar($"{Formatos.Plural(firmados, "documento firmado", "documentos firmados")} electrónicamente y guardado{(firmados == 1 ? "" : "s")} como versión nueva en Documentos.");
+        if (errores.Count > 0) _dialogos.MostrarErrores(firmados == 0 ? "No se ha firmado nada" : $"No se han podido firmar {errores.Count}", errores);
+        await CargarAsync();
     }
 
     // ---------- acciones ----------
@@ -496,15 +559,21 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         if (Ocupado || _lista is null || _ctx.HtmlAPdf is null || filas.Count == 0) return;
         Ocupado = true;
         var errores = new List<Error>();
-        int definitivos = 0, borradores = 0;
+        int definitivos = 0, borradores = 0, firmados = 0;
         try
         {
             for (var i = 0; i < filas.Count; i++)
             {
                 Progreso = $"Generando {i + 1} de {filas.Count}: {filas[i].Tercero}…";
                 var r = await _ctx.Servicio.GenerarAsync(_ctx.Trabajo, _lista, filas[i].Fila, _ctx.HtmlAPdf, _ctx.Actor);
-                if (!r.EsCorrecto) errores.AddRange(r.Errores);
-                else if (r.Valor.Definitivo) definitivos++; else borradores++;
+                if (!r.EsCorrecto)
+                {
+                    errores.AddRange(r.Errores);
+                    // Sin el certificado de la empresa no se puede firmar ninguno: se para y se dice una vez.
+                    if (r.Errores.Any(ErrorDelCertificado)) break;
+                }
+                else if (r.Valor.Definitivo) { definitivos++; if (r.Valor.Firmado) firmados++; }
+                else borradores++;
             }
         }
         finally
@@ -516,7 +585,8 @@ public sealed class CertificadosVM : ModeloVista, IPestanaTrabajo
         if (n > 0)
             _ctx.Avisar($"{Formatos.Plural(n, "documento generado", "documentos generados")} " +
                 (borradores == 0 ? "como definitivo" + (n == 1 ? "" : "s") : definitivos == 0 ? "como BORRADOR" : $"({definitivos} definitivos y {borradores} como BORRADOR)") +
-                $" y guardado{(n == 1 ? "" : "s")} en Documentos › {_ctx.Trabajo.Ejercicio} › Certificados, vinculado{(n == 1 ? "" : "s")} al tercero y al ejercicio.");
+                $" y guardado{(n == 1 ? "" : "s")} en Documentos › {_ctx.Trabajo.Ejercicio} › Certificados, vinculado{(n == 1 ? "" : "s")} al tercero y al ejercicio." +
+                (firmados == 0 ? "" : firmados == n ? (n == 1 ? " Lleva la firma electrónica." : " Todos llevan la firma electrónica.") : $" {firmados} con firma electrónica."));
         if (errores.Count > 0) _dialogos.MostrarErrores(n == 0 ? "No se ha generado nada" : $"No se han podido generar {errores.Count}", errores);
         await CargarAsync();
     }

@@ -557,6 +557,14 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             Grupo = grupo, SoloLectura = true, Ancho = "l", Sinonimos = ["huella"], AccionJunto = "probaraeat",
             Ayuda = "Huella del certificado que usa ahora la empresa, para comprobar cuál es. Cambia al guardar otro en «Certificado digital».",
         },
+        new("FirmarCertificados", "Firmar los certificados al generarlos", TipoCampo.Logico)
+        {
+            Grupo = grupo, NuevaFila = true, Sinonimos = ["firma", "firmar", "electrónica", "certificados", "retenciones", "empadronamiento", "pades"],
+            Ayuda = "Marcada, los certificados definitivos de retenciones (trabajo, profesionales, dividendos y alquileres) y el de alquiler para el " +
+                "empadronamiento salen firmados electrónicamente con el certificado digital de arriba al generarlos, con la firma en su recuadro. Los borradores " +
+                "nunca se firman. Si el certificado falta, no está en este equipo o ha caducado, el certificado no se genera y el aviso dice qué hacer. " +
+                "Los ya generados se firman con «Firmar» en Contabilidad › Certificados.",
+        },
         new("Entorno", "Entorno de VeriFactu", TipoCampo.Lista)
         {
             Grupo = grupo, NuevaFila = true, Ancho = "m", SoloLectura = true, AccionJunto = AccionProduccion, Sinonimos = ["verifactu", "entorno", "pruebas", "producción", "aeat"],
@@ -572,6 +580,7 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
         var instalados = (certificados ?? AlmacenCertificados.CertificadosEquipo)();
         var guardadas = await HuellasAsync();
         var entornos = await EntornosAsync();
+        var firmar = await FirmarAsync();
         var opciones = new List<OpcionCampo> { new(null, "Sin certificado") };
         opciones.AddRange(instalados.Select(x => new OpcionCampo(x.Huella, x.Texto)));
         foreach (var h in guardadas.Values.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
@@ -584,8 +593,20 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             r["Huella"] = huella is null ? null : opciones.FirstOrDefault(o => string.Equals(o.Valor as string, huella, StringComparison.OrdinalIgnoreCase))?.Valor;
             r["HuellaGuardada"] = huella;
             r["Entorno"] = r.Clave is not null && entornos.TryGetValue(Convert.ToString(r.Clave, CultureInfo.InvariantCulture)!, out var e) ? e : "PRUEBAS";
+            r["FirmarCertificados"] = r.Clave is not null && firmar.Contains(Convert.ToString(r.Clave, CultureInfo.InvariantCulture)!);
         }
     }
+
+    /// <summary>Las sociedades que firman sus certificados al generarlos (VeriFactuConfiguracion.FirmarCertificados, firma-digital-pdf).</summary>
+    private Task<HashSet<string>> FirmarAsync() =>
+        bd.EjecutarAsync(async s =>
+        {
+            var r = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!s.LeerEsquema().ExisteColumna("VeriFactuConfiguracion", "FirmarCertificados")) return r;
+            foreach (var id in await s.ConsultarAsync("SELECT IdSociedad FROM VeriFactuConfiguracion WHERE FirmarCertificados = True", f => (f.Texto("IdSociedad") ?? "").Trim()))
+                r.Add(id);
+            return r;
+        });
 
     /// <summary>Huella guardada de cada sociedad que tiene fila en VeriFactuConfiguracion (null si está vacía).</summary>
     private Task<Dictionary<string, string?>> HuellasAsync() =>
@@ -616,14 +637,16 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
     {
         var id = Convert.ToString(clave, CultureInfo.InvariantCulture)!;
         var huella = registro.Texto("Huella");
+        var firmar = registro.Logico("FirmarCertificados");
         var actual = (await HuellasAsync()).TryGetValue(id, out var h) ? (Existe: true, Huella: h) : (Existe: false, Huella: null);
-        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && (actual.Existe || huella is null)) return Resultado.Correcto();
+        var firmaba = (await FirmarAsync()).Contains(id);
+        if (string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase) && (actual.Existe || huella is null) && firmar == firmaba) return Resultado.Correcto();
         try
         {
             await bd.EjecutarAsync(async s =>
             {
                 // El número de serie se quita: manda la huella elegida aquí.
-                if (actual.Existe)
+                if (actual.Existe && !string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase))
                     await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
                 else
                 {
@@ -631,6 +654,8 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
                     var siguiente = Convert.ToInt32(await s.EscalarAsync("SELECT IIf(MAX(IdVeriFactuConfiguracion) Is Null, 0, MAX(IdVeriFactuConfiguracion)) + 1 FROM VeriFactuConfiguracion"), CultureInfo.InvariantCulture);
                     await s.EjecutarAsync("INSERT INTO VeriFactuConfiguracion (IdVeriFactuConfiguracion, IdSociedad, CertificateThumbprint, Entorno) VALUES (?, ?, ?, ?)", siguiente, id, huella, "PRUEBAS");
                 }
+                if (firmar != firmaba && s.LeerEsquema().ExisteColumna("VeriFactuConfiguracion", "FirmarCertificados"))
+                    await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET FirmarCertificados = ? WHERE IdSociedad = ?", firmar, id);
                 return true;
             });
         }

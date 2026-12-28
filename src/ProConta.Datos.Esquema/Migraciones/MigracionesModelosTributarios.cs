@@ -257,4 +257,26 @@ public static class MigracionesModelosTributarios
             new("CertificadosTerceros", "EnviadoA", "Direcciones a las que se envió la última vez."),
         ],
     };
+    /// <summary>
+    /// Firma electrónica de los certificados en PDF (esquema 150; contabilidad/modelos-tributarios/certificados/firma-digital-pdf 2026-12-28): la casilla
+    /// de cada empresa que firma los certificados definitivos al generarlos (junto a su certificado digital, en VeriFactuConfiguracion) y, en cada
+    /// certificado generado, cuándo y con qué certificado se firmó su PDF vigente (la columna «Firmado» de Contabilidad › Certificados). Solo añade;
+    /// la casilla nace apagada. Corrige además la descripción de CertificadosTerceros.Tipo, que ya tiene el 7 (empadronamiento).
+    /// </summary>
+    public static Migracion FirmaCertificados { get; } = new(
+        "20261228_1130_FIRMA_CERTIFICADOS", 261228113,
+        "Certificados para terceros: casilla de la empresa para firmarlos electrónicamente al generarlos, y fecha y firmante de la firma de cada uno.",
+        "contabilidad/modelos-tributarios/certificados/firma-digital-pdf",
+        new AnadirColumnaObligatoria("VeriFactuConfiguracion", "FirmarCertificados", "YESNO", "False"),
+        new AnadirColumna("CertificadosTerceros", "FechaFirma", "DATETIME"),
+        new AnadirColumna("CertificadosTerceros", "Firmante", "TEXT(150)"))
+    {
+        Descripciones =
+        [
+            new("VeriFactuConfiguracion", "FirmarCertificados", "Sí: los certificados definitivos de retenciones y de empadronamiento se firman electrónicamente con el certificado digital de la empresa al generarlos (nunca los borradores). Se marca en Parámetros y tablas › Empresas, junto al certificado."),
+            new("CertificadosTerceros", "Tipo", "Tipo: 1 retenciones del trabajo, 2 de profesionales, 3 de dividendos, 4 de alquileres, 5 alquileres facturados a inquilinos, 6 operaciones con terceros (347), 7 certificado de alquiler para el empadronamiento."),
+            new("CertificadosTerceros", "FechaFirma", "Fecha y hora en que se firmó electrónicamente el PDF vigente; vacía si no está firmado (al volver a generarlo sin firma se vacía)."),
+            new("CertificadosTerceros", "Firmante", "Titular del certificado con el que se firmó (nombre, NIF y la sociedad representada); vacío si no está firmado."),
+        ],
+    };
 }
