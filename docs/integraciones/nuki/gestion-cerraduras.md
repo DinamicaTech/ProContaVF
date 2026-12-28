@@ -34,4 +34,3 @@ Validado por el propietario el 2026-12-28 (esquema 140): pestaña «Cerraduras»
 - 2026-12-26 17:03 · answer: hora de llegada desde el primer uso del código → rellenar la columna Hora del Planning si está vacía, sin pisar la escrita a mano (A).
 - 2026-12-26 17:03 · answer: avisos de Inicio con el último estado guardado en la BD, sin llamar a Nuki desde Inicio → Ok.
 - 2026-12-26 17:03 · answer: «Borrar caducados» borra todos los códigos de teclado caducados, con lista y confirmación → Ok.
-- 2026-12-28 10:43 · Pestaña cerraduras validada
