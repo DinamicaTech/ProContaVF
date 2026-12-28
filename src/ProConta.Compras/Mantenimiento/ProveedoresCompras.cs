@@ -646,8 +646,12 @@ public sealed class ComplementoCertificadoEmpresa(IBaseDatos bd, string grupo, s
             await bd.EjecutarAsync(async s =>
             {
                 // El número de serie se quita: manda la huella elegida aquí.
-                if (actual.Existe && !string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase))
-                    await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
+                if (actual.Existe)
+                {
+                    // Con la fila ya creada, solo se toca la huella si cambia (marcar o desmarcar la casilla de firma no la reescribe).
+                    if (!string.Equals(actual.Huella, huella, StringComparison.OrdinalIgnoreCase))
+                        await s.EjecutarAsync("UPDATE VeriFactuConfiguracion SET CertificateThumbprint = ?, CertificateSerial = Null WHERE IdSociedad = ?", huella, id);
+                }
                 else
                 {
                     // La clave de la maestra no siempre es autonumérica: la siguiente libre vale en los dos casos.
