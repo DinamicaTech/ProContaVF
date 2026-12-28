@@ -1,12 +1,11 @@
 ---
 title: Nuki
 depends_on: [facturacion/reservas/planilla-de-reservas/planning, plataforma/automatizaciones, datos/esquema]
-status: draft
 threads:
   - 2026-12-26 13:52 · Integrar Nuki para los códigos de acceso | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G9sTZCgU6T5JKmxGKuLMQTb
 ---
 ## Summary
-Integración con Nuki, la cerradura de los pisos turísticos (entrega 3 de facturacion/reservas/planilla-de-reservas), programada y pendiente de la validación del propietario. El programa crea el código de acceso de cada estancia en la cerradura de su piso, válido solo de la llegada a la salida, lo guarda en la reserva, lo envía al huésped por el chat de Avaibook y lo mantiene al día al reimportar, en lugar de crearlo y apuntarlo a mano.
+Integración con Nuki, la cerradura de los pisos turísticos (entrega 3 de facturacion/reservas/planilla-de-reservas), validada por el propietario el 28/12 e instalada en producción. El programa crea el código de acceso de cada estancia en la cerradura de su piso, válido solo de la llegada a la salida, lo guarda en la reserva, lo envía al huésped por el chat de Avaibook y lo mantiene al día al reimportar, en lugar de crearlo y apuntarlo a mano.
 - **Conexión**: Parámetros y tablas › Integraciones › «Nuki · Conexión» (token de Nuki Web cifrado por sociedad, horas «desde» 15:00 y «hasta» 12:00, días tras la salida para borrar el código, 3, y texto del mensaje con {codigo}, {piso}, {entrada}, {salida}, {horaDesde} y {horaHasta}), con banda de estado y «Probar la conexión», que lee las cerraduras de la cuenta; en «Nuki · Cerraduras» se elige el piso (activo) de cada una y se ve si tiene el Keypad emparejado.
 - **Ventas por facturar (listado y Planning)**, menú contextual con una reserva: «Crear el código de acceso» (reserva por llegar o en curso, no anulada, sin código, con piso con cerradura vinculada y con teclado; si no se puede, la ayuda dice por qué) y «Enviar el código de acceso al huésped…» (ventas del API de Avaibook con código: enseña el mensaje, pide confirmación, lo envía y marca «Enviado»).
 - **Al importar de Avaibook** (y en la acción del agente que reimporta para la tasa): reserva anulada → se borra en Nuki y en la reserva; fechas cambiadas → se cambia la ventana en Nuki; código cambiado a mano → se cambia en Nuki; código quitado a mano o reserva cambiada de piso → se borra en Nuki; salida hace más de los días configurados → se borra en Nuki y el código queda en la reserva como histórico. Repetirlo no cambia nada.
@@ -42,3 +41,4 @@ Esquema 139 (tablas ConexionesNuki y CerradurasNuki, VentasPorFacturar.IdAutoriz
 - 2026-12-26 14:00 · answer: envío automático como borrador aparte → Ok.
 - 2026-12-26 17:05 · Derived from integraciones/nuki/gestion-cerraduras: leer de Nuki el estado de cada cerradura (cerrada o abierta, puerta, conexión, batería de la cerradura y del teclado, ajustes) y su registro de accesos, y activar o desactivar un código sin borrarlo.
 - 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): «Enviar el código de acceso al huésped…» manda también por WhatsApp (plantilla codigo_acceso, en el idioma del móvil) si la reserva tiene móvil de WhatsApp, a la vez que por Avaibook; si un canal falla el otro sigue y queda enviado si ha salido por alguno.
+- 2026-12-28 10:26 · Validado por el propietario («Validado», 28/12, tras probarlo en producción).
