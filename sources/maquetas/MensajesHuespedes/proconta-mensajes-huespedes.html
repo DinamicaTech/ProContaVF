@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mensajes a huéspedes · pestaña</title>
+<meta name="claude:search" content="Maqueta de la pestaña Mensajes de Ventas por facturar en ProContaVF, un programa de facturación de escritorio. Lista los mensajes que recibe el huésped de un piso turístico, con quién los envía y cuándo, y deja escribir el texto base, sus traducciones y los datos fijos de cada piso, y copiar asunto y cuerpo para pegarlos en las plantillas de Avaibook. Datos ficticios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mismos tokens que el resto de maquetas de ProContaVF. Idea: a la izquierda la secuencia, a la derecha el mensaje
+   elegido para un piso y un idioma, con el botón de copiar y la marca de qué está ya pegado en Avaibook. */
+:root{
+  --navy:#14213A;--ink:#16213A;--mut:#646A78;--txt2:#3B4252;
+  --or:#F4A259;--or2:#D9622B;--bg:#F1EEE7;--bg2:#FBFAF7;--card:#FFFFFF;--ln:#ECE8DE;--ln2:#F3F0E9;--ln3:#E1DDD2;
+  --inb:#E4E1D8;--inbg:#FAF9F6;--blue:#1D5C8C;--blueb:#E3ECF6;--green:#1E6B45;--greenb:#E2F0E8;--red:#B42318;--redb:#FDF1EF;
+  --amb:#8A4410;--ambb:#FFEBD6;--selb:#DCE8F6;--gris:#EEF0F3;
+  --topln:#3A4A6A;--top1:#DCE1EA;--top2:#C9CED8;--white:#FFFFFF;
+  --f-ui:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);margin:0;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--or2);outline-offset:1px}
+.pad{padding-left:16px;padding-right:16px}
+.demo{background:var(--ink);color:var(--top2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:8px;font-size:13px;border-bottom:2px dashed var(--or)}
+.demo b{background:var(--or);color:var(--ink);font:600 11px var(--f-mono);padding:2px 7px;border-radius:3px}
+.demo .ver{margin-left:auto;font:12px var(--f-mono)}
+.top{background:var(--navy);color:var(--white);display:flex;align-items:center;gap:12px;padding-block:9px;flex-wrap:wrap}
+.logo{font:700 16px var(--f-ui)}
+.ctx{border:1px solid var(--topln);border-radius:6px;padding:2px 9px;font-size:12.5px;color:var(--top1)}
+.top .op{margin-left:auto;font-size:13px;color:var(--top2)}
+.dtabs{display:flex;gap:2px;background:var(--bg);padding-top:6px;border-bottom:1px solid var(--ln3)}
+.dtabs span{padding:5px 12px;font-size:12.5px;color:var(--mut);border-radius:6px 6px 0 0;white-space:nowrap}
+.dtabs span.on{background:var(--card);color:var(--ink);font-weight:600;border:1px solid var(--ln3);border-bottom-color:var(--card);margin-bottom:-1px}
+.cuerpo{padding-block:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-height:86vh}
+h1{font:600 18px var(--f-ui);margin:0}
+h2{font:600 15px var(--f-ui);margin:0}
+h3{font:600 13px var(--f-ui);margin:0;color:var(--txt2)}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{margin-left:auto}
+.btn{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--navy);color:var(--white);border-color:var(--navy)}
+.seg{display:inline-flex;background:var(--ln2);border-radius:7px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--txt2)}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 2px rgba(20,33,58,.12);color:var(--ink);font-weight:500}
+.lbl{font-size:12.5px;color:var(--mut)}
+.vtabs{display:flex;gap:4px;border-bottom:2px solid var(--ln3)}
+.vtabs button{border:0;background:none;padding:7px 14px;cursor:pointer;font-size:14px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px}
+.vtabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--or2)}
+.vtabs .nuevo{font:600 10px var(--f-mono);background:var(--or);color:var(--ink);border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--greenb);color:var(--green)}.pill.av{background:var(--ambb);color:var(--amb)}
+.pill.gr{background:var(--gris);color:var(--mut)}.pill.az{background:var(--blueb);color:var(--blue)}
+.pill.ro{background:var(--redb);color:var(--red)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:9px}
+.nota{background:var(--blueb);border:1px solid #C9D9EC;color:#17466B;border-radius:8px;padding:8px 12px;font-size:13px}
+.dos{display:grid;grid-template-columns:400px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:980px){.dos{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%}
+.lista th{font:600 12px var(--f-ui);color:var(--mut);text-align:left;padding:7px 9px;border-bottom:1px solid var(--ln3);background:var(--bg2)}
+.lista td{padding:7px 9px;border-bottom:1px solid var(--ln2);vertical-align:top;font-size:13px}
+.lista tr{cursor:pointer}
+.lista tr:hover td{background:var(--bg2)}
+.lista tr.sel td{background:var(--selb)}
+.lista .n{font:500 12.5px var(--f-mono);color:var(--mut);width:34px}
+.lista .cu{color:var(--mut);font-size:12px}
+.det{padding:14px;display:flex;flex-direction:column;gap:12px}
+.datos{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 10px;font-size:13px}
+.datos dt{color:var(--mut)}.datos dd{margin:0}
+.idi{display:flex;gap:4px;flex-wrap:wrap}
+.idi button{border:1px solid var(--inb);background:var(--card);border-radius:7px;padding:4px 10px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:center}
+.idi button[aria-pressed=true]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--top2)}
+.dot.ok{background:var(--green)}.dot.av{background:var(--or2)}.dot.ro{background:var(--red)}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:1200px){.ed{grid-template-columns:1fr}}
+.caja{border:1px solid var(--inb);border-radius:8px;overflow:hidden;background:var(--inbg)}
+.caja .cab{display:flex;gap:6px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--inb);background:var(--bg2);flex-wrap:wrap}
+.caja .cab .btn{padding:2px 8px;font-size:12.5px}
+.asunto{width:100%;border:0;border-bottom:1px solid var(--inb);padding:7px 10px;background:var(--card);font-weight:600}
+.txt{padding:4px 12px 10px;min-height:260px;max-height:430px;overflow:auto;background:var(--card);font-size:13.5px}
+.txt p{margin:8px 0}.txt ul{margin:6px 0;padding-left:20px}
+.par{background:var(--blueb);color:var(--blue);border-radius:4px;padding:0 3px;font:12px var(--f-mono)}
+.fijo{background:var(--ambb);color:var(--amb);border-radius:4px;padding:0 3px;font-size:12.5px}
+.vacio{color:var(--mut);padding:30px 12px;text-align:center;font-size:13px}
+.pisos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;padding:12px 14px}
+.pisos label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+.pisos input{border:1px solid var(--inb);border-radius:6px;padding:4px 8px;background:var(--inbg);font-size:13px;width:100%}
+.matriz td,.matriz th{padding:4px 8px;font-size:12.5px;text-align:center;border-bottom:1px solid var(--ln2)}
+.matriz th:first-child,.matriz td:first-child{text-align:left}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--white);padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="demo pad"><b>MAQUETA</b><span>Pestaña «Mensajes» de Ventas por facturar · datos ficticios · elige un mensaje, un piso y un idioma; los botones de copiar funcionan</span><span class="ver">v1 · 2026-12-28</span></div>
+<div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador</span></div>
+<div class="dtabs pad"><span>Inicio</span><span class="on">Ventas por facturar</span><span>Facturas</span></div>
+
+<div class="cuerpo pad">
+  <div class="barra">
+    <h1>Ventas por facturar</h1>
+    <span class="sp"></span>
+    <button class="btn" data-t="Abre en el navegador Conversaciones › Mensajes automáticos de Avaibook." title="Abre en el navegador la pantalla de plantillas de Avaibook, donde se pega cada mensaje">Abrir las plantillas de Avaibook</button>
+    <button class="btn" data-t="Enseña los pasos: crear plantilla, elegir evento y cuándo, asociar el piso, pegar asunto y cuerpo en cada idioma." title="Recuerda paso a paso cómo se crea una plantilla en Avaibook y qué elegir en cada mensaje">Cómo se pega en Avaibook</button>
+  </div>
+
+  <div class="vtabs" role="tablist">
+    <button role="tab" aria-selected="false" data-t="Sin cambios.">Listado</button>
+    <button role="tab" aria-selected="false" data-t="Sin cambios.">Calendario</button>
+    <button role="tab" aria-selected="false" data-t="Sin cambios.">Planning</button>
+    <button role="tab" aria-selected="true">Mensajes<span class="nuevo">NUEVO</span></button>
+  </div>
+
+  <div class="nota">Los mensajes <b>de Avaibook</b> se escriben aquí y se pegan a mano en sus plantillas, porque Avaibook no deja crearlas desde fuera. Los <b>de ProContaVF</b> salen solos. El punto de cada idioma dice si lo pegado en Avaibook está al día.</div>
+
+  <div class="dos">
+    <!-- secuencia -->
+    <div class="card" style="overflow:hidden">
+      <table class="lista" id="lista"></table>
+    </div>
+
+    <!-- mensaje elegido -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card det" id="det"></div>
+
+      <div class="card">
+        <div class="barra" style="padding:10px 14px;border-bottom:1px solid var(--ln2)"><h2>Datos fijos de cada piso</h2><span class="lbl">Se escriben una vez y se insertan solos en los mensajes de ese piso</span></div>
+        <div class="pisos" id="pisoDatos"></div>
+      </div>
+
+      <div class="card">
+        <div class="barra" style="padding:10px 14px;border-bottom:1px solid var(--ln2)"><h2>Qué está pegado en Avaibook</h2><span class="lbl" id="resumen"></span></div>
+        <div style="padding:6px 14px 12px;overflow:auto"><table class="matriz" id="matriz"></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const IDI = [['es','Español'],['en','Inglés'],['de','Alemán'],['fr','Francés'],['it','Italiano']];
+const PISOS = {
+  P:{n:'Piso Playa', d:{'Dirección (portal y puerta)':'Escalera B · 1.º 2.ª','Código de la caja de llaves':'0000','Cómo llegar a la puerta':'Escalera de la derecha, primera planta, puerta de la derecha.','Parking':'Plaza 17, en la esquina; se aparca en diagonal.','Wifi · red':'PisoPlaya','Wifi · contraseña':'ejemplo-1234','Teléfono de ayuda':'+34 600 000 000','Guía del piso':'easybookspain.com/castelldefels133'}},
+  C:{n:'Piso Can Bou', d:{'Dirección (portal y puerta)':'Portal 2 · 3.º 1.ª','Código de la caja de llaves':'1111','Cómo llegar a la puerta':'Ascensor a la tercera planta, primera puerta.','Parking':'Sin plaza; zona verde en la calle.','Wifi · red':'PisoCanBou','Wifi · contraseña':'ejemplo-5678','Teléfono de ayuda':'+34 600 000 000','Guía del piso':'easybookspain.com/canbou'}}
+};
+const P = s => `<span class="par" title="Lo rellena Avaibook con los datos de la reserva">#${s}#</span>`;
+const F = k => `<span class="fijo" data-k="${k}" title="Dato fijo del piso: «${k}»"></span>`;
+
+const M = [
+ {n:'1', t:'Confirmación de la reserva', q:'a', ev:'Al recibir o crear una reserva confirmada', cu:'En el momento del evento', adj:'—',
+  es:{a:'Tu reserva está confirmada', h:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Gracias por tu reserva. Será un placer recibiros en <strong>${P('nombre_alojamiento')}</strong>.</p><p><strong>Tu reserva</strong></p><ul><li>Entrada: <strong>${P('f_entrada')}</strong>, a partir de las ${P('hora_check_in')}</li><li>Salida: <strong>${P('f_salida')}</strong>, hasta las ${P('hora_check_out')}</li></ul><p><strong>Qué necesitamos de ti</strong></p><p>Respóndenos con cuántos vendréis: adultos, niños (con su edad), bebés y mascotas.</p><p><strong>A tener en cuenta</strong></p><ul><li>La entrada es autónoma, con un código que recibirás el día antes de la llegada.</li><li>Puedes entrar hasta las 23:00 h. Más tarde no podemos garantizar que nos localices si surge algo.</li><li>La tasa turística no está incluida y se paga en el check-in.</li></ul><p>Unos días antes de llegar te enviaremos las instrucciones.</p><p>Marta</p>`},
+  en:{a:'Your booking is confirmed', h:`<p>Hello ${P('viajero_solo_nombre')},</p><p>Thank you for your booking. We look forward to welcoming you to <strong>${P('nombre_alojamiento')}</strong>.</p><p><strong>Your booking</strong></p><ul><li>Check-in: <strong>${P('f_entrada')}</strong>, from ${P('hora_check_in')}</li><li>Check-out: <strong>${P('f_salida')}</strong>, by ${P('hora_check_out')}</li></ul><p><strong>What we need from you</strong></p><p>Please reply with how many of you are coming: adults, children (with their ages), babies and pets.</p><p><strong>Good to know</strong></p><ul><li>Check-in is self-service, with a code you will receive the day before arrival.</li><li>You can check in until 11 pm. After that we cannot guarantee you will reach us if something comes up.</li><li>Tourist tax is not included and is paid at check-in.</li></ul><p>A few days before you arrive we will send you the instructions.</p><p>Marta</p>`},
+  est:{P:{es:'ok',en:'ok',de:'no',fr:'no',it:'no'}, C:{es:'ok',en:'av',de:'no',fr:'no',it:'no'}}},
+ {n:'1b', t:'¿Cuántos sois?', q:'p', ev:'—', cu:'Unos días antes de la entrada, solo si la reserva no tiene las personas apuntadas', adj:'—',
+  es:{h:`<p>Hola [nombre]:</p><p>Para preparar el piso necesitamos saber cuántos vendréis: adultos, niños (con su edad), bebés y mascotas. Gracias.</p><p>Marta</p>`}},
+ {n:'2', t:'Registro de viajeros', q:'a', ev:'El Fast Check-in de Avaibook', cu:'Como hoy', adj:'—',
+  es:{a:'Completa el registro de viajeros', h:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Ya queda poco para vuestra llegada. El registro de todos los huéspedes es obligatorio; complétalo aquí antes de llegar:</p><p>${P('enlace_fastcheckin')}</p><p>Puedes hacerlo en varias veces: los datos se guardan.</p><p>Marta</p>`},
+  est:{P:{es:'ok',en:'no',de:'no',fr:'no',it:'no'}, C:{es:'ok',en:'no',de:'no',fr:'no',it:'no'}}},
+ {n:'3', t:'Preparación de la llegada', q:'a', ev:'En el check-in de la reserva', cu:'2 días antes, a las 10:00 · «Enviar aunque la reserva llegue con menos antelación»', adj:'—',
+  es:{a:'En dos días os esperamos', h:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>En dos días os esperamos en ${P('localidad')}.</p><p><strong>Hora de llegada</strong></p><p>¿A qué hora pensáis llegar? Así estaremos pendientes del teléfono.</p><p><strong>Registro de viajeros</strong></p><p>Si aún no lo has hecho, complétalo aquí: ${P('enlace_fastcheckin')}</p><p><strong>Tasa turística</strong></p><p>No está incluida en la reserva y se paga en el check-in. Si prefieres dejarla pagada antes de llegar, recibirás un enlace para pagarla con tarjeta o PayPal.</p><p><strong>Guía del piso</strong></p><p>Cómo llegar, vídeos del acceso y del parking, y todo lo del piso: ${F('Guía del piso')}</p><p>El día antes de la llegada recibirás el código de la puerta.</p><p>Marta</p>`},
+  est:{P:{es:'no',en:'no',de:'no',fr:'no',it:'no'}, C:{es:'no',en:'no',de:'no',fr:'no',it:'no'}}},
+ {n:'3b', t:'Enlace de la tasa turística', q:'p', ev:'—', cu:'Automatización «Enlace de la tasa», unos días antes de la entrada', adj:'—',
+  es:{h:`<p>El mensaje con el enlace de cobro y el importe calculado, como hoy.</p>`}},
+ {n:'4', t:'Código de la puerta', q:'p', ev:'—', cu:'24 horas antes de la hora de entrada, o al momento si la reserva llega más tarde', adj:'—',
+  es:{h:`<p>Tu código para la puerta del piso: <strong>[código de 6 cifras]</strong></p><p>Vale desde las [hora] del [fecha] hasta las [hora] del [fecha].</p>`}},
+ {n:'5', t:'Cómo entrar', q:'a', ev:'En el check-in de la reserva', cu:'El mismo día, a las 08:00 · «Enviar aunque la reserva llegue con menos antelación»', adj:'Guía de llegada (PDF)',
+  es:{a:'Cómo entrar en el apartamento', h:`<p><strong>${P('direccion_alojamiento')}</strong><br>${F('Dirección (portal y puerta)')}<br>${P('mapa_alojamiento')}<br>Entrada a partir de las ${P('hora_check_in')}</p><p><strong>1. Puerta de la calle</strong></p><p>Abre la caja de llaves con el código ${F('Código de la caja de llaves')} y abre con esa llave la puerta peatonal.<br><strong>Importante:</strong> devuelve la llave a la caja, ciérrala y mueve los números. Tu llave está dentro del piso.</p><p><strong>2. Puerta del piso</strong></p><p>${F('Cómo llegar a la puerta')} Teclea en el teclado negro de la pared el código de 6 cifras que has recibido en otro mensaje.</p><p><strong>3. Dentro</strong></p><p>En el mueble del comedor están la llave del recinto y el mando del parking.</p><p><strong>4. Parking</strong></p><p>${F('Parking')}</p><p><strong>Wifi</strong></p><p>Red: ${F('Wifi · red')}<br>Contraseña: ${F('Wifi · contraseña')}</p><p><strong>Si necesitas ayuda</strong></p><p>Marta: ${F('Teléfono de ayuda')}, hasta las 23:00 h</p><p>Guarda una captura de este mensaje por si llegas sin conexión. Vídeos y fotos del acceso: ${F('Guía del piso')}</p>`},
+  est:{P:{es:'no',en:'no',de:'no',fr:'no',it:'no'}, C:{es:'no',en:'no',de:'no',fr:'no',it:'no'}}},
+ {n:'6', t:'Bienvenida y normas', q:'a', ev:'En el check-in de la reserva', cu:'El mismo día, a las 18:00', adj:'Normas (PDF)',
+  es:{a:'Bienvenidos', h:`<p>Bienvenidos. Esperamos que ya estéis instalados.</p><p><strong>Wifi</strong></p><p>Red: ${F('Wifi · red')}<br>Contraseña: ${F('Wifi · contraseña')}</p><p><strong>Normas básicas</strong></p><ul><li>No se fuma dentro del piso; en el balcón sí.</li><li>Sin ruido a partir de las 22:00 h, también en la piscina.</li><li>Prohibido saltar del balcón a la piscina.</li><li>La puerta de la comunidad, siempre cerrada.</li><li>La basura, a los contenedores de la calle, nunca en el recinto.</li><li>Con el aire acondicionado encendido, ventanas cerradas; apágalo si salís varias horas.</li><li>Las toallas no salen del piso.</li><li>Las mascotas no suben al sofá.</li></ul><p>El resto está en la guía: ${F('Guía del piso')}</p><p>Y la norma principal: disfrutad de la estancia.</p><p>Marta</p>`},
+  est:{P:{es:'no',en:'no',de:'no',fr:'no',it:'no'}, C:{es:'no',en:'no',de:'no',fr:'no',it:'no'}}},
+ {n:'7', t:'Salida', q:'a', ev:'En el check-out de la reserva', cu:'1 día antes, a las 17:00', adj:'Instrucciones de salida (PDF)',
+  es:{a:'Mañana es vuestra salida', h:`<p>Hola ${P('viajero_solo_nombre')}:</p><p>Mañana, ${P('f_salida')}, es vuestra salida, hasta las ${P('hora_check_out')}.</p><ul><li>Tirad la basura y las botellas en los contenedores de la calle.</li><li>Dejad las llaves y el mando del parking en el mueble del comedor.</li><li>Cerrad ventanas y apagad el aire acondicionado.</li><li>Si la tasa turística sigue pendiente, se paga antes de salir.</li></ul><p>Gracias por alojaros con nosotros y buen viaje.</p><p>Marta</p>`},
+  est:{P:{es:'no',en:'no',de:'no',fr:'no',it:'no'}, C:{es:'no',en:'no',de:'no',fr:'no',it:'no'}}}
+];
+
+let sel = 0, piso = 'P', idi = 'es';
+const $ = id => document.getElementById(id);
+const toast = t => { const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>e.classList.remove('on'),3200); };
+const quien = q => q==='a' ? '<span class="pill ok" title="Plantilla automática de Avaibook: sale desde su nube, en el idioma del huésped">Avaibook</span>' : '<span class="pill av" title="Lo envía ProContaVF por el chat de Avaibook y por WhatsApp">ProContaVF</span>';
+const ET = {ok:['ok','Pegado en Avaibook y al día'], av:['av','El texto ha cambiado desde que se pegó en Avaibook'], no:['','Sin pegar en Avaibook'], st:['ro','Sin traducir']};
+const estado = (m,p,i) => !m.est ? null : (!m[i] ? 'st' : m.est[p][i]);
+const relleno = (h,p) => h.replace(/<span class="fijo" data-k="(.*?)"(.*?)><\/span>/g,(x,k,r)=>`<span class="fijo" data-k="${k}"${r}>${PISOS[p].d[k]}</span>`);
+// lo que se copia: sin resaltados y con los párrafos como los escribe el editor de Avaibook
+const paraAvaibook = (h,p) => relleno(h,p).replace(/<span class="(par|fijo)".*?>(.*?)<\/span>/g,'$2').replace(/<p>/g,'<p style="line-height: normal;">');
+
+function pintaLista(){
+  $('lista').innerHTML = '<tr><th>N.º</th><th>Mensaje</th><th>Envía</th><th title="Plantillas de este mensaje pegadas y al día, de las 10 posibles (2 pisos × 5 idiomas)">Avaibook</th></tr>' + M.map((m,k)=>{
+    let c = '<span class="lbl">sale solo</span>';
+    if (m.est){ const al = Object.keys(PISOS).flatMap(p=>IDI.map(i=>estado(m,p,i[0]))); const ok = al.filter(x=>x==='ok').length; const av = al.some(x=>x==='av');
+      c = `<span class="pill ${ok===al.length?'ok':av?'av':'gr'}">${ok} de ${al.length}</span>`; }
+    return `<tr class="${k===sel?'sel':''}" data-k="${k}" title="Abre el mensaje a la derecha"><td class="n">${m.n}</td><td><b>${m.t}</b><div class="cu">${m.cu}</div></td><td>${quien(m.q)}</td><td>${c}</td></tr>`;
+  }).join('');
+}
+function pintaDet(){
+  const m = M[sel];
+  if (m.q==='p'){
+    $('det').innerHTML = `<div class="barra"><h2>${m.n} · ${m.t}</h2>${quien(m.q)}</div>
+      <dl class="datos"><dt>Cuándo</dt><dd>${m.cu}</dd><dt>Por dónde</dt><dd>Chat de la reserva en Avaibook y WhatsApp, en inglés y español (ProContaVF no conoce el idioma del huésped)</dd></dl>
+      <div class="caja"><div class="cab"><h3>Texto en español</h3></div><div class="txt" contenteditable="true" title="Texto del mensaje; entre corchetes, lo que pone el programa en cada reserva">${m.es.h}</div></div>
+      <div class="lbl">Este mensaje no se pega en Avaibook: lo envía el programa. Aquí solo se escribe su texto.</div>`;
+    return;
+  }
+  const v = m[idi], e = estado(m,piso,idi);
+  const botIdi = IDI.map(i=>{ const s=estado(m,piso,i[0]); return `<button aria-pressed="${i[0]===idi}" data-i="${i[0]}" title="${ET[s][1]}"><span class="dot ${ET[s][0]}"></span>${i[1]}</button>`; }).join('');
+  const base = `<div class="caja"><div class="cab"><h3>Español (texto base)</h3></div><input class="asunto" value="${m.es.a}" readonly title="Asunto en español"><div class="txt">${relleno(m.es.h,piso)}</div></div>`;
+  const edit = v ? `<div class="caja"><div class="cab"><h3>${IDI.find(i=>i[0]===idi)[1]}${idi==='es'?' (texto base)':''}</h3><span class="sp"></span>
+        <button class="btn" data-t="Pone en negrita lo seleccionado." title="Negrita"><b>N</b></button><button class="btn" data-t="Convierte las líneas seleccionadas en lista." title="Lista con puntos">• Lista</button>
+        <button class="btn" data-t="Abre la lista de parámetros de Avaibook (nombre, fechas, horas, dirección, enlace del Fast Check-in…) para insertar uno." title="Inserta un dato de la reserva que rellenará Avaibook"># Parámetro</button>
+        <button class="btn" data-t="Abre la lista de datos fijos del piso (caja de llaves, wifi, parking…) para insertar uno." title="Inserta un dato fijo del piso, que cambia solo al cambiar de piso">Dato del piso</button></div>
+      <input class="asunto" value="${v.a}" title="Asunto del correo; Avaibook no admite parámetros aquí">
+      <div class="txt" contenteditable="true" title="Cuerpo del mensaje, tal como llegará">${relleno(v.h,piso)}</div></div>`
+    : `<div class="caja"><div class="cab"><h3>${IDI.find(i=>i[0]===idi)[1]}</h3></div><div class="vacio">Sin traducir todavía.<br><br><button class="btn" data-t="Copia el texto base en español para empezar a traducir sobre él." title="Parte del texto en español para traducirlo">Empezar desde el español</button></div></div>`;
+  $('det').innerHTML = `<div class="barra"><h2>${m.n} · ${m.t}</h2>${quien(m.q)}<span class="sp"></span><span class="lbl">Piso</span>
+      <div class="seg" id="fPiso">${Object.entries(PISOS).map(([k,p])=>`<button data-p="${k}" aria-pressed="${k===piso}" title="Enseña el mensaje con los datos fijos de ${p.n}">${p.n}</button>`).join('')}</div></div>
+    <dl class="datos"><dt>Evento</dt><dd>${m.ev}</dd><dt>Cuándo</dt><dd>${m.cu}</dd><dt>Alojamiento</dt><dd>Solo ${PISOS[piso].n} (una plantilla por piso)</dd><dt>Adjunto</dt><dd>${m.adj}</dd></dl>
+    <div class="barra"><span class="lbl">Idioma</span><div class="idi">${botIdi}</div><span class="sp"></span><span class="pill ${ET[e][0]==='ok'?'ok':ET[e][0]==='av'?'av':ET[e][0]==='ro'?'ro':'gr'}">${ET[e][1]}</span></div>
+    <div class="ed" style="${idi==='es'?'grid-template-columns:1fr':''}">${idi==='es'?'':base}${edit}</div>
+    <div class="barra">${v?`<button class="btn" id="cAsu" title="Copia el asunto para pegarlo en «Asunto del email» de Avaibook">Copiar el asunto</button>
+      <button class="btn pri" id="cCue" title="Copia el cuerpo con su formato para pegarlo en «Descripción» de Avaibook, con el editor en modo código">Copiar el cuerpo</button>
+      <button class="btn" id="cOk" title="Apunta que este mensaje, piso e idioma ya está pegado en Avaibook con el texto de ahora">Marcar como pegado en Avaibook</button>`:''}
+      <span class="sp"></span><span class="lbl">${e==='ok'?'Pegado el 28/12/2026':e==='av'?'Pegado el 20/12/2026; el texto se cambió el 27/12/2026':''}</span></div>`;
+}
+function pintaPiso(){
+  $('pisoDatos').innerHTML = Object.entries(PISOS[piso].d).map(([k,v])=>`<label>${k}<input value="${v}" data-k="${k}" title="${k} de ${PISOS[piso].n}; al cambiarlo, los mensajes que lo usan quedan «cambiados» hasta volver a pegarlos"></label>`).join('');
+}
+function pintaMatriz(){
+  const ms = M.filter(m=>m.est); let ok=0,tot=0;
+  $('matriz').innerHTML = '<tr><th>Mensaje</th>'+Object.values(PISOS).flatMap(p=>IDI.map(i=>`<th title="${p.n} · ${i[1]}">${p.n.replace('Piso ','')}<br>${i[0].toUpperCase()}</th>`)).join('')+'</tr>' +
+    ms.map(m=>`<tr><td>${m.n} · ${m.t}</td>`+Object.keys(PISOS).flatMap(p=>IDI.map(i=>{const s=estado(m,p,i[0]); tot++; if(s==='ok')ok++; return `<td title="${ET[s][1]}"><span class="dot ${ET[s][0]}"></span></td>`;})).join('')+'</tr>').join('');
+  $('resumen').innerHTML = `${ok} de ${tot} al día · <span class="dot ok"></span> al día <span class="dot av"></span> cambiado <span class="dot"></span> sin pegar <span class="dot ro"></span> sin traducir`;
+}
+function todo(){ pintaLista(); pintaDet(); pintaPiso(); pintaMatriz(); }
+
+async function copiar(t, aviso){ try{ await navigator.clipboard.writeText(t); toast(aviso); } catch{ toast('No se ha podido copiar aquí; en el programa sí se copia.'); } }
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button,tr[data-k]'); if(!b) return;
+  if (b.dataset.k!==undefined && b.tagName==='TR'){ sel=+b.dataset.k; if(!M[sel][idi]) idi='es'; todo(); return; }
+  if (b.dataset.p){ piso=b.dataset.p; todo(); return; }
+  if (b.dataset.i){ idi=b.dataset.i; pintaDet(); return; }
+  const m = M[sel];
+  if (b.id==='cAsu') return copiar(m[idi].a,'Asunto copiado.');
+  if (b.id==='cCue') return copiar(paraAvaibook(m[idi].h,piso),'Cuerpo copiado con su formato. Pégalo en Avaibook con el editor en modo código.');
+  if (b.id==='cOk'){ m.est[piso][idi]='ok'; todo(); return toast('Apuntado como pegado en Avaibook.'); }
+  if (b.dataset.t) toast(b.dataset.t);
+});
+document.addEventListener('change', e=>{ const k=e.target.dataset.k; if(!k||!e.target.closest('#pisoDatos')) return; PISOS[piso].d[k]=e.target.value;
+  M.filter(m=>m.est).forEach(m=>IDI.forEach(i=>{ if(m[i[0]] && m[i[0]].h.includes(`data-k="${k}"`) && m.est[piso][i[0]]==='ok') m.est[piso][i[0]]='av'; })); todo(); toast('Dato cambiado: los mensajes que lo usan quedan pendientes de volver a pegar.'); });
+todo();
+</script>
+</body>
+</html>
