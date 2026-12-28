@@ -469,7 +469,9 @@ public sealed class SaludVMTests
         Assert.Equal("3", vm.Numero);   // 1 grave + 2 atención; los avisos (ejercicio 2027, 4T, 390) no cuentan
         Assert.Equal("i 3 avisos", vm.RecuentoAvisos);
         Assert.Contains(vm.Elementos, e => e.Seccion == SeccionSalud.Hechas && e.Titulo == "Liquidación del IVA del 3T");
-        Assert.Equal("IVA liquidado", vm.Periodos.Single().Nombre);
+        // La fila de periodos sigue en el informe (la usa el cierre mensual); Inicio ya no la pinta como rejilla.
+        Assert.Equal("IVA liquidado", vm.Informe!.Periodos.Single().Nombre);
+        Assert.False(vm.HayCierre);   // sin lectura del cierre mensual no hay línea de meses
         Assert.Contains("Revisada", vm.TextoPie);
 
         vm.FiltroAvisos = true;

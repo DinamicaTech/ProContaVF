@@ -28,7 +28,13 @@ public sealed class ServicioCierreMensual(IBaseDatos bd, IFuenteSalud fuente, Fu
     ];
 
     /// <summary>Calcula la lista del ejercicio. Lo que no se puede leer sale en su punto como «No he podido comprobarlo», sin parar el resto.</summary>
-    public async Task<ListaCierreMensual> ListaAsync(string idSociedad, int ejercicio, CancellationToken c = default)
+    public Task<ListaCierreMensual> ListaAsync(string idSociedad, int ejercicio, CancellationToken c = default) => ListaAsync(idSociedad, ejercicio, null, c);
+
+    /// <summary>
+    /// Calcula la lista aprovechando una revisión de la Salud ya hecha (la de Inicio, pantalla-de-inicio 2026-12-28): sus filas de periodos dan los
+    /// puntos de bancos conciliados, nóminas, amortización e IVA sin volver a revisarlos. Debe incluir esas cuatro revisiones; si alguna falta, se revisa aquí.
+    /// </summary>
+    public async Task<ListaCierreMensual> ListaAsync(string idSociedad, int ejercicio, InformeSalud? salud, CancellationToken c = default)
     {
         var hoy = Ahora.Date;
         var ejercicios = await fuente.EjerciciosAsync(idSociedad, c);
@@ -49,7 +55,9 @@ public sealed class ServicioCierreMensual(IBaseDatos bd, IFuenteSalud fuente, Fu
             }
         }
 
-        var informe = await new ServicioSalud(compartida, Revisiones.Select(r => r.Revision).ToList(), () => hoy).RevisarAsync(ctx, cancelacion: c);
+        var informe = salud is not null && Revisiones.All(x => salud.Revisiones.Any(r => r.Clave == x.Revision.Clave))
+            ? salud
+            : await new ServicioSalud(compartida, Revisiones.Select(r => r.Revision).ToList(), () => hoy).RevisarAsync(ctx, cancelacion: c);
         foreach (var r in informe.Revisiones.Where(r => r.Error is not null))
             if (Revisiones.FirstOrDefault(x => x.Revision.Clave == r.Clave) is { Revision: not null } x) errores[x.Punto] = "la revisión de la Salud ha fallado.";
 

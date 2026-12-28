@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
+using ProConta.Inicio.CierreMensual;
 using ProConta.Inicio.Salud;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Modelos;
@@ -45,11 +46,12 @@ public sealed class ElementoSaludVM
     public string TextoCopiar => $"{TextoGravedad}: {Titulo}{(Plazo is null ? "" : $" ({Plazo}{(AyudaPlazo is null ? "" : $", {AyudaPlazo.ToLowerInvariant()}")})")}. {Explicacion}{(Tendencia is null ? "" : $" ({Tendencia}.)")} Se resuelve en: {Destino}.";
 }
 
-/// <summary>Celda de «Estado de los periodos».</summary>
-public sealed record CeldaPeriodoVM(string Texto, string Estado, string Ayuda);
-
-/// <summary>Fila de «Estado de los periodos»: 12 celdas mensuales o 4 trimestrales; doble clic abre su pantalla.</summary>
-public sealed record FilaPeriodoVM(string Nombre, IReadOnlyList<CeldaPeriodoVM> Celdas, int Columnas, string Ayuda, ICommand? Abrir);
+/// <summary>
+/// Un mes de la línea «Cierre mensual» de la salud (pantalla-de-inicio 2026-12-28): su estado en Contabilidad › Cierre mensual, con icono y texto
+/// (nunca solo color); al pulsarlo abre esa pantalla en el mes, si el operador tiene el permiso.
+/// </summary>
+/// <param name="Estado">El <see cref="EstadoMes"/> en texto, para el estilo.</param>
+public sealed record MesInicioVM(int Mes, string Letra, string Icono, string Estado, string Texto, string Ayuda, ICommand Abrir);
 
 /// <summary>«¿Por qué aparece?»: qué nodo lo detecta, la condición y cómo se resuelve.</summary>
 public sealed record PorQueSaludVM(string Titulo, string Nodo, string Explicacion, string Condicion, string ComoSeResuelve, string Destino, ICommand? Abrir, string TextoCopiar);
@@ -130,9 +132,20 @@ public sealed class SaludVM : ModeloVista
     public string RecuentoAvisos => $"i {_avisos} {(_avisos == 1 ? "aviso" : "avisos")}";
     public bool TodoAlDia { get; private set; }
 
-    public ObservableCollection<FilaPeriodoVM> Periodos { get; } = [];
-    public IReadOnlyList<string> Meses => Letras;
-    public bool HayPeriodos => Periodos.Count > 0;
+    /// <summary>La línea «Cierre mensual»: los 12 meses del ejercicio de trabajo; vacía hasta que termina la revisión o si no se ha podido calcular.</summary>
+    public ObservableCollection<MesInicioVM> MesesCierre { get; } = [];
+    public bool HayCierre => MesesCierre.Count > 0 || ErrorCierre is not null || CargandoCierre;
+
+    private bool _cargandoCierre;
+    public bool CargandoCierre { get => _cargandoCierre; private set { if (Fijar(ref _cargandoCierre, value)) Avisar(nameof(HayCierre)); } }
+
+    private string? _errorCierre;
+    /// <summary>Por qué no se ha podido calcular el cierre mensual; null si ha ido bien. No afecta al resto de la salud.</summary>
+    public string? ErrorCierre { get => _errorCierre; private set { if (Fijar(ref _errorCierre, value)) Avisar(nameof(HayCierre)); } }
+
+    private string _resumenCierre = "";
+    /// <summary>«n de m meses terminados están revisados».</summary>
+    public string ResumenCierre { get => _resumenCierre; private set => Fijar(ref _resumenCierre, value); }
 
     /// <summary>Tareas, avisos y hechas, en ese orden (la vista los agrupa por sección).</summary>
     public ObservableCollection<ElementoSaludVM> Elementos { get; } = [];
@@ -243,6 +256,7 @@ public sealed class SaludVM : ModeloVista
                 Construir();
             }
             Avisar(nameof(Informe));
+            await CargarCierreAsync(informe, mia);
         }
         catch (Exception ex) when (mia == _carga)
         {
@@ -281,12 +295,10 @@ public sealed class SaludVM : ModeloVista
         TextoAvisos = avisos.Count.ToString(Es);
         Correctas.Clear();
         foreach (var c in resultados.SelectMany(r => r.Hallazgos.Correctas)) Correctas.Add(c.Texto);
-        Periodos.Clear();
-        foreach (var f in resultados.SelectMany(r => r.Hallazgos.Periodos).OrderBy(f => f.Orden)) Periodos.Add(Fila(f));
         Urgente = OrdenSalud.LoMasUrgente(elementos) is { } u ? Vista(u, u.Tipo == TipoSalud.Tarea ? SeccionSalud.Tareas : SeccionSalud.Avisos, hoy) : null;
         _seleccion = [];
         Avisar(nameof(Numero), nameof(TonoResumen), nameof(TituloResumen), nameof(RecuentoGraves), nameof(RecuentoAtencion), nameof(RecuentoAvisos), nameof(TodoAlDia),
-            nameof(TextoTareas), nameof(TextoAvisos), nameof(TituloCorrectas), nameof(HayCorrectas), nameof(HayPeriodos), nameof(HayContenido), nameof(TextoPie));
+            nameof(TextoTareas), nameof(TextoAvisos), nameof(TituloCorrectas), nameof(HayCorrectas), nameof(HayContenido), nameof(TextoPie));
     }
 
     private IReadOnlyDictionary<string, int> _tendencias = new Dictionary<string, int>();
@@ -367,22 +379,68 @@ public sealed class SaludVM : ModeloVista
         };
     }
 
-    private FilaPeriodoVM Fila(FilaPeriodos f)
+    // ------------------------------------------------------------ cierre mensual
+
+    /// <summary>
+    /// Calcula la línea «Cierre mensual» después de la revisión, con su mismo informe (no repite las revisiones de la Salud) y en segundo plano: no
+    /// retrasa ni la salud ni los indicadores. Si falla, lo dice en su sitio y el resto de la salud sigue igual.
+    /// </summary>
+    private async Task CargarCierreAsync(InformeSalud informe, int mia)
     {
-        var celdas = f.Celdas.Select((c, i) => new CeldaPeriodoVM(
-            (f.Trimestral ? $"{i + 1}T " : "") + c.Estado switch
-            {
-                EstadoPeriodo.Hecho => "✓", EstadoPeriodo.Incompleto => "!", EstadoPeriodo.ConErrores => "✕", EstadoPeriodo.EnCurso => "…", _ => "·",
-            },
-            c.Estado.ToString(), c.Ayuda + c.Estado switch
-            {
-                EstadoPeriodo.Hecho => " (hecho)", EstadoPeriodo.Incompleto => " (incompleto)", EstadoPeriodo.ConErrores => " (con errores)", EstadoPeriodo.EnCurso => " (en curso)", _ => "",
-            })).ToList();
-        var accion = Accion(f.Destino);
-        return new FilaPeriodoVM(f.Nombre, celdas, f.Trimestral ? 4 : 12,
-            accion is null ? $"{f.Nombre}. La pantalla donde se resuelve ({f.Destino.Nombre}) aún no existe en ProContaVF." : $"{f.Nombre}. Doble clic: abre {f.Destino.Nombre}.",
-            accion is null ? null : new ComandoDelegado(accion));
+        if (_acciones.LeerCierreMensual is not { } leer) return;
+        CargandoCierre = true;
+        try
+        {
+            var puede = _acciones.AbrirCierreMensual is not null && (_acciones.PuedeCierreMensual is not { } permiso || await permiso());
+            var lista = await Task.Run(() => leer(informe));
+            if (mia != _carga) return;
+            ErrorCierre = null;
+            ResumenCierre = lista.Resumen;
+            MesesCierre.Clear();
+            foreach (var m in MesesDe(lista, puede, _acciones.AbrirCierreMensual)) MesesCierre.Add(m);
+        }
+        catch (Exception ex) when (mia == _carga)
+        {
+            MesesCierre.Clear();
+            ResumenCierre = "";
+            ErrorCierre = Datos.Persistencia.ErrorDeExcepcion.Texto(ex, "No he podido calcular el estado del cierre mensual; el resto de la salud no se ve afectado.",
+                "Puede que la base de datos no esté disponible en este momento (red o disco) o que otro programa la tenga bloqueada.",
+                "Pulsa «Actualizar» para intentarlo de nuevo, o abre Contabilidad › Cierre mensual.");
+        }
+        finally
+        {
+            if (mia == _carga) CargandoCierre = false;
+        }
     }
+
+    /// <summary>Los 12 meses de la línea «Cierre mensual», con su icono, texto y tooltip; sin permiso (o sin pantalla) se ven pero no abren.</summary>
+    public static IReadOnlyList<MesInicioVM> MesesDe(ListaCierreMensual lista, bool puede, Action<int>? abrir) => lista.Meses.Select(m =>
+    {
+        var (icono, texto) = m.Estado switch
+        {
+            EstadoMes.Revisado => ("✓", "Revisado"),
+            EstadoMes.ListoParaRevisar => ("○", "Listo para revisar"),
+            EstadoMes.Faltan => ($"✕{m.Faltan}", m.TextoEstado),
+            EstadoMes.CambiadoTrasRevisar => ("!", "Cambiado tras revisar"),
+            EstadoMes.EnCurso => ("…", "En curso"),
+            _ => ("·", "Todavía no toca"),
+        };
+        var detalle = m.Estado switch
+        {
+            EstadoMes.Revisado when m.Revision is { } r => $", por {(string.IsNullOrWhiteSpace(r.Operador) ? "—" : r.Operador!.Trim())} el {r.FechaRevision:dd/MM/yyyy}",
+            EstadoMes.Faltan => ": " + string.Join(", ", m.Puntos.Where(p => p.Estado == EstadoPunto.Falta).Select(p => p.Definicion.Titulo.ToLower(Es))),
+            EstadoMes.CambiadoTrasRevisar => $": {m.Cambios.Count} {(m.Cambios.Count == 1 ? "asiento cambiado" : "asientos cambiados")} después de marcarlo",
+            EstadoMes.ListoParaRevisar => ": no le falta nada, se puede marcar como revisado",
+            EstadoMes.SinEmpezar => ": el mes no ha empezado",
+            _ => "",
+        };
+        var puedeAbrir = puede && abrir is not null;
+        var ayuda = $"{MesCierre.Capital(m.Nombre)} de {m.Ejercicio}: {texto.ToLower(Es)}{detalle}. " + (puedeAbrir
+            ? $"Pulsa para abrir Contabilidad › Cierre mensual en {m.Nombre}."
+            : "No tienes permiso para abrir el cierre mensual (PROCESOS.CIERRE_MENSUAL): pídeselo a un administrador en Configuración › Grupos y permisos.");
+        var mes = m.Mes;
+        return new MesInicioVM(mes, Letras[mes - 1], icono, m.Estado.ToString(), texto, ayuda, new ComandoDelegado(() => abrir?.Invoke(mes), () => puedeAbrir));
+    }).ToList();
 
     internal void Abrir(ElementoSaludVM? e)
     {

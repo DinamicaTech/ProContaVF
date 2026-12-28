@@ -94,6 +94,22 @@ public sealed class CierreMensualAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task Con_la_revision_de_la_salud_de_Inicio_da_la_misma_lista_sin_repetirla()
+    {
+        if (Revision.Year != 2026) return;
+        await PrepararAsync();
+        await DescuadradoEnFebreroAsync();
+        await AsientoAsync(new DateTime(2026, 1, 20), "Gasto de enero");
+        var servicio = Servicio();
+        var salud = await new ServicioSalud(new FuenteSaludAccess(Bd), hoy: () => Revision).RevisarAsync("T01", 2026);
+        var sola = await servicio.ListaAsync("T01", 2026);
+        var conSalud = await servicio.ListaAsync("T01", 2026, salud);
+        Assert.Equal(sola.Meses.Select(m => (m.Estado, m.Faltan)), conSalud.Meses.Select(m => (m.Estado, m.Faltan)));
+        Assert.Equal(sola.Meses.SelectMany(m => m.Puntos.Select(p => (p.Estado, p.Detalle))), conSalud.Meses.SelectMany(m => m.Puntos.Select(p => (p.Estado, p.Detalle))));
+        Assert.Equal(EstadoPunto.Falta, conSalud.Meses[1].Puntos[(int)PuntoCierre.Salud].Estado);
+    }
+
+    [Fact]
     public async Task Un_asiento_borrado_despues_de_revisar_tambien_cambia_el_mes()
     {
         if (Revision.Year != 2026) return;

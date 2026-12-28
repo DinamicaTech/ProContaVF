@@ -38,8 +38,8 @@ public sealed class ModuloCierreMensual(ContextoCierreMensual contexto, IAnfitri
     internal ContextoCierreMensual Contexto => contexto;
     internal IDialogosCierreMensual Dialogos => dialogos;
 
-    /// <summary>Abre (o activa) la pantalla y vuelve a calcular la lista.</summary>
-    public void Abrir()
+    /// <summary>Abre (o activa) la pantalla y vuelve a calcular la lista; con un mes (1 a 12), lo deja elegido (la línea de Inicio).</summary>
+    public void Abrir(int? mes = null)
     {
         if (_pantalla is null)
         {
@@ -47,6 +47,7 @@ public sealed class ModuloCierreMensual(ContextoCierreMensual contexto, IAnfitri
             anfitrion.Abrir(_pantalla);
         }
         else anfitrion.Activar(_pantalla);
+        if (mes is >= 1 and <= 12) _pantalla.Elegir(mes.Value);
         _ = _pantalla.CargarAsync();
     }
 
