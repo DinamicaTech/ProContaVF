@@ -403,6 +403,8 @@ public partial class VentanaPrincipal : Window
         _facturacion.WebHuespedes = _webHuespedes = new ProConta.Facturacion.Ventas.ServicioWebHuespedes(bd, clienteAvaibook, autorizador,
             acortador: new ProConta.Facturacion.Ventas.AcortadorEnlacesHttp(Http), consulta: new ProConta.Facturacion.Ventas.ConsultaPagosWebHttp(Http));
         // Nuki (integraciones/nuki): código de acceso de cada reserva en la cerradura de su piso, su envío por Avaibook y su puesta al día al importar.
+        // Mensajes a huéspedes (facturacion/reservas/mensajes-a-huespedes): textos por idioma, datos fijos del piso y lo pegado en Avaibook.
+        _facturacion.MensajesHuespedes = new ProConta.Facturacion.Ventas.ServicioMensajesHuespedes(bd);
         var nuki = new ProConta.Facturacion.Ventas.ServicioNuki(bd, new ProConta.Facturacion.Ventas.ClienteNukiHttp(Http), clienteAvaibook, autorizador);
         _facturacion.Nuki = nuki;
         // Conversación de Avaibook de las reservas (integraciones/whatsapp E5): copia local, «Mensajes de la reserva…» y el bloque de Inicio.

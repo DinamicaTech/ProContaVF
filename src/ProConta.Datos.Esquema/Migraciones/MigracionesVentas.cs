@@ -581,4 +581,58 @@ public static class MigracionesVentas
             new("ConexionesWebHuespedes", "SinMascotas", "Los pisos no admiten mascotas: la web no deja indicarlas. No (por defecto): se admiten y la web enseña sus normas."),
         ],
     };
+
+    /// <summary>Mensajes a huéspedes (facturacion/reservas/mensajes-a-huespedes): textos por idioma, datos fijos de cada piso y qué está pegado en Avaibook. Solo añade.</summary>
+    public static readonly Migracion MensajesHuespedes = new(
+        "20261229_0900_MENSAJES_HUESPEDES", 261229090,
+        "Mensajes a huéspedes: el texto de cada mensaje en cada idioma, los datos fijos de cada piso que se insertan en ellos y la marca de qué mensaje, piso e " +
+        "idioma está pegado en las plantillas de Avaibook.",
+        "facturacion/reservas/mensajes-a-huespedes",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como ConexionesAvaibook).
+        new CrearTabla("TextosMensajesHuespedes",
+            "CREATE TABLE TextosMensajesHuespedes (IdTextoMensajeHuesped COUNTER CONSTRAINT PK_TextosMensajesHuespedes PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Codigo TEXT(5) NOT NULL, Idioma TEXT(2) NOT NULL, Asunto TEXT(200), Cuerpo MEMO, FechaCambio DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("TextosMensajesHuespedes", "UX_TextosMensajesHuespedes",
+            "CREATE UNIQUE INDEX UX_TextosMensajesHuespedes ON TextosMensajesHuespedes (IdSociedad, Codigo, Idioma)"),
+        new CrearTabla("DatosPisoMensajes",
+            "CREATE TABLE DatosPisoMensajes (IdDatoPisoMensaje COUNTER CONSTRAINT PK_DatosPisoMensajes PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdActivo LONG NOT NULL CONSTRAINT FK_DatosPisoMensajes_Activo REFERENCES Activos (IdActivo), Clave TEXT(20) NOT NULL, Valor TEXT(255), FechaCambio DATETIME NOT NULL)"),
+        new CrearIndice("DatosPisoMensajes", "UX_DatosPisoMensajes",
+            "CREATE UNIQUE INDEX UX_DatosPisoMensajes ON DatosPisoMensajes (IdActivo, Clave)"),
+        new CrearTabla("MensajesHuespedesPegados",
+            "CREATE TABLE MensajesHuespedesPegados (IdMensajeHuespedPegado COUNTER CONSTRAINT PK_MensajesHuespedesPegados PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Codigo TEXT(5) NOT NULL, IdActivo LONG NOT NULL CONSTRAINT FK_MensajesHuespedesPegados_Activo REFERENCES Activos (IdActivo), Idioma TEXT(2) NOT NULL, " +
+            "FechaPegado DATETIME NOT NULL, Huella TEXT(64) NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("MensajesHuespedesPegados", "UX_MensajesHuespedesPegados",
+            "CREATE UNIQUE INDEX UX_MensajesHuespedesPegados ON MensajesHuespedesPegados (IdActivo, Codigo, Idioma)"))
+    {
+        Descripciones =
+        [
+            new("TextosMensajesHuespedes", null, "Texto de cada mensaje a los huéspedes en cada idioma (Ventas › Avaibook › Mensajes). Mientras un mensaje no tiene fila, vale el texto de fábrica del programa."),
+            new("TextosMensajesHuespedes", "IdTextoMensajeHuesped", "Número interno del texto."),
+            new("TextosMensajesHuespedes", "IdSociedad", "Sociedad de los pisos (sin relación: Sociedades está en el máximo de Access)."),
+            new("TextosMensajesHuespedes", "Codigo", "Mensaje de la secuencia: 1 confirmación, 2 registro de viajeros, 3 preparación de la llegada, 5 cómo entrar, 6 bienvenida y normas, 7 salida."),
+            new("TextosMensajesHuespedes", "Idioma", "Idioma del texto: es, en, de, fr o it."),
+            new("TextosMensajesHuespedes", "Asunto", "Asunto del correo que envía Avaibook; no admite parámetros."),
+            new("TextosMensajesHuespedes", "Cuerpo", "Cuerpo con marcas sencillas: **negrita**, líneas con «- » para listas, #parametro# de Avaibook y {Dato del piso}."),
+            new("TextosMensajesHuespedes", "FechaCambio", "Cuándo se cambió el texto por última vez."),
+            new("TextosMensajesHuespedes", "Operador", "Operador que lo cambió."),
+            new("DatosPisoMensajes", null, "Datos fijos de cada piso (caja de llaves, wifi, parking…) que se insertan solos en los mensajes de ese piso."),
+            new("DatosPisoMensajes", "IdDatoPisoMensaje", "Número interno del dato."),
+            new("DatosPisoMensajes", "IdSociedad", "Sociedad del piso (sin relación: Sociedades está en el máximo de Access)."),
+            new("DatosPisoMensajes", "IdActivo", "Piso al que pertenece el dato."),
+            new("DatosPisoMensajes", "Clave", "Qué dato es: PORTAL, CAJA, PUERTA, PARKING, WIFI_RED, WIFI_CLAVE, TELEFONO o GUIA."),
+            new("DatosPisoMensajes", "Valor", "El dato, tal como saldrá en el mensaje."),
+            new("DatosPisoMensajes", "FechaCambio", "Cuándo se cambió por última vez."),
+            new("MensajesHuespedesPegados", null, "Qué mensaje, piso e idioma se ha pegado a mano en las plantillas automáticas de Avaibook, y con qué texto, para saber si sigue al día."),
+            new("MensajesHuespedesPegados", "IdMensajeHuespedPegado", "Número interno de la marca."),
+            new("MensajesHuespedesPegados", "IdSociedad", "Sociedad del piso (sin relación: Sociedades está en el máximo de Access)."),
+            new("MensajesHuespedesPegados", "Codigo", "Mensaje de la secuencia que se pegó."),
+            new("MensajesHuespedesPegados", "IdActivo", "Piso de la plantilla de Avaibook."),
+            new("MensajesHuespedesPegados", "Idioma", "Idioma de la plantilla: es, en, de, fr o it."),
+            new("MensajesHuespedesPegados", "FechaPegado", "Cuándo se marcó como pegado en Avaibook."),
+            new("MensajesHuespedesPegados", "Huella", "Huella del asunto y del cuerpo que se pegaron; si la del texto de ahora es otra, el mensaje aparece como «cambiado» hasta volver a pegarlo."),
+            new("MensajesHuespedesPegados", "Operador", "Operador que lo marcó."),
+        ],
+    };
 }
