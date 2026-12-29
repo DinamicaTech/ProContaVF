@@ -158,6 +158,54 @@ public sealed class WebHuespedesTests
     }
 
     [Fact]
+    public void ElEnlaceParaConfirmarLasPersonasEsElQueEsperaLaWeb()
+    {
+        // Generado con src/enlace.js (firmar) de DinamicaTech/web-huespedes, rama claude/confirmar-personas, con f, pl, cu y ma.
+        const string esperado =
+            "eyJ2IjoxLCJyIjoiMUEyQjNDNEQ1RSIsImMiOiJITTRKUjVUTkNEIiwicCI6IsOAdGljIENhc3RlbGxkZWZlbHMiLCJtdSI6IkNhc3RlbGxkZWZlbHMiLCJlIjoiMjAyNi0xMi0yOCIsInMiOiIyMDI3LTAxLTAzIiwiYSI6MiwibSI6MSwidGciOjE3NSwidG0iOjE3NSwiaSI6MTAsIngiOiIyMDI3LTAyLTAyIiwiZiI6InAiLCJwbCI6NCwiY3UiOjEsIm1hIjoxfQ" +
+            ".al8V3au3FFS7ILFSM9pviK-ZEuqA8Ja3lPTK1vE3kJU";
+        var datos = ServicioWebHuespedes.Datos(Venta(), Pisos, Parametros, 10, new DateTime(2026, 12, 23));
+        Assert.True(datos.EsCorrecto);
+        var conexion = new ConexionWebHuespedes("T01", true, "https://tasa.dinamica.tech/", "clave", null, 0, null, 10);
+        Assert.Equal(esperado, ServicioWebHuespedes.Token(ServicioWebHuespedes.ParaPersonas(datos.Valor, conexion), "clave-de-prueba-123456"));
+        var mensaje = ServicioWebHuespedes.Mensaje(ServicioWebHuespedes.MensajePersonasPorDefecto, "https://tasa.dinamica.tech/k/abc", datos.Valor);
+        Assert.EndsWith("https://tasa.dinamica.tech/k/abc", mensaje);
+        Assert.DoesNotContain("tax", mensaje, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LoConfirmadoEnLaWebSeLeeYSeApuntaSinContarLosBebesNiPisarLoEscritoAMano()
+    {
+        var leidas = ServicioWebHuespedes.LeerPersonas("""
+            {"pagadas": {}, "personas": {"1A2B3C4D5E": {"a": 2, "n": 1, "b": 1, "m": 2, "cuna": true, "fecha": "2026-12-28T19:30:05Z"},
+             "MAL": {"a": 0, "n": 0, "b": 0, "m": 0}, "OTRA": "x"}}
+            """);
+        var p = Assert.Single(leidas);
+        Assert.Equal(new PersonasWeb("1A2B3C4D5E", 2, 1, 1, 2, true, new DateTime(2026, 12, 28, 19, 30, 5, DateTimeKind.Utc)), p);
+        Assert.Empty(ServicioWebHuespedes.LeerPersonas("""{"pagadas": {}}"""));
+
+        var v = Venta(personas: 2, menores: null);
+        v.OrigenPersonas = OrigenOcupacion.Avaibook;
+        Assert.Equal("", ServicioWebHuespedes.AplicarConfirmadas(v, p));
+        Assert.Equal(3, v.Personas);
+        Assert.Equal(1, v.Menores);
+        Assert.Equal(1, v.Bebes);
+        Assert.Equal(2, v.Mascotas);
+        Assert.True(v.Cuna);
+        Assert.Equal(new DateTime(2026, 12, 28, 20, 30, 5), v.PersonasConfirmadas);
+        Assert.Equal(OrigenOcupacion.Web, v.OrigenPersonas);
+        Assert.Null(ServicioWebHuespedes.AplicarConfirmadas(v, p));
+
+        var mano = Venta(personas: 5, menores: 2);
+        mano.OrigenPersonas = OrigenOcupacion.Mano;
+        mano.OrigenMenores = OrigenOcupacion.Mano;
+        Assert.Contains("a mano", ServicioWebHuespedes.AplicarConfirmadas(mano, p));
+        Assert.Equal(5, mano.Personas);
+        Assert.Equal(2, mano.Menores);
+        Assert.Equal(1, mano.Bebes);
+    }
+
+    [Fact]
     public void LasPersonasDeLaWebNoPisanLasApuntadasAMano()
     {
         var v = Venta(personas: 2, menores: null);

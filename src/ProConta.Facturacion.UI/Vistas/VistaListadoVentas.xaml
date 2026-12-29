@@ -18,6 +18,8 @@
     <pc:Atajo Id="VentasPorFacturar.FacturarSeleccionadas" Command="{Binding FacturarSeleccionadasCommand}" />
     <pc:Atajo Id="VentasPorFacturar.CopiarEnlaceCobro" Command="{Binding CopiarEnlaceCobroCommand}" />
     <pc:Atajo Id="VentasPorFacturar.EnviarEnlaceCobro" Command="{Binding EnviarEnlaceCobroCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.CopiarEnlacePersonas" Command="{Binding CopiarEnlacePersonasCommand}" />
+    <pc:Atajo Id="VentasPorFacturar.EnviarEnlacePersonas" Command="{Binding EnviarEnlacePersonasCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Anular" Command="{Binding AnularCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Reactivar" Command="{Binding ReactivarCommand}" />
     <pc:Atajo Id="VentasPorFacturar.Eliminar" Command="{Binding EliminarCommand}" />
@@ -96,6 +98,10 @@
                       ToolTip="Copia el enlace de la web de huéspedes donde el huésped paga la tasa turística, para pegarlo en el chat de la reserva (solo con una seleccionada)" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding EnviarEnlaceCobroCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
                       ToolTip="{Binding AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlacePersonas}" Header="Copiar enlace para confirmar las personas" Command="{Binding CopiarEnlacePersonasCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
+                      ToolTip="Copia el enlace de la web de huéspedes donde el huésped confirma adultos, niños, bebés y mascotas, para pegarlo en el chat de la reserva (solo con una seleccionada)" />
+            <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlacePersonas}" Header="Enviar enlace para confirmar las personas…" Command="{Binding EnviarEnlacePersonasCommand}" Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}"
+                      ToolTip="{Binding AyudaEnviarEnlacePersonas}" ToolTipService.ShowOnDisabled="True" />
             <Separator Visibility="{Binding HayWebHuespedes, Converter={StaticResource Visible}}" />
             <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CrearCodigoAcceso}" Header="Crear el código de acceso" Command="{Binding CrearCodigoAccesoCommand}" Visibility="{Binding HayNuki, Converter={StaticResource Visible}}"
                       ToolTip="{Binding AyudaCrearCodigoAcceso}" ToolTipService.ShowOnDisabled="True" />

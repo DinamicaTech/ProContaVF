@@ -553,4 +553,32 @@ public static class MigracionesVentas
             new("MensajesWhatsApp", "ComandoAtendido", "Cuándo se atendió este WhatsApp como comando («bloquea», de un tercero con la función «Comandos por WhatsApp»); vacío, no era un comando o aún no se ha atendido. Cada comando se atiende una sola vez."),
         ],
     };
+
+    /// <summary>Confirmar las personas de la reserva (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped/confirmar-personas).</summary>
+    public static readonly Migracion ConfirmarPersonas = new(
+        "20261228_2050_CONFIRMAR_PERSONAS", 261228205,
+        "Confirmar las personas: en cada venta por facturar, bebés, mascotas y cuna que confirmó el huésped en la web, cuándo los confirmó y cuándo se le envió " +
+        "el enlace; en la conexión con la web de huéspedes, plazas, cunas y si no se admiten mascotas.",
+        "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped/confirmar-personas",
+        new AnadirColumna("VentasPorFacturar", "Bebes", "SHORT"),
+        new AnadirColumna("VentasPorFacturar", "Mascotas", "SHORT"),
+        new AnadirColumnaObligatoria("VentasPorFacturar", "Cuna", "YESNO", "No"),
+        new AnadirColumna("VentasPorFacturar", "PersonasConfirmadas", "DATETIME"),
+        new AnadirColumna("VentasPorFacturar", "EnlacePersonasEnviado", "DATETIME"),
+        new AnadirColumna("ConexionesWebHuespedes", "Plazas", "BYTE"),
+        new AnadirColumna("ConexionesWebHuespedes", "Cunas", "BYTE"),
+        new AnadirColumnaObligatoria("ConexionesWebHuespedes", "SinMascotas", "YESNO", "No"))
+    {
+        Descripciones =
+        [
+            new("VentasPorFacturar", "Bebes", "Bebés (menos de 2 años) que confirmó el huésped en la web; no cuentan en Personas ni pagan la tasa. Vacío: sin dato."),
+            new("VentasPorFacturar", "Mascotas", "Mascotas que confirmó el huésped en la web. Vacío: sin dato."),
+            new("VentasPorFacturar", "Cuna", "El huésped pidió cuna para el bebé al confirmar las personas en la web."),
+            new("VentasPorFacturar", "PersonasConfirmadas", "Cuándo confirmó el huésped las personas en la web de huéspedes (hora de Madrid); vacío, no las ha confirmado."),
+            new("VentasPorFacturar", "EnlacePersonasEnviado", "Cuándo se envió al huésped el enlace para confirmar las personas; vacío, nunca."),
+            new("ConexionesWebHuespedes", "Plazas", "Plazas de cada piso (un bebé con cuna no ocupa plaza); la web no deja confirmar más. Vacío: 4."),
+            new("ConexionesWebHuespedes", "Cunas", "Cunas de cada piso. Vacío: 1."),
+            new("ConexionesWebHuespedes", "SinMascotas", "Los pisos no admiten mascotas: la web no deja indicarlas. No (por defecto): se admiten y la web enseña sus normas."),
+        ],
+    };
 }
