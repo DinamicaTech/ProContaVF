@@ -304,5 +304,8 @@
            ToolTip="Las cerraduras Nuki de los pisos: estado y batería, códigos de acceso y registro de accesos (sin abrir ni cerrar a distancia)">
     <local:VistaCerradurasVentas DataContext="{Binding Cerraduras}" />
   </TabItem>
+  <TabItem Header="Mensajes" ToolTip="Los mensajes que recibe el huésped: los de Avaibook se escriben aquí por idioma y se pegan en sus plantillas; el punto dice si lo pegado está al día">
+    <local:VistaMensajesHuespedes DataContext="{Binding Mensajes}" />
+  </TabItem>
   </TabControl>
 </UserControl>

@@ -1,0 +1,396 @@
+<UserControl x:Class="ProConta.Facturacion.UI.Vistas.VistaMensajesHuespedes"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="urn:proconta-ui"
+             xmlns:local="clr-namespace:ProConta.Facturacion.UI.Vistas"
+             Background="White">
+  <!-- Pestaña «Mensajes» de Ventas por facturar (facturacion/reservas/mensajes-a-huespedes; maqueta v2 del 28/12/2026).
+       No envía nada: los mensajes de Avaibook se escriben aquí y se pegan a mano en sus plantillas. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Recursos.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- Punto de estado: Tag = ok (al día), av (cambiado), ro (sin traducir) o gr (sin pegar). -->
+      <Style x:Key="Punto" TargetType="Ellipse">
+        <Setter Property="Width" Value="10" />
+        <Setter Property="Height" Value="10" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Fill" Value="White" />
+        <Setter Property="Stroke" Value="{StaticResource Pincel.Apagado}" />
+        <Setter Property="StrokeThickness" Value="1.2" />
+        <Style.Triggers>
+          <Trigger Property="Tag" Value="ok">
+            <Setter Property="Fill" Value="{StaticResource Pincel.Verde}" />
+            <Setter Property="Stroke" Value="{StaticResource Pincel.Verde}" />
+          </Trigger>
+          <Trigger Property="Tag" Value="av">
+            <Setter Property="Fill" Value="{StaticResource Pincel.Ambar}" />
+            <Setter Property="Stroke" Value="{StaticResource Pincel.Ambar}" />
+          </Trigger>
+          <Trigger Property="Tag" Value="ro">
+            <Setter Property="Fill" Value="{StaticResource Pincel.Rojo}" />
+            <Setter Property="Stroke" Value="{StaticResource Pincel.Rojo}" />
+          </Trigger>
+        </Style.Triggers>
+      </Style>
+
+      <!-- Pastilla con el mismo código de tonos en Tag. -->
+      <Style x:Key="Pastilla" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="7,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{StaticResource Pincel.Fondo}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Apagado}" />
+        <Setter Property="TextElement.FontSize" Value="11" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+        <Style.Triggers>
+          <Trigger Property="Tag" Value="ok">
+            <Setter Property="Background" Value="{StaticResource Pincel.VerdeSuave}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Verde}" />
+          </Trigger>
+          <Trigger Property="Tag" Value="av">
+            <Setter Property="Background" Value="{StaticResource Pincel.AmbarSuave}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Ambar}" />
+          </Trigger>
+          <Trigger Property="Tag" Value="ro">
+            <Setter Property="Background" Value="{StaticResource Pincel.RojoSuave}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Pincel.Rojo}" />
+          </Trigger>
+          <Trigger Property="Tag" Value="">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0,1" />
+          </Trigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Dato" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Pincel.Apagado}" />
+        <Setter Property="Margin" Value="0,2,12,2" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+      </Style>
+      <Style x:Key="Valor" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,2,0,2" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Caja" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource Pincel.Linea}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="10" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- Cabecera -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="Abrir Avaibook" Command="{Binding AbrirPlantillasCommand}" Margin="0,0,8,0"
+                  ToolTip="Abre Avaibook en el navegador; las plantillas están en Conversaciones › Mensajes automáticos, donde se pega cada mensaje" />
+          <Button Content="Cómo se pega en Avaibook" Command="{Binding ComoSePegaCommand}"
+                  ToolTip="Recuerda paso a paso cómo se crea una plantilla en Avaibook y qué elegir en cada mensaje" />
+        </StackPanel>
+        <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <!-- Pie -->
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource Barra.Pie}">
+      <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center"
+                 Text="Los mensajes de Avaibook se escriben aquí y se pegan a mano en sus plantillas, porque Avaibook no deja crearlas desde fuera · Los de ProContaVF salen solos · El punto de cada idioma dice si lo pegado en Avaibook está al día" />
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="370" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Secuencia -->
+      <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,1,0">
+        <ListBox ItemsSource="{Binding Mensajes}" SelectedItem="{Binding Seleccionado}" BorderThickness="0" Background="Transparent"
+                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="Secuencia de mensajes" ToolTip="Los mensajes que recibe el huésped, en orden; elige uno para verlo a la derecha">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="2,5">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="30" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Numero}" FontWeight="SemiBold" Foreground="{StaticResource Pincel.Apagado}" />
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                  <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding Cuando}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" FontSize="11" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                  <Border Style="{StaticResource Pastilla}" Tag="{Binding TonoEnvia}" HorizontalAlignment="Right" ToolTip="{Binding AyudaEnvia}">
+                    <TextBlock Text="{Binding Envia}" />
+                  </Border>
+                  <Border Style="{StaticResource Pastilla}" Tag="{Binding TonoCuenta}" HorizontalAlignment="Right" Margin="0,3,0,0" ToolTip="{Binding AyudaCuenta}">
+                    <TextBlock Text="{Binding Cuenta}" />
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- Mensaje elegido -->
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,10,14,14">
+          <pc:Nota Tipo="Error" Margin="0,0,0,10" Visibility="{Binding Error, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+          </pc:Nota>
+          <pc:Nota Tipo="Aviso" Margin="0,0,0,10" Visibility="{Binding SinPisos, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding SinPisos}" TextWrapping="Wrap" />
+          </pc:Nota>
+
+          <DockPanel Margin="0,0,0,6">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding DeAvaibook, Converter={StaticResource Visible}}">
+              <TextBlock Text="Piso" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ComboBox ItemsSource="{Binding Pisos}" SelectedItem="{Binding Piso}" MinWidth="200" AutomationProperties.Name="Piso"
+                        ToolTip="Enseña el mensaje con los datos fijos de este piso; cada piso tiene su propia plantilla en Avaibook" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding TituloMensaje}" Style="{StaticResource Texto.Titulo}" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <Border Style="{StaticResource Pastilla}" Tag="{Binding Seleccionado.TonoEnvia}" ToolTip="{Binding Seleccionado.AyudaEnvia}">
+                <TextBlock Text="{Binding Seleccionado.Envia}" />
+              </Border>
+            </StackPanel>
+          </DockPanel>
+
+          <!-- Mensaje que envía ProContaVF -->
+          <StackPanel Visibility="{Binding DeProConta, Converter={StaticResource Visible}}">
+            <Grid Margin="0,0,0,8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+              </Grid.RowDefinitions>
+              <TextBlock Text="Cuándo" Style="{StaticResource Dato}" />
+              <TextBlock Grid.Column="1" Text="{Binding Cuando}" Style="{StaticResource Valor}" />
+              <TextBlock Grid.Row="1" Text="Por dónde" Style="{StaticResource Dato}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}"
+                         Text="Chat de la reserva en Avaibook y WhatsApp, en inglés y español (ProContaVF no conoce el idioma del huésped)" />
+            </Grid>
+            <pc:Nota Tipo="Info">
+              <TextBlock TextWrapping="Wrap">
+                <Run Text="Este mensaje no se pega en Avaibook: lo envía el programa." />
+                <Run Text="{Binding Explicacion, Mode=OneWay}" />
+              </TextBlock>
+            </pc:Nota>
+          </StackPanel>
+
+          <!-- Mensaje de Avaibook -->
+          <StackPanel Visibility="{Binding DeAvaibook, Converter={StaticResource Visible}}">
+            <Grid Margin="0,0,0,8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+              </Grid.RowDefinitions>
+              <TextBlock Text="Evento" Style="{StaticResource Dato}" ToolTip="El evento que hay que elegir en la plantilla de Avaibook" />
+              <TextBlock Grid.Column="1" Text="{Binding Evento}" Style="{StaticResource Valor}" />
+              <TextBlock Grid.Row="1" Text="Cuándo" Style="{StaticResource Dato}" ToolTip="El momento que hay que elegir en la plantilla de Avaibook" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Cuando}" Style="{StaticResource Valor}" />
+              <TextBlock Grid.Row="2" Text="Alojamiento" Style="{StaticResource Dato}" ToolTip="El alojamiento al que se asocia la plantilla en Avaibook" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Alojamiento}" Style="{StaticResource Valor}" />
+              <TextBlock Grid.Row="3" Text="Adjunto" Style="{StaticResource Dato}" ToolTip="El PDF que acompaña a la plantilla en Avaibook, cuando exista" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Adjunto}" Style="{StaticResource Valor}" />
+            </Grid>
+
+            <DockPanel Margin="0,0,0,8">
+              <Border DockPanel.Dock="Right" Style="{StaticResource Pastilla}" Tag="{Binding TonoEstado}" ToolTip="Cómo está este mensaje, piso e idioma respecto a su plantilla de Avaibook">
+                <TextBlock Text="{Binding TextoEstado}" />
+              </Border>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Idioma" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ListBox ItemsSource="{Binding Idiomas}" SelectedItem="{Binding Idioma}" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Idioma"
+                         ToolTip="Idioma de la plantilla; el punto dice si lo pegado en Avaibook para el piso elegido está al día">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" ToolTip="{Binding Ayuda}" Margin="2,1">
+                        <Ellipse Style="{StaticResource Punto}" Tag="{Binding Tono}" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding Nombre}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+            </DockPanel>
+
+            <pc:Nota Tipo="Aviso" Margin="0,0,0,8" Visibility="{Binding MotivoNoPegar, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding MotivoNoPegar}" TextWrapping="Wrap" />
+            </pc:Nota>
+
+            <!-- Sin traducir -->
+            <Border Style="{StaticResource Caja}" Margin="0,0,0,8" Visibility="{Binding SinTraducir, Converter={StaticResource Visible}}">
+              <StackPanel HorizontalAlignment="Center" Margin="0,10">
+                <TextBlock Text="Sin traducir todavía." Style="{StaticResource Texto.Apagado}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                <Button Content="Empezar desde el español" Command="{Binding EmpezarDesdeEspanolCommand}" HorizontalAlignment="Center"
+                        ToolTip="Copia el texto base en español para empezar a traducir sobre él" ToolTipService.ShowOnDisabled="True" />
+              </StackPanel>
+            </Border>
+
+            <!-- Texto base en español, al lado de la traducción -->
+            <Border Style="{StaticResource Caja}" Margin="0,0,0,8" Visibility="{Binding ConBase, Converter={StaticResource Visible}}">
+              <StackPanel>
+                <TextBlock Text="Español (texto base)" Style="{StaticResource Etiqueta.Campo}" />
+                <TextBlock Text="{Binding AsuntoBase}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,6" ToolTip="Asunto en español" />
+                <local:PanelVistaPreviaMensaje Mensaje="{Binding VistaPreviaBase}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Editor y vista previa -->
+            <Grid Visibility="{Binding ConTexto, Converter={StaticResource Visible}}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Caja}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding PuedeEditar}">
+                      <Button Content="N" FontWeight="Bold" Style="{StaticResource Boton.Pequeno}" Margin="0,0,4,0" Click="Negrita_Click"
+                              ToolTip="Pone en negrita lo seleccionado (lo rodea con **)" />
+                      <Button Content="• Lista" Style="{StaticResource Boton.Pequeno}" Margin="0,0,4,0" Click="Lista_Click"
+                              ToolTip="Convierte las líneas seleccionadas en una lista con puntos (las empieza con «- »)" />
+                      <Button Content="# Parámetro" Style="{StaticResource Boton.Pequeno}" Margin="0,0,4,0" Click="Parametro_Click"
+                              ToolTip="Inserta un dato de la reserva que rellenará Avaibook (nombre, fechas, horas, dirección, enlace del Fast Check-in…)" />
+                      <Button Content="Dato del piso" Style="{StaticResource Boton.Pequeno}" Click="DatoPiso_Click"
+                              ToolTip="Inserta un dato fijo del piso (caja de llaves, wifi, parking…), que cambia solo al cambiar de piso" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding TituloIdioma}" Style="{StaticResource Etiqueta.Campo}" VerticalAlignment="Center" />
+                  </DockPanel>
+                  <TextBox Text="{Binding Asunto, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding PuedeEditar}" MaxLength="200"
+                           AutomationProperties.Name="Asunto" ToolTip="Asunto del correo; Avaibook no admite parámetros aquí" Margin="0,0,0,6" />
+                  <TextBox x:Name="CajaCuerpo" Style="{StaticResource Campo.Multilinea}" Text="{Binding Cuerpo, UpdateSourceTrigger=PropertyChanged}"
+                           IsEnabled="{Binding PuedeEditar}" MinHeight="260" MaxHeight="520" AcceptsReturn="True" TextWrapping="Wrap"
+                           VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Cuerpo del mensaje"
+                           ToolTip="Cuerpo del mensaje. Una línea en blanco separa párrafos; **así** va en negrita; las líneas que empiezan por «- » forman una lista; #parametro# lo rellena Avaibook y {Dato del piso} se sustituye por el dato del piso" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Style="{StaticResource Caja}" Background="{StaticResource Pincel.Fondo}">
+                <StackPanel>
+                  <TextBlock Text="Así llegará" Style="{StaticResource Etiqueta.Campo}" Margin="0,0,0,6"
+                             ToolTip="El mensaje con su formato y los datos del piso elegido; en azul, lo que rellenará Avaibook; en verde, los datos del piso" />
+                  <TextBlock Text="{Binding Asunto}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" />
+                  <local:PanelVistaPreviaMensaje Mensaje="{Binding VistaPrevia}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <DockPanel Margin="0,8,0,0" Visibility="{Binding ConTexto, Converter={StaticResource Visible}}">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding TextoFechas}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaGuardar}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Copiar el asunto" Command="{Binding CopiarAsuntoCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaCopiarAsunto}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Copiar el cuerpo" Style="{StaticResource Boton.Primario}" Command="{Binding CopiarCuerpoCommand}" Margin="0,0,8,0"
+                        ToolTip="{Binding AyudaCopiarCuerpo}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Marcar como pegado en Avaibook" Command="{Binding MarcarPegadoCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaMarcar}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Quitar la marca" Style="{StaticResource Boton.Fantasma}" Command="{Binding DesmarcarPegadoCommand}" ToolTip="{Binding AyudaDesmarcar}" ToolTipService.ShowOnDisabled="True" />
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+
+          <!-- Datos fijos del piso -->
+          <Border Style="{StaticResource Tarjeta}" Padding="12,10" Margin="0,16,0,0" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock DockPanel.Dock="Right" Text="Se escriben una vez y se insertan solos en los mensajes de ese piso" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Datos fijos de " Style="{StaticResource Titulo.Tarjeta}" />
+                  <TextBlock Text="{Binding Piso.Nombre}" Style="{StaticResource Titulo.Tarjeta}" />
+                </StackPanel>
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding DatosPiso}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,12,8">
+                      <TextBlock Text="{Binding Nombre}" Style="{StaticResource Etiqueta.Campo}" />
+                      <TextBox Text="{Binding Valor, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding Editable}" MaxLength="255"
+                               AutomationProperties.Name="{Binding Nombre}" ToolTip="{Binding Ayuda}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Qué está pegado -->
+          <Border Style="{StaticResource Tarjeta}" Padding="12,10" Margin="0,12,0,0" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,8">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding ResumenPegado}" Style="{StaticResource Texto.Apagado}" Margin="0,0,12,0" />
+                  <Ellipse Style="{StaticResource Punto}" Tag="ok" Margin="0,0,4,0" /><TextBlock Text="al día" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
+                  <Ellipse Style="{StaticResource Punto}" Tag="av" Margin="0,0,4,0" /><TextBlock Text="cambiado" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
+                  <Ellipse Style="{StaticResource Punto}" Tag="gr" Margin="0,0,4,0" /><TextBlock Text="sin pegar" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
+                  <Ellipse Style="{StaticResource Punto}" Tag="ro" Margin="0,0,4,0" /><TextBlock Text="sin traducir" Style="{StaticResource Texto.Apagado}" />
+                </StackPanel>
+                <TextBlock Text="Qué está pegado en Avaibook" Style="{StaticResource Titulo.Tarjeta}" />
+              </DockPanel>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Width="230" />
+                <ItemsControl ItemsSource="{Binding CabecerasPegado}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding}" Style="{StaticResource Texto.Apagado}" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" Margin="2,0" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding FilasPegado}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,5">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Width="230" Text="{Binding Titulo}" TextTrimming="CharacterEllipsis" />
+                        <ItemsControl ItemsSource="{Binding Celdas}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border Background="Transparent" ToolTip="{Binding Ayuda}">
+                                <Ellipse Style="{StaticResource Punto}" Tag="{Binding Tono}" HorizontalAlignment="Center" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

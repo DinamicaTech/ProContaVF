@@ -201,6 +201,9 @@ public sealed class ModuloFacturacion
     /// <summary>Nuki (integraciones/nuki): «Crear el código de acceso» y «Enviar el código de acceso al huésped…»; null, sin esas acciones.</summary>
     public ServicioNuki? Nuki { get; set; }
 
+    /// <summary>Mensajes a huéspedes (facturacion/reservas/mensajes-a-huespedes): la pestaña «Mensajes» de Ventas por facturar; null, no guarda nada.</summary>
+    public ServicioMensajesHuespedes? MensajesHuespedes { get; set; }
+
     /// <summary>Copia de la conversación de Avaibook de las reservas (integraciones/whatsapp E5): «Mensajes de la reserva…». Null, no se ofrece.</summary>
     public ServicioMensajesAvaibook? MensajesAvaibook { get; set; }
 
