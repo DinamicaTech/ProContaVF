@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 
@@ -72,12 +72,13 @@ public sealed partial class HerramientasConector
         [Description("Actividad a la que se destina (locales).")] string? actividad = null,
         [Description("Notas internas: lo que el contrato firmado dice distinto de la ficha (cláusulas propias, primera mensualidad, lecturas…).")] string? notas = null,
         [Description("Factura programada que ya factura este alquiler (de programadas).")] int? idProgramada = null,
-        [Description("Ruta completa del PDF firmado en este equipo.")] string? rutaPdfFirmado = null) =>
+        [Description("Ruta completa del PDF firmado en este equipo.")] string? rutaPdfFirmado = null,
+        [Description("Poner a los arrendatarios personas el domicilio del activo (por defecto sí; las empresas conservan el suyo). Los cambios salen en «domicilios» y se graban con el contrato.")] bool domicilioDelActivo = true) =>
         Proteger("proponer_contrato", idSociedad, null, async () =>
     {
         var r = await servicio.ProponerContratoAsync(new PeticionContrato(idSociedad, tipo, idActivo, arrendatarios ?? [], avalistas, lugarFirma, fechaFirma, fechaInicio,
             duracionAnios, mesesObligado, diasPreaviso, diasAvisoNoProrroga, renta, formaDePago, indice, fianzaMensualidades, garantiaMensualidades, gastosArrendatario,
-            ocupantes, juzgado, actividad, notas, idProgramada, rutaPdfFirmado));
+            ocupantes, juzgado, actividad, notas, idProgramada, rutaPdfFirmado, domicilioDelActivo));
         return r.EsCorrecto
             ? JsonSerializer.Serialize(new
             {
@@ -89,6 +90,7 @@ public sealed partial class HerramientasConector
                 programada = r.Valor.Programada,
                 pdfFirmado = r.Valor.RutaPdf,
                 datos = r.Valor.Peticion,
+                domicilios = r.Valor.Domicilios,
                 avisos = r.Valor.Avisos,
                 siguientePaso = $"Enseña el contrato al operador. Solo si dice que está bien, llama a grabar_propuesta_contrato con propuesta = {r.Valor.Numero}.",
             }, Json)
@@ -97,7 +99,7 @@ public sealed partial class HerramientasConector
 
     [McpServerTool(Name = "grabar_propuesta_contrato", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Graba en ProContaVF una propuesta de proponer_contrato: da de alta el contrato sin crear programada, lo enlaza con la programada indicada y adjunta el PDF " +
-        "firmado a Documentos (vinculado al contrato, a los firmantes y al activo); el contrato queda «Firmado». Úsala SOLO cuando el operador haya aceptado expresamente esa propuesta.")]
+        "firmado a Documentos (vinculado al contrato, a los firmantes y al activo); el contrato queda «Firmado». Antes graba los domicilios de «domicilios» (el del activo en los arrendatarios personas). Úsala SOLO cuando el operador haya aceptado expresamente esa propuesta.")]
     public Task<string> GrabarPropuestaContrato([Description("Número de propuesta que devolvió proponer_contrato.")] int propuesta) =>
         Proteger("grabar_propuesta_contrato", null, null, async () =>
     {
@@ -109,7 +111,7 @@ public sealed partial class HerramientasConector
 
     [McpServerTool(Name = "proponer_cambio_tercero", ReadOnly = true, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Valida SIN GRABAR un cambio en la identidad o el contacto de un tercero (p. ej. corregir su nombre o su documento con el del contrato firmado). " +
-        "Lo que no se pasa no cambia; un texto vacío borra el teléfono o el email. Devuelve el antes y el después: enséñalo al operador y espera su OK antes de grabar_cambio_tercero.")]
+        "Lo que no se pasa no cambia; un texto vacío borra el teléfono, el email o un campo del domicilio. Devuelve el antes y el después: enséñalo al operador y espera su OK antes de grabar_cambio_tercero.")]
     public Task<string> ProponerCambioTercero([Description("Id del tercero.")] int idTercero,
         [Description("Por qué se cambia, con las palabras del operador.")] string motivo,
         [Description("Nombre de la persona (sin apellidos).")] string? nombrePersona = null,
@@ -117,11 +119,13 @@ public sealed partial class HerramientasConector
         [Description("Razón social (empresas).")] string? razonSocial = null,
         [Description("NIF, NIE o número de pasaporte.")] string? nif = null,
         [Description("NIF, NIE, CIF, PASAPORTE u otro documento.")] string? tipoIdentificacion = null,
-        string? telefono = null, string? email = null) =>
+        string? telefono = null, string? email = null,
+        [Description("Dirección (vía, número, piso…).")] string? direccion = null, string? codigoPostal = null, string? poblacion = null, string? provincia = null,
+        [Description("País, código numérico (724 = España).")] string? pais = null) =>
         Proteger("proponer_cambio_tercero", null, null, async () =>
     {
         var r = await servicio.ProponerCambioTerceroAsync(new PeticionCambioTercero(idTercero, motivo, nombrePersona, primerApellido, segundoApellido, razonSocial, nif,
-            tipoIdentificacion, telefono, email));
+            tipoIdentificacion, telefono, email, direccion, codigoPostal, poblacion, provincia, pais));
         return r.EsCorrecto
             ? JsonSerializer.Serialize(new
             {

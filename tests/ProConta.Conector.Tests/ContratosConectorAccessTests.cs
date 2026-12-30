@@ -138,4 +138,41 @@ public sealed class ContratosConectorAccessTests : IDisposable
         var mal = await s.ProponerCambioTerceroAsync(new PeticionCambioTercero(_idPersona, "DNI del contrato", Nif: "12345678A", TipoIdentificacion: "NIF"));
         Assert.False(mal.EsCorrecto);
     }
+
+    [Fact]
+    public async Task El_contrato_propone_el_domicilio_del_activo_a_los_arrendatarios_personas_y_lo_graba_con_el()
+    {
+        await PrepararAsync();
+        await Bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO ActivosInmuebles (IdActivo, TipoVia, NombreVia, NumeroCasa, Planta, Puerta, CodigoPostal, Municipio, CodigoProvincia) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            _idActivo, "CL", "SINTETICA", "10", "2", "3", "08860", "CASTELLDEFELS", "08"));
+        var empresa = await new RepositorioTercerosAccess(Bd).GuardarAsync(new Tercero
+        {
+            TipoPersona = TipoPersona.Juridica, RazonSocial = "Empresa Sintética SL", Nif = "B00000000", TipoIdentificacion = "NIF", Direccion = "Calle Fiscal 1", Pais = "724",
+        }, new Actor("operador.prueba"));
+        Assert.True(empresa.EsCorrecto, empresa.Error?.ToString());
+        var s = Servicio();
+        var p = await s.ProponerContratoAsync(Peticion(Pdf()) with { Arrendatarios = [new FirmantePedido(_idPersona), new FirmantePedido(empresa.Valor.IdTercero, _idPersona)] });
+        Assert.True(p.EsCorrecto, string.Join(" | ", p.Errores));
+
+        // Solo la persona: la empresa conserva su domicilio fiscal. Proponer no graba nada.
+        var d = Assert.Single(p.Valor.Domicilios);
+        Assert.Equal(_idPersona, d.IdTercero);
+        Assert.Contains(d.Cambios, c => c.Campo == "Dirección" && c.Despues!.Contains("SINTETICA, 10, planta 2, puerta 3", StringComparison.Ordinal));
+        Assert.Contains(d.Cambios, c => c.Campo == "Provincia" && c.Despues == "BARCELONA");
+        var repo = new RepositorioTercerosAccess(Bd);
+        Assert.Null((await repo.ObtenerAsync(_idPersona))!.Direccion);
+
+        var g = await s.GrabarContratoAsync(p.Valor.Numero);
+        Assert.True(g.EsCorrecto, string.Join(" | ", g.Errores));
+        Assert.Empty(g.Valor.Pendiente);
+        var persona = (await repo.ObtenerAsync(_idPersona))!;
+        Assert.Equal("08860", persona.CodigoPostal);
+        Assert.Equal("CASTELLDEFELS", persona.Poblacion);
+        Assert.Equal("724", persona.Pais);
+        Assert.Equal("Calle Fiscal 1", (await repo.ObtenerAsync(empresa.Valor.IdTercero))!.Direccion);
+
+        // Sin domicilio del activo, o pidiéndolo así, no se propone ninguno.
+        Assert.Empty((await s.ProponerContratoAsync(Peticion(Pdf()) with { DomicilioDelActivo = false })).Valor.Domicilios);
+    }
 }
