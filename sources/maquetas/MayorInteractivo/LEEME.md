@@ -4,4 +4,4 @@
 
 Validada por el propietario (v2). Los ajustes posteriores (2026-12-20: asiento más ancho, cabeceras de cuenta plegables, mayor ajustado al ancho y «‹ Volver») solo están en la página real, `src/ProConta.Informes/MayorWeb/PlantillaMayorWeb.html`, que es la referencia desde entonces.
 
-Nodo: `docs/informes/mayor-interactivo.md`.
+Nodo: `docs/informes/mayor-interactivo/README.md`.
