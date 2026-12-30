@@ -1,7 +1,6 @@
 ---
 title: Mayor en Excel
 depends_on: [contabilidad/balances/sumas-y-saldos]
-status: draft
 threads:
   - 2026-12-30 12:25 · Mayor en Excel | https://claude.ai/code/project/chan_01SQZ7PCqQx2V9FyGTmZCe5G?thread=cmsg_01SQZ7PCqQx2V9FyGTmZCe5G2FFHK82wXRwAEfMjXBWUoP
 mockups:
@@ -9,7 +8,7 @@ mockups:
 ---
 ## Summary
 Libro Excel aparte con el mayor de todas las subcuentas para la gestoría, desde Informes › «Mayor en Excel…»: Portada (sociedad, periodo, sello y controles), Sumas y saldos de todas las subcuentas con enlace al mayor de cada una, Mayor (una sección plegable por subcuenta con saldo acumulado) y Apuntes (los mismos apuntes en una tabla con filtros).
-Maqueta v1 aceptada por el propietario el 2026-12-30 y programada el mismo día (PR #603), fusionada e instalada en producción el 2026-12-30 (HEAD.3107) a petición del propietario sin haberla probado: falta su validación (generar el libro, revisar los controles de la Portada, los enlaces y los grupos plegables). Código: `src/ProConta.Contabilidad/Mayor/MayorCompleto.cs` (cálculo, con la contrapartida y el centro de coste del Mayor y los nombres como sumas y saldos), `src/ProConta.Informes/Excel/ExportadorMayorExcel.cs` (libro) y `src/ProConta.Contabilidad.UI/Mayor/DialogoMayorExcel.cs` (fechas); el libro se guarda por el gestor documental como «Informe para la gestoría» en «<año>\Gestoria», vinculado al ejercicio.
+Maqueta v1 aceptada por el propietario el 2026-12-30 y programada el mismo día (PR #603), fusionada e instalada en producción el 2026-12-30 (HEAD.3107); validada por el propietario en producción el 2026-12-30. Código: `src/ProConta.Contabilidad/Mayor/MayorCompleto.cs` (cálculo, con la contrapartida y el centro de coste del Mayor y los nombres como sumas y saldos), `src/ProConta.Informes/Excel/ExportadorMayorExcel.cs` (libro) y `src/ProConta.Contabilidad.UI/Mayor/DialogoMayorExcel.cs` (fechas); el libro se guarda por el gestor documental como «Informe para la gestoría» en «<año>\Gestoria», vinculado al ejercicio.
 **Aceptación:** con una copia de pruebas, el libro abre en Excel sin vínculos externos; el Debe total es igual al Haber; el saldo final de cada subcuenta en Sumas y saldos coincide con el último saldo de su sección del Mayor y con el Mayor de la pantalla en las mismas fechas; los enlaces llevan de cada subcuenta a su sección y de vuelta.
 
 ## Decisions
@@ -19,6 +18,7 @@ Maqueta v1 aceptada por el propietario el 2026-12-30 y programada el mismo día 
 - 2026-12-30 13:20 · Diferencias del libro con la maqueta v1: la hoja Sumas y saldos lleva una columna Nivel (Grupo, Cuenta, Subcuenta) para filtrar y para sus totales (SUMIFS sobre las subcuentas, como el Excel de sumas y saldos), las cifras son datos y las fórmulas están en los totales y los controles; una cuenta de 3 cifras con una sola subcuenta de su mismo código no repite fila. En Apuntes la columna «Apertura» se llama «Saldo anterior» (Sí en la fila del saldo anterior de cada subcuenta, que va al Debe o al Haber según su signo). El control de apuntes de los grupos 6 y 7 sin centro no cuenta la regularización, que nunca lleva centro, y su valor lo da el programa. Nombres definidos para las fórmulas: Apu_Subcuenta, Apu_Centro, Apu_Debe, Apu_Haber, Apu_Anterior y SyS_Cuenta, SyS_Nivel, SyS_Anterior, SyS_Debe, SyS_Haber, SyS_Deudor, SyS_Acreedor.
 - 2026-12-30 13:20 · Comprobado con la copia de pruebas (sociedad 002, 2026, hasta el 30/09): 521 subcuentas y 4.459 apuntes en menos de 4 segundos; abierto en Excel, Debe = Haber, Sumas y saldos frente al mayor a 0 y el total de Sumas y saldos «Cuadra». Pruebas: `MayorCompletoTests` y `MayorCompletoAccessTests` (Contabilidad: el saldo final de cada subcuenta es el del Mayor y el de sumas y saldos, el cierre no entra, la contrapartida y el periodo por defecto) y `MayorExcelTests` (Informes: hojas, tabla, enlaces de ida y vuelta, grupos y fórmulas de los controles).
 - 2026-12-30 14:15 · Fusionado (PR #603) e instalado en producción (HEAD.3107+df0d5ef8, con la PR #601) a petición del propietario («Fusiona y actualiza producción», 2026-12-30 14:13), sin probarlo antes: sigue en borrador hasta su validación.
+- 2026-12-30 14:25 · Validado por el propietario («Revisado, está ok !», 2026-12-30 14:25), probado en producción: el nodo pasa a estable.
 - 2026-12-30 12:25 · Contenido de la maqueta v1. Portada: sociedad y NIF, periodo, fecha y hora de los datos y último asiento, índice con enlaces y controles (sumas del Debe y del Haber, Debe = Haber, sumas y saldos frente al mayor, apuntes de los grupos 6 y 7 sin centro de coste). Sumas y saldos: Cuenta, Nombre, Saldo inicial (la apertura, aparte de las sumas), Debe, Haber, Saldo deudor, Saldo acreedor y «Ver mayor →», con filas de grupo y de cuenta y esquema de Excel de tres niveles, y total con «Cuadra». Mayor: por subcuenta, cabecera con «↑ Sumas y saldos», «Saldo anterior (apertura)», un apunte por fila (Fecha, Asiento, Concepto, Documento, Contrapartida, Centro de coste, Debe, Haber y Saldo acumulado con fórmula) y total; cada sección es un grupo plegable. Apuntes: tabla TablaMayor con Subcuenta, Nombre, Fecha, Mes, Asiento, Concepto, Documento, Contrapartida, Centro de coste, Debe, Haber, Saldo y Apertura (Sí/No), con filtros y totales SUBTOTAL. La contrapartida es la subcuenta de mayor importe del otro lado del asiento.
 
 ## Requirements
@@ -31,3 +31,4 @@ Maqueta v1 aceptada por el propietario el 2026-12-30 y programada el mismo día 
 - 2026-12-30 12:25 · 4. Ok
 - 2026-12-30 12:29 · Adelante
 - 2026-12-30 14:13 · Fusiona y actualiza producción
+- 2026-12-30 14:25 · Revisado, está ok !
