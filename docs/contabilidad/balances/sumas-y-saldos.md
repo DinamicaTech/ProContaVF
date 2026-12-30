@@ -18,6 +18,7 @@ Hecho y validado por el propietario (2026-11-18 20:15): Informes › «Sumas y s
 - 2026-11-18 20:20 · Guardado por el gestor documental (opción B del propietario, 2026-11-18 19:44): tipo de documento nuevo «Informe contable» (INFORME_CONTABLE, carpeta «Informes», por año; esquema 76, migración 20261118_2000_DOCUMENTOS_INFORME_CONTABLE), en «<año>\Informes» de la carpeta de documentos de la empresa, vinculado al ejercicio, y se abre la copia guardada. Si el gestor no puede guardarlo, se abre desde la carpeta temporal y la barra de estado dice por qué. Los dos balances del menú siguen guardándose en Documentos\ProContaVF\Informes.
 - 2026-11-18 20:20 · Pruebas: `SumasYSaldosTests` (Debe = Haber, saldos deudores = acreedores, cada nivel suma sus subcuentas, orden, totales del nivel más detallado, validación de parámetros), `SumasYSaldosAccessTests` (contra Access: el saldo de cada subcuenta es el del Mayor en tres periodos y el cierre solo entra si se pide) y `SumasYSaldosInformeTests` (HTML y Excel).
 - 2026-11-18 20:16 · Validado por el propietario: el nodo deja de ser borrador y se fusiona la PR #130.
+- 2026-12-30 13:20 · El libro «Mayor en Excel» (informes/informe-gestoria/mayor-en-excel) lleva su propia hoja de sumas y saldos con el saldo anterior aparte, calculada con los mismos apuntes (contabilizados, sin el cierre) y los mismos nombres de cuentas que este nodo; sus pruebas comprueban que el saldo de cada subcuenta coincide con el de `GeneradorSumasYSaldos`. Este informe no cambia.
 
 ## Requirements
 - 2026-11-18 12:16 · Ok, nuevo nodo en draft, lo activo más tarde
@@ -25,6 +26,7 @@ Hecho y validado por el propietario (2026-11-18 20:15): Informes › «Sumas y s
 - 2026-11-18 19:44 · Opción B, aunque no sé si cambia el esquema, solo sería un TipoDocumento más, no ?
 - 2026-11-18 20:15 · Ok, perfecto. Puedes fusionar.
 - 2026-11-23 17:30 · Derived from contabilidad/procesos/legalizacion-libros: el balance de sumas y saldos de un ejercicio cerrado (no solo el de trabajo) entre fechas, sin pantalla (`GeneradorSumasYSaldos.GenerarAsync` con el contexto de ese ejercicio) y su HTML para PDF (`InformeSumasYSaldos.Html`), para los balances trimestrales del libro de Inventarios y Cuentas Anuales.
+- 2026-12-30 12:29 · Derived from informes/informe-gestoria/mayor-en-excel: los mismos saldos por subcuenta que sumas y saldos con las mismas fechas, en la hoja «Sumas y saldos» del libro del mayor.
 
 ## Hand-over
 - 2026-11-18 20:20 · Construido en la rama claude/sumas-y-saldos (clon C:\Docs\Codigo\ProContaVF-sumas-saldos), con las pruebas en verde. Validado por el propietario el 2026-11-18 20:15 y fusionado (PR #130).
