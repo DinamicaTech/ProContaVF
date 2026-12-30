@@ -519,4 +519,20 @@ public static class MigracionesPlataforma
             new("VentasPorFacturar", "AvisoLlegada", "Cuándo se avisó por WhatsApp de la primera entrada del huésped por Nuki; vacía si aún no ha entrado o no se ha avisado. Con ella no se avisa dos veces."),
         ],
     };
+
+    /// <summary>
+    /// Publicación automática del mayor interactivo (informes/mayor-interactivo/publicacion-automatica 2026-12-30): la huella de los datos de la
+    /// última publicación, para que la automatización «Publicar el Mayor (web)» solo vuelva a publicar si la contabilidad ha cambiado.
+    /// </summary>
+    public static Migracion HuellaMayorWeb { get; } = new(
+        "20261230_1420_HUELLA_MAYOR_WEB", 261230142,
+        "Mayor interactivo: columna ConexionesGitHubPages.HuellaPublicada con la huella de los datos de la última publicación.",
+        "informes/mayor-interactivo/publicacion-automatica",
+        new AnadirColumna("ConexionesGitHubPages", "HuellaPublicada", "TEXT(64)"))
+    {
+        Descripciones =
+        [
+            new("ConexionesGitHubPages", "HuellaPublicada", "Huella (SHA-256) de los datos de la última publicación, sin la hora de generación: la automatización «Publicar el Mayor (web)» solo publica si la de ahora es distinta. Vacía tras «Cambiar la clave», para que se vuelva a publicar."),
+        ],
+    };
 }

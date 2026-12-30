@@ -339,7 +339,9 @@ public partial class VentanaPrincipal : Window
                 new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(HttpWhatsApp)))),
                 // Cierre de las reservas del día (integraciones/avaibook).
                 ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, HttpPayPal, new ProConta.Facturacion.Ventas.AvisoCierreWhatsApp(bd, WhatsAppCasa())),
-                new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, HttpPayPal, WhatsAppCasa()), WhatsAppCasa())],
+                new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, HttpPayPal, WhatsAppCasa()), WhatsAppCasa()),
+                // Publicación automática del mayor interactivo (informes/mayor-interactivo/publicacion-automatica).
+                ProConta.Informes.MayorWeb.AccionPublicarMayorWeb.Crear(bd, HttpGitHub)],
             avisos: new ProConta.Automatizaciones.EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: ErroresInesperados.Registro);
         _crearAutomatizaciones = () => new PestanaAutomatizaciones(
             MotorAutomatizaciones(),

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using ProConta.Automatizaciones;
 using ProConta.Correo;
 using ProConta.Datos.Esquema;
@@ -59,6 +59,8 @@ try
     entornoRegistro = (await InfoEntorno.LeerAsync(bd)).Nombre;
     // Acciones reales (cada una desde su nodo): el envío del enlace de la tasa (facturacion/reservas/impuesto-turistico/enlace-para-el-huesped).
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    // GitHub, con el mismo plazo que el programa: subir la página puede tardar más de un minuto.
+    using var httpGitHub = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
     // WhatsApp con la gente de la casa (integraciones/avaibook): avisos del cierre y comando «bloquea», con las claves de AWS para recoger lo recibido.
     var casa = new ProConta.WhatsApp.WhatsAppCasa(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http),
         ProConta.WhatsApp.WhatsAppCasa.CredencialesAws(bd)));
@@ -66,7 +68,9 @@ try
         new ProConta.WhatsApp.EnvioWhatsAppReservas(new ProConta.WhatsApp.ServicioWhatsApp(bd, new ProConta.WhatsApp.ClienteWhatsApp(http)))),
         // Cierre de las reservas del día (integraciones/avaibook).
         ProConta.Facturacion.Ventas.AccionCierreReservas.Crear(bd, http, new ProConta.Facturacion.Ventas.AvisoCierreWhatsApp(bd, casa)),
-        new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, http, casa), casa) };
+        new ProConta.Facturacion.Ventas.AccionComandosWhatsApp(ProConta.Facturacion.Ventas.ComandosWhatsAppReservas.Crear(bd, http, casa), casa),
+        // Publicación automática del mayor interactivo (informes/mayor-interactivo/publicacion-automatica).
+        ProConta.Informes.MayorWeb.AccionPublicarMayorWeb.Crear(bd, httpGitHub) };
     var motor = new MotorAutomatizaciones(bd, acciones, avisos: new EmisorAvisosCorreo(bd, new TransporteSmtpMailKit()), registro: registro,
         propietario: $"Agente/{Environment.MachineName}/{Environment.ProcessId}")
     {

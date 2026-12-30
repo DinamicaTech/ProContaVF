@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -84,6 +84,13 @@ public static class GeneradorMayorWeb
         }
         return ms.ToArray();
     }
+
+    /// <summary>
+    /// Huella de los datos (SHA-256 del JSON en hexadecimal, 64 caracteres) sin la hora de generación: es la misma mientras no cambien la
+    /// empresa, los nombres de las cuentas ni los asientos contabilizados, y cambia si se graba, modifica o borra cualquiera de ellos. La usa
+    /// la publicación automática para publicar solo si hay cambios (informes/mayor-interactivo/publicacion-automatica).
+    /// </summary>
+    public static string Huella(ContabilidadWeb datos) => Convert.ToHexString(SHA256.HashData(Json(datos with { Generado = default })));
 
     /// <summary>Importe en céntimos, redondeado a 2 decimales lejos del cero (los apuntes ya van a 2 decimales).</summary>
     public static long Centimos(decimal importe) => (long)Math.Round(importe * 100m, 0, MidpointRounding.AwayFromZero);
