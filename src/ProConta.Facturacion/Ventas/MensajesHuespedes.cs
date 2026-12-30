@@ -29,6 +29,33 @@ public static class CatalogoMensajesHuespedes
 {
     public const string Espanol = "es";
 
+    /// <summary>Paso 0 de la secuencia: no es un mensaje, son los datos fijos de cada piso.</summary>
+    public const string CodigoDatos = "0";
+    public const string CodigoPersonas = "1b";
+    public const string CodigoTasa = "3b";
+    public const string CodigoPuerta = "4";
+
+    /// <summary>Texto de fábrica de un mensaje que envía ProContaVF (1b, 3b o 4); nada si el código no es de esos.</summary>
+    public static string? DefectoProConta(string codigo) => codigo switch
+    {
+        CodigoPersonas => ServicioWebHuespedes.MensajePersonasPorDefecto,
+        CodigoTasa => ServicioWebHuespedes.MensajePorDefecto,
+        CodigoPuerta => ServicioNuki.MensajePorDefecto,
+        _ => null,
+    };
+
+    /// <summary>Marcas que el programa sustituye en un mensaje suyo; la primera es obligatoria (si falta, va al final).</summary>
+    public static IReadOnlyList<string> MarcasProConta(string codigo) => codigo == CodigoPuerta
+        ? ["codigo", "piso", "entrada", "salida", "horaDesde", "horaHasta"]
+        : ["enlace", "huesped", "piso", "entrada", "salida"];
+
+    /// <summary>Máximo de caracteres del texto de un mensaje de ProContaVF, para que con el enlace o el código quepa en el chat de Avaibook.</summary>
+    public static int LongitudProConta(string codigo) => ServicioWebHuespedes.LongitudMaximaMensaje - (codigo == CodigoPuerta ? 100 : 300);
+
+    /// <summary>Dónde está la conexión de la que depende un mensaje de ProContaVF.</summary>
+    public static string DondeProConta(string codigo) => codigo == CodigoPuerta
+        ? "Parámetros y tablas › Integraciones › «Nuki · Conexión»" : "Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»";
+
     /// <summary>Los idiomas de las plantillas, con el español (texto base) primero.</summary>
     public static IReadOnlyList<(string Codigo, string Nombre)> Idiomas { get; } =
         [("es", "Español"), ("en", "Inglés"), ("de", "Alemán"), ("fr", "Francés"), ("it", "Italiano")];
@@ -56,15 +83,17 @@ public static class CatalogoMensajesHuespedes
 
     public static IReadOnlyList<MensajeHuesped> Mensajes { get; } =
     [
+        new(CodigoDatos, "Datos de cada piso", false, "—", "Lo que cambia de un piso a otro; se escribe una vez", "—",
+            "No es un mensaje: son los datos fijos de cada piso, que se insertan solos en los mensajes de Avaibook que los usan."),
         new("1", "Confirmación de la reserva", true, "Al recibir o crear una reserva confirmada", "En el momento del evento", "—"),
         new("1b", "¿Cuántos sois?", false, "—", "Al entrar la reserva, con el enlace para confirmar las personas", "—",
-            "Lleva el enlace de la web de huéspedes donde el huésped confirma adultos, niños, bebés y mascotas. Su texto se cambia en Parámetros y tablas › Integraciones › «Web de huéspedes»."),
+            "Lleva el enlace de la web de huéspedes donde el huésped confirma adultos, niños, bebés y mascotas. Va en inglés y en español en el mismo mensaje."),
         new("2", "Registro de viajeros", true, "El Fast Check-in de Avaibook", "Como hoy", "—"),
         new("3", "Preparación de la llegada", true, "En el check-in de la reserva", "2 días antes, a las 10:00 · «Enviar aunque la reserva llegue con menos antelación»", "—"),
         new("3b", "Enlace de la tasa turística", false, "—", "Automatización «Enlace de la tasa», unos días antes de la entrada", "—",
-            "Lleva el enlace de cobro de la tasa turística con su importe calculado. Su texto se cambia en Parámetros y tablas › Integraciones › «Web de huéspedes»."),
+            "Lleva el enlace de cobro de la tasa turística con su importe calculado. Es el mismo texto de Parámetros y tablas › Integraciones › «Web de huéspedes · Conexión»."),
         new("4", "Código de la puerta", false, "—", "Al crear el código de acceso de la reserva en Nuki", "—",
-            "Lleva el código de la cerradura del piso y desde cuándo y hasta cuándo vale. Su texto se cambia en Parámetros y tablas › Integraciones › «Nuki · Conexión»."),
+            "Lleva el código de la cerradura del piso y desde cuándo y hasta cuándo vale. Es el mismo texto de Parámetros y tablas › Integraciones › «Nuki · Conexión»."),
         new("5", "Cómo entrar", true, "En el check-in de la reserva", "El mismo día, a las 08:00 · «Enviar aunque la reserva llegue con menos antelación»", "Guía de llegada (PDF)"),
         new("6", "Bienvenida y normas", true, "En el check-in de la reserva", "El mismo día, a las 18:00", "Normas (PDF)"),
         new("7", "Salida", true, "En el check-out de la reserva", "1 día antes, a las 17:00", "Instrucciones de salida (PDF)"),
@@ -370,6 +399,24 @@ public sealed record EstadoMensajesHuespedes(
 {
     private static readonly IReadOnlyDictionary<string, string> SinDatos = new Dictionary<string, string>();
 
+    /// <summary>
+    /// El texto propio de los mensajes que envía ProContaVF y que vive en su conexión (3b en la web de huéspedes, 4 en Nuki): la clave existe solo si la
+    /// conexión está dada de alta; el valor es nulo si vale el de fábrica.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> TextosConexion { get; init; } = new Dictionary<string, string?>();
+
+    /// <summary>Si el texto de un mensaje de ProContaVF se puede guardar: el 1b siempre; 3b y 4, con su conexión dada de alta.</summary>
+    public bool ConConexion(string codigo) => codigo == CatalogoMensajesHuespedes.CodigoPersonas || TextosConexion.ContainsKey(codigo);
+
+    /// <summary>El texto propio de un mensaje de ProContaVF; nada si vale el de fábrica.</summary>
+    public string? TextoProConta(string codigo)
+    {
+        var t = codigo == CatalogoMensajesHuespedes.CodigoPersonas
+            ? Textos.FirstOrDefault(x => x.Codigo == codigo && x.Idioma == CatalogoMensajesHuespedes.Espanol)?.Cuerpo
+            : TextosConexion.GetValueOrDefault(codigo);
+        return string.IsNullOrWhiteSpace(t) ? null : t.Replace("\r\n", "\n").Trim();
+    }
+
     /// <summary>El texto de un mensaje en un idioma: el guardado o, si no hay, el de fábrica; nada si está sin traducir.</summary>
     public TextoMensajeHuesped? Texto(string codigo, string idioma) =>
         Textos.FirstOrDefault(t => t.Codigo == codigo && t.Idioma == idioma) ?? CatalogoMensajesHuespedes.DeFabrica(codigo, idioma);
@@ -410,10 +457,42 @@ public sealed class ServicioMensajesHuespedes(IBaseDatos bd, IReloj? reloj = nul
         var pegados = await s.ConsultarAsync(
             "SELECT Codigo, IdActivo, Idioma, FechaPegado, Huella FROM MensajesHuespedesPegados WHERE IdSociedad = ?",
             f => new PegadoMensajeHuesped((f.Texto("Codigo") ?? "").Trim(), f.Entero("IdActivo"), (f.Texto("Idioma") ?? "").Trim(), f.Fecha("FechaPegado"), (f.Texto("Huella") ?? "").Trim()), idSociedad);
+        var conexiones = new Dictionary<string, string?>();
+        foreach (var (codigo, tabla) in new[] { (CatalogoMensajesHuespedes.CodigoTasa, ServicioWebHuespedes.Tabla), (CatalogoMensajesHuespedes.CodigoPuerta, ServicioNuki.Tabla) })
+            if ((await s.ConsultarAsync($"SELECT TextoMensaje FROM {tabla} WHERE IdSociedad = ?", f => f.Texto("TextoMensaje"), idSociedad)) is { Count: > 0 } filas)
+                conexiones[codigo] = filas[0];
         return new EstadoMensajesHuespedes(textos,
             datos.GroupBy(d => d.IdActivo).ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.ToDictionary(d => d.Clave, d => d.Valor)),
-            pegados);
+            pegados) { TextosConexion = conexiones };
     });
+
+    /// <summary>El texto propio del mensaje 1b (confirmar las personas); nada si vale el de fábrica.</summary>
+    internal static async Task<string?> TextoPersonasAsync(ISesionDatos s, string idSociedad)
+    {
+        var filas = await s.ConsultarAsync("SELECT Cuerpo FROM TextosMensajesHuespedes WHERE IdSociedad = ? AND Codigo = ? AND Idioma = ?",
+            f => f.Texto("Cuerpo"), idSociedad, CatalogoMensajesHuespedes.CodigoPersonas, CatalogoMensajesHuespedes.Espanol);
+        return filas.Count > 0 && !string.IsNullOrWhiteSpace(filas[0]) ? filas[0] : null;
+    }
+
+    /// <summary>
+    /// Guarda el texto de un mensaje que envía ProContaVF: el 1b en los textos de los mensajes; el 3b y el 4 en su conexión (el mismo «Texto del mensaje»
+    /// de Integraciones). Vacío o igual al de fábrica, vuelve a valer el de fábrica. Falso si la conexión no está dada de alta.
+    /// </summary>
+    public async Task<bool> GuardarTextoProContaAsync(string idSociedad, string codigo, string? texto, string? operador)
+    {
+        texto = (texto ?? "").Replace("\r\n", "\n").Trim();
+        if (texto == CatalogoMensajesHuespedes.DefectoProConta(codigo)) texto = "";
+        if (codigo == CatalogoMensajesHuespedes.CodigoPersonas)
+        {
+            await GuardarTextoAsync(idSociedad, codigo, CatalogoMensajesHuespedes.Espanol, "", texto, operador);
+            return true;
+        }
+        var tabla = codigo == CatalogoMensajesHuespedes.CodigoTasa ? ServicioWebHuespedes.Tabla
+            : codigo == CatalogoMensajesHuespedes.CodigoPuerta ? ServicioNuki.Tabla : throw new ArgumentException("No es un mensaje de ProContaVF.", nameof(codigo));
+        return await bd.EjecutarAsync(s => s.EjecutarAsync(
+            $"UPDATE {tabla} SET TextoMensaje = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
+            texto.Length == 0 ? null : texto, SinMilisegundos(_reloj.Ahora), operador, idSociedad)) > 0;
+    }
 
     /// <summary>Guarda el texto de un mensaje en un idioma. Con el cuerpo vacío, borra lo guardado y vuelve a valer el de fábrica (o queda sin traducir).</summary>
     public Task GuardarTextoAsync(string idSociedad, string codigo, string idioma, string? asunto, string? cuerpo, string? operador) => bd.EnTransaccionAsync(async s =>
