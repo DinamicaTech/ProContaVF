@@ -14,6 +14,17 @@ public sealed class RutasDocumentosTests
     [InlineData("acaba en punto. .pdf", "acaba en punto.pdf")]
     public void Nombre_limpio(string entrada, string esperado) => Assert.Equal(esperado, RutasDocumentos.NombreLimpio(entrada));
 
+    [Theory]
+    [InlineData(@"C:\Docs\ProConta\datos\Contratos\Contrato 0004 ITALO firmado.pdf", "file:///C:/Docs/ProConta/datos/Contratos/Contrato%200004%20ITALO%20firmado.pdf")]
+    [InlineData(@"C:\D\Begoña #2.pdf", "file:///C:/D/Bego%C3%B1a%20%232.pdf")]
+    public void Uri_del_visor_deja_las_opciones_fuera_del_nombre(string ruta, string fichero)
+    {
+        var uri = RutasDocumentos.UriVistaPdf(ruta);
+        Assert.Equal(fichero, uri.GetLeftPart(UriPartial.Query));
+        Assert.Equal("#toolbar=0&navpanes=0&view=FitH", uri.Fragment);
+        Assert.Equal(ruta, uri.LocalPath);
+    }
+
     [Fact]
     public void Nombre_largo_conserva_la_extension()
     {
