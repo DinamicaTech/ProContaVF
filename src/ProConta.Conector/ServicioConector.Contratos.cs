@@ -293,7 +293,8 @@ public sealed partial class ServicioConector
         var cambios = Cambios(antes, despues);
         if (cambios.Count == 0)
             return Resultado<PropuestaTercero>.Fallo(new Error("Conector.SinCambios", $"Los datos de {antes.Nombre} ya son esos.", null, null, "No hace falta cambiar nada."));
-        var numero = Interlocked.Increment(ref _ultimaPropuesta);
+        // Los que van dentro de una propuesta de contrato no llevan número propio: se graban con ella.
+        var numero = registrar ? Interlocked.Increment(ref _ultimaPropuesta) : 0;
         var propuesta = new PropuestaTercero(numero, p, t.Version, cambios);
         // Los domicilios de una propuesta de contrato van dentro de ella: solo se graban con grabar_propuesta_contrato.
         if (registrar) _terceros[numero] = propuesta;
