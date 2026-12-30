@@ -198,6 +198,7 @@ public static class CatalogoMigraciones
         MigracionesModelosTributarios.FirmaCertificados,
         MigracionesVentas.ConfirmarPersonas,
         MigracionesVentas.MensajesHuespedes,
+        MigracionesPlataforma.HuellaMayorWeb,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

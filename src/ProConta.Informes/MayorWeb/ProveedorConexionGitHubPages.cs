@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Resultados;
@@ -130,6 +130,10 @@ public sealed class ProveedorConexionGitHubPages(IBaseDatos bd, ServicioMayorWeb
             var direccionAnterior = (await s.EscalarAsync($"SELECT UrlPagina FROM {Tabla} WHERE IdSociedad = ?", sociedad))?.ToString()?.Trim();
             if (!string.Equals(anterior, repo, StringComparison.OrdinalIgnoreCase) && string.Equals(direccionAnterior, direccion, StringComparison.OrdinalIgnoreCase)) direccion = null;
             await s.EjecutarAsync($"UPDATE {Tabla} SET UrlPagina = ? WHERE IdSociedad = ?", direccion, sociedad);
+            // Otro repositorio u otra dirección: la página aún no está allí, así que la publicación automática vuelve a publicar
+            // (informes/mayor-interactivo/publicacion-automatica).
+            if (!string.Equals(anterior, repo, StringComparison.OrdinalIgnoreCase) || !string.Equals(direccionAnterior, direccion, StringComparison.OrdinalIgnoreCase))
+                await s.EjecutarAsync($"UPDATE {Tabla} SET HuellaPublicada = Null WHERE IdSociedad = ?", sociedad);
             // Sin repositorio no se guarda ningún token; con uno nuevo, sustituye al anterior; vacío, se conserva.
             if (repo is null) await s.EjecutarAsync($"UPDATE {Tabla} SET TokenProtegido = Null WHERE IdSociedad = ?", sociedad);
             else if (!string.IsNullOrEmpty(token)) await s.EjecutarAsync($"UPDATE {Tabla} SET TokenProtegido = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(token), sociedad);
