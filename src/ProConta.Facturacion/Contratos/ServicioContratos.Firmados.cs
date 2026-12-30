@@ -5,6 +5,9 @@ using ProConta.Seguridad.Permisos;
 
 namespace ProConta.Facturacion.Contratos;
 
+/// <summary>Domicilio de un inmueble con los campos de la ficha de un tercero.</summary>
+public sealed record DomicilioActivo(string Direccion, string? CodigoPostal, string? Poblacion, string? Provincia, string Pais);
+
 /// <summary>Factura programada que se puede enlazar con un contrato ya vigente.</summary>
 public sealed record ProgramadaElegible(int Id, string Cliente, string? Nif, string? Descripcion, decimal Importe, DateTime? FechaInicio, bool Activa,
     IReadOnlyList<int> Activos, int? IdContratoEnlazado)
@@ -20,6 +23,17 @@ public sealed record ProgramadaElegible(int Id, string Cliente, string? Nif, str
 /// </summary>
 public sealed partial class ServicioContratos
 {
+    /// <summary>
+    /// Domicilio del inmueble para la ficha de un tercero (generar-contratos-a-partir-de-pdf 2026-12-30): dirección como en el contrato, código postal,
+    /// municipio, nombre de la provincia y España. Null si el activo no tiene dirección.
+    /// </summary>
+    public Task<DomicilioActivo?> DomicilioDelActivoAsync(int idActivo) => _bd.EjecutarAsync(s => s.ConsultarPrimeroAsync<DomicilioActivo?>(
+        "SELECT i.* FROM ActivosInmuebles AS i WHERE i.IdActivo = ?",
+        f => Direccion(f) is { } dir
+            ? new DomicilioActivo(dir, Limpio(f.Texto("CodigoPostal")), Limpio(f.Texto("Municipio")) ?? Limpio(f.Texto("Localidad")),
+                ProConta.Contabilidad.Modelos.TablasDomicilios.Provincia(Limpio(f.Texto("CodigoProvincia"))), "724")
+            : null, idActivo));
+
     /// <summary>Tamaño máximo del PDF firmado (un escaneo de un contrato largo cabe de sobra).</summary>
     public const long TamanoMaximoFirmado = 50L * 1024 * 1024;
 
