@@ -1213,6 +1213,8 @@ public partial class VentanaPrincipal : Window
         var publicarMayorWeb = new ComandoDelegado(() => _ = PublicarMayorWebAsync());
         _sumasYSaldos = new ProConta.Contabilidad.Balances.GeneradorSumasYSaldos(bd);
         var sumasYSaldos = new ComandoDelegado(() => _ = GenerarSumasYSaldosAsync());
+        _mayorCompleto = new ProConta.Contabilidad.Mayor.GeneradorMayorCompleto(bd);
+        var mayorExcel = new ComandoDelegado(() => _ = GenerarMayorExcelAsync());
         _librosIva = new ProConta.Contabilidad.Iva.GeneradorLibrosIva(bd);
         var librosIva = new ComandoDelegado(() => _ = GenerarLibrosIvaAsync());
         _rutaBd = ubicacion.RutaBaseDatos;
@@ -1412,6 +1414,11 @@ public partial class VentanaPrincipal : Window
                 "Genera en PDF o en Excel el balance de sumas y saldos del ejercicio de trabajo entre dos fechas: sumas del Debe y del Haber y saldo deudor o acreedor " +
                 "por grupo, subgrupo, cuenta y subcuenta (eliges los niveles). Lo guarda en la carpeta de documentos de la empresa, vinculado al ejercicio, y lo abre",
                 sumasYSaldos, EsHija: true),
+            new OpcionNavegacion("Mayor en Excel…", null, true, false,
+                "Genera en Excel el mayor de todas las subcuentas del ejercicio de trabajo para la gestoría: portada con controles, sumas y saldos con enlaces, " +
+                "una sección plegable por subcuenta y una tabla de apuntes con filtros. Pide las fechas (por defecto, hasta el último trimestre terminado), " +
+                "lo guarda en la carpeta de documentos de la empresa (Gestoria del año), vinculado al ejercicio, y lo abre",
+                mayorExcel, EsHija: true),
             new OpcionNavegacion("Libros registro de IVA…", null, true, false,
                 "Genera en PDF o en Excel los libros registro de facturas expedidas y de facturas recibidas de un trimestre, un mes o entre fechas del ejercicio de trabajo, " +
                 "con los totales por tipo y el cuadre con el 303 del periodo. Lo guarda en la carpeta de documentos de la empresa, vinculado al ejercicio, y lo abre",
@@ -1780,6 +1787,8 @@ public partial class VentanaPrincipal : Window
     private bool _generandoBalance;
     private readonly ProConta.Contabilidad.Balances.GeneradorSumasYSaldos _sumasYSaldos;
     private bool _generandoSumasYSaldos;
+    private readonly ProConta.Contabilidad.Mayor.GeneradorMayorCompleto _mayorCompleto;
+    private bool _generandoMayorExcel;
     private readonly ProConta.Contabilidad.Iva.GeneradorLibrosIva _librosIva;
     private bool _generandoLibrosIva;
 
@@ -2169,6 +2178,73 @@ public partial class VentanaPrincipal : Window
         {
             Cursor = anterior;
             _generandoSumasYSaldos = false;
+        }
+    }
+
+    /// <summary>
+    /// Informes › Mayor en Excel… (informes/informe-gestoria/mayor-en-excel): pide las fechas, calcula el mayor de todas las subcuentas del ejercicio de
+    /// trabajo, genera el libro, lo guarda por el gestor documental (tipo INFORME_GESTORIA, en «&lt;año&gt;\Gestoria», vinculado al ejercicio) y abre la
+    /// copia guardada. En la barra de estado dice cuántas subcuentas y apuntes lleva y si cuadra.
+    /// </summary>
+    private async Task GenerarMayorExcelAsync(ProConta.Contabilidad.Mayor.ParametrosMayorCompleto? repetir = null)
+    {
+        if (_generandoMayorExcel) { Avisar("Ya estoy generando el mayor en Excel: espera a que se abra."); return; }
+        var ejercicio = _ejercicioTrabajo.Ejercicio;
+        var parametros = repetir ?? ProConta.Contabilidad.UI.Mayor.DialogoMayorExcel.Pedir(this, ejercicio, _razonSocial, DateTime.Today);
+        if (parametros is null) return;
+        _generandoMayorExcel = true;
+        Avisar($"Generando el mayor de {ejercicio} en Excel del {parametros.Desde:dd/MM/yyyy} al {parametros.Hasta:dd/MM/yyyy}…");
+        var anterior = Cursor;
+        Cursor = Cursors.Wait;
+        string? ruta = null;
+        try
+        {
+            var r = await Task.Run(() => _mayorCompleto.GenerarAsync(_ejercicioTrabajo, _razonSocial, parametros));
+            var nombre = ProConta.Contabilidad.Mayor.CalculadoraMayorCompleto.NombreFichero(r);
+            var temporales = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ProContaVF", "Informes");
+            System.IO.Directory.CreateDirectory(temporales);
+            var temporal = System.IO.Path.Combine(temporales, nombre);
+            ruta = temporal;
+            await Task.Run(() => ProConta.Informes.Excel.ExportadorMayorExcel.Exportar(r, temporal));
+            var contenido = await System.IO.File.ReadAllBytesAsync(temporal);
+            // Por el gestor documental (documentos 2026-11-18): «<año>\Gestoria», junto al informe trimestral, vinculado al ejercicio.
+            var guardado = await _servicioDocumentos.GuardarAsync(new ProConta.Documentos.SolicitudDocumento(
+                _ejercicioTrabajo.IdSociedad, "INFORME_GESTORIA",
+                $"Mayor {ejercicio} del {parametros.Desde:dd/MM} al {parametros.Hasta:dd/MM}",
+                System.IO.Path.Combine(ejercicio.ToString(System.Globalization.CultureInfo.InvariantCulture), "Gestoria"), nombre, r.Generado.Date, ejercicio, "INFORME_GESTORIA",
+                [new ProConta.Documentos.Vinculo(ProConta.Documentos.TiposEntidad.Ejercicio, _ejercicioTrabajo.IdSociedadEjercicio, null, $"Ejercicio {ejercicio}")]),
+                contenido);
+            if (guardado.EsCorrecto)
+            {
+                try { System.IO.File.Delete(temporal); } catch (System.IO.IOException) { }
+                ruta = guardado.Valor.RutaCompleta;
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true });
+            var es = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+            if (!guardado.EsCorrecto)
+                Avisar($"El mayor no se ha guardado en la carpeta de documentos ({guardado.Error!.Mensaje}); lo abro desde {ruta}.");
+            else if (r.Subcuentas.Count == 0)
+                Avisar($"Mayor {ejercicio}: no hay apuntes contabilizados del {parametros.Desde:dd/MM/yyyy} al {parametros.Hasta:dd/MM/yyyy}.");
+            else
+                Avisar($"Mayor {ejercicio} abierto: {r.Subcuentas.Count.ToString("N0", es)} subcuentas y {r.NumeroApuntes.ToString("N0", es)} apuntes · " +
+                       $"sumas del periodo {r.TotalDebe.ToString("N2", es)} € al Debe y {r.TotalHaber.ToString("N2", es)} € al Haber" +
+                       (r.TotalSaldoDeudor == r.TotalSaldoAcreedor ? "." : ": los saldos no cuadran, revisa los asientos en Contabilidad › Diario."));
+        }
+        catch (Exception ex)
+        {
+            var detalles = new List<string>();
+            if (ex is System.IO.IOException && ruta is not null) detalles.Add($"Fichero: {ruta}");
+            if (ex is System.IO.IOException) detalles.Add("Si ese fichero está abierto en Excel, ciérralo y reintenta.");
+            if (ex is not InvalidOperationException and not System.IO.IOException) detalles.Add($"Detalle técnico: {ex.GetType().Name}");
+            var eleccion = ServicioMensajes.Preguntar(this, "No he podido generar el mayor en Excel", ex.Message, detalles,
+                new OpcionMensaje("Reintentar", "Vuelve a generarlo con las mismas fechas", Principal: true),
+                new OpcionMensaje("Cerrar", "Vuelve a la pantalla anterior", Cancelar: true));
+            if (eleccion == 0) { _generandoMayorExcel = false; Cursor = anterior; await GenerarMayorExcelAsync(parametros); return; }
+        }
+        finally
+        {
+            Cursor = anterior;
+            _generandoMayorExcel = false;
         }
     }
 
