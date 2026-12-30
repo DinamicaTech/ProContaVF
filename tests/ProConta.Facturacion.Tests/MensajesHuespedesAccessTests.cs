@@ -81,4 +81,32 @@ public sealed class MensajesHuespedesAccessTests : IDisposable
         Assert.Equal(EstadoPegadoMensaje.SinPegar, e.Estado("5", a, "es"));
         Assert.False(e.Datos(a).ContainsKey("WIFI_RED"));
     }
+
+    [Fact]
+    public async Task LosTextosDeProContaSeGuardanDondeLosLeeElEnvio()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética SL");
+        var servicio = new ServicioMensajesHuespedes(Bd);
+
+        // El 1b vale siempre; el 4 no se puede guardar sin la conexión de Nuki.
+        var e = await servicio.LeerAsync("T01");
+        Assert.True(e.ConConexion("1b"));
+        Assert.False(e.ConConexion("4"));
+        Assert.Null(e.TextoProConta("1b"));
+        Assert.False(await servicio.GuardarTextoProContaAsync("T01", "4", "Tu código: {codigo}", "Ronald"));
+
+        Assert.True(await servicio.GuardarTextoProContaAsync("T01", "1b", "¿Cuántos venís? {enlace}", "Ronald"));
+        Assert.Equal("¿Cuántos venís? {enlace}", (await servicio.LeerAsync("T01")).TextoProConta("1b"));
+        Assert.Equal("¿Cuántos venís? {enlace}", await Bd.EjecutarAsync(s => ServicioMensajesHuespedes.TextoPersonasAsync(s, "T01")));
+        // Igual al de fábrica no guarda nada: sigue valiendo el de fábrica aunque cambie en una versión futura.
+        Assert.True(await servicio.GuardarTextoProContaAsync("T01", "1b", ServicioWebHuespedes.MensajePersonasPorDefecto, "Ronald"));
+        Assert.Null((await servicio.LeerAsync("T01")).TextoProConta("1b"));
+
+        // Con la conexión de Nuki, el texto del 4 es el «Texto del mensaje» de la conexión.
+        await Bd.EjecutarAsync(s => s.EjecutarAsync($"INSERT INTO {ServicioNuki.Tabla} (IdSociedad, Activa, HoraDesde, HoraHasta, DiasBorrado) VALUES (?, ?, ?, ?, ?)", "T01", false, "15:00", "11:00", 7));
+        Assert.True((await servicio.LeerAsync("T01")).ConConexion("4"));
+        Assert.True(await servicio.GuardarTextoProContaAsync("T01", "4", "Tu código: {codigo}", "Ronald"));
+        Assert.Equal("Tu código: {codigo}", (await servicio.LeerAsync("T01")).TextoProConta("4"));
+        Assert.Equal("Tu código: {codigo}", (await new ServicioNuki(Bd, null).ConexionAsync("T01"))?.TextoMensaje);
+    }
 }

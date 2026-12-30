@@ -292,7 +292,9 @@ public sealed class ServicioWebHuespedes
             else aviso = corto.Errores.FirstOrDefault() is { } f ? string.Join(" ", new[] { f.Mensaje, f.Causa }.Where(t => !string.IsNullOrWhiteSpace(t)))
                 : "La web de huéspedes no ha dado el enlace corto.";
         }
-        var mensaje = personas ? Mensaje(MensajePersonasPorDefecto, url, d, venta.Titular) : Mensaje(cx.TextoMensaje, url, d, venta.Titular);
+        // El texto del 1b se cambia en la pestaña «Mensajes» de Ventas › Avaibook; sin texto propio vale el de fábrica.
+        var textoPersonas = personas ? await _bd.EjecutarAsync(s => ServicioMensajesHuespedes.TextoPersonasAsync(s, venta.IdSociedad)) : null;
+        var mensaje = personas ? Mensaje(textoPersonas ?? MensajePersonasPorDefecto, url, d, venta.Titular) : Mensaje(cx.TextoMensaje, url, d, venta.Titular);
         return Resultado<EnlaceTasa>.Correcto(new EnlaceTasa(venta.IdSociedad, venta.IdVentaPorFacturar, venta.Rotulo, url, mensaje, d,
             venta.IdApiAvaibook, personas ? venta.EnlacePersonasEnviado : venta.EnlaceTasaEnviado, venta.TasaCobrada, aviso));
     }

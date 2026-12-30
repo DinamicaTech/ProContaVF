@@ -103,6 +103,61 @@
                  Text="Los mensajes de Avaibook se escriben aquí y se pegan a mano en sus plantillas, porque Avaibook no deja crearlas desde fuera · Los de ProContaVF salen solos · El punto de cada idioma dice si lo pegado en Avaibook está al día" />
     </Border>
 
+    <!-- Qué está pegado: franja a todo el ancho, no depende del mensaje elegido (propietario 2026-12-30) -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="14,6"
+            Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
+      <Expander IsExpanded="True" ToolTip="Estado de cada plantilla de Avaibook, por mensaje, piso e idioma; se puede plegar para dejar más sitio al mensaje">
+        <Expander.Header>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Qué está pegado en Avaibook" Style="{StaticResource Titulo.Tarjeta}" Margin="0,0,16,0" />
+            <TextBlock Text="{Binding ResumenPegado}" Style="{StaticResource Texto.Apagado}" Margin="0,0,16,0" VerticalAlignment="Center" />
+            <Ellipse Style="{StaticResource Punto}" Tag="ok" Margin="0,0,4,0" /><TextBlock Text="al día" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <Ellipse Style="{StaticResource Punto}" Tag="av" Margin="0,0,4,0" /><TextBlock Text="cambiado" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <Ellipse Style="{StaticResource Punto}" Tag="gr" Margin="0,0,4,0" /><TextBlock Text="sin pegar" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <Ellipse Style="{StaticResource Punto}" Tag="ro" Margin="0,0,4,0" /><TextBlock Text="sin traducir" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Margin="0,6,0,0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Width="230" />
+                <ItemsControl ItemsSource="{Binding CabecerasPegado}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding}" Style="{StaticResource Texto.Apagado}" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" Margin="2,0" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding FilasPegado}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,5">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Width="230" Text="{Binding Titulo}" TextTrimming="CharacterEllipsis" />
+                        <ItemsControl ItemsSource="{Binding Celdas}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border Background="Transparent" ToolTip="{Binding Ayuda}">
+                                <Ellipse Style="{StaticResource Punto}" Tag="{Binding Tono}" HorizontalAlignment="Center" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+        </StackPanel>
+      </Expander>
+    </Border>
+
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="370" />
@@ -152,10 +207,10 @@
           </pc:Nota>
 
           <DockPanel Margin="0,0,0,6">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding DeAvaibook, Converter={StaticResource Visible}}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding ConPiso, Converter={StaticResource Visible}}">
               <TextBlock Text="Piso" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" Margin="0,0,8,0" />
               <ComboBox ItemsSource="{Binding Pisos}" SelectedItem="{Binding Piso}" MinWidth="200" AutomationProperties.Name="Piso"
-                        ToolTip="Enseña el mensaje con los datos fijos de este piso; cada piso tiene su propia plantilla en Avaibook" />
+                        ToolTip="El piso del que se ven los datos fijos y con el que se enseña el mensaje; cada piso tiene su propia plantilla en Avaibook" />
             </StackPanel>
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{Binding TituloMensaje}" Style="{StaticResource Texto.Titulo}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -164,6 +219,37 @@
               </Border>
             </StackPanel>
           </DockPanel>
+
+          <!-- Paso 0: datos fijos de cada piso -->
+          <StackPanel Visibility="{Binding EsDatos, Converter={StaticResource Visible}}">
+            <TextBlock TextWrapping="Wrap" Style="{StaticResource Texto.Apagado}" Margin="0,0,0,8"
+                       Text="Lo que cambia de un piso a otro. Se escribe una vez por piso y se inserta solo en los mensajes de Avaibook que lo usan; elige el piso arriba a la derecha. Cada dato se guarda al salir de su casilla." />
+          <Border Style="{StaticResource Tarjeta}" Padding="12,10" Margin="0,4,0,0" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock DockPanel.Dock="Right" Text="Se escriben una vez y se insertan solos en los mensajes de ese piso" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Datos fijos de " Style="{StaticResource Titulo.Tarjeta}" />
+                    <TextBlock Text="{Binding Piso.Nombre}" Style="{StaticResource Titulo.Tarjeta}" />
+                  </StackPanel>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding DatosPiso}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{Binding Nombre}" Style="{StaticResource Etiqueta.Campo}" />
+                        <TextBox Text="{Binding Valor, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding Editable}" MaxLength="255"
+                                 AutomationProperties.Name="{Binding Nombre}" ToolTip="{Binding Ayuda}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
           <!-- Mensaje que envía ProContaVF -->
           <StackPanel Visibility="{Binding DeProConta, Converter={StaticResource Visible}}">
@@ -182,12 +268,47 @@
               <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Valor}"
                          Text="Chat de la reserva en Avaibook y WhatsApp, en inglés y español (ProContaVF no conoce el idioma del huésped)" />
             </Grid>
-            <pc:Nota Tipo="Info">
+            <pc:Nota Tipo="Info" Margin="0,0,0,8">
               <TextBlock TextWrapping="Wrap">
                 <Run Text="Este mensaje no se pega en Avaibook: lo envía el programa." />
                 <Run Text="{Binding Explicacion, Mode=OneWay}" />
               </TextBlock>
             </pc:Nota>
+            <pc:Nota Tipo="Aviso" Margin="0,0,0,8" Visibility="{Binding AvisoProConta, Converter={StaticResource Visible}}">
+              <TextBlock Text="{Binding AvisoProConta}" TextWrapping="Wrap" />
+            </pc:Nota>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Caja}">
+                <StackPanel>
+                  <TextBlock Text="Texto del mensaje (inglés y español)" Style="{StaticResource Etiqueta.Campo}" Margin="0,0,0,6" />
+                  <TextBox Style="{StaticResource Campo.Multilinea}" Text="{Binding TextoProConta, UpdateSourceTrigger=PropertyChanged}"
+                           IsEnabled="{Binding ProContaEditable}" MinHeight="220" MaxHeight="520" AcceptsReturn="True" TextWrapping="Wrap"
+                           VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Texto del mensaje de ProContaVF"
+                           ToolTip="El texto que envía el programa, sin formato. Lo que va entre llaves lo rellena el programa con los datos de la reserva" />
+                  <TextBlock Text="{Binding MarcasProConta}" Style="{StaticResource Texto.Apagado}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Style="{StaticResource Caja}" Background="{StaticResource Pincel.Fondo}">
+                <StackPanel>
+                  <TextBlock Text="Así llegará (con datos de ejemplo)" Style="{StaticResource Etiqueta.Campo}" Margin="0,0,0,6"
+                             ToolTip="El mensaje como lo verá el huésped en el chat de la reserva y en WhatsApp, con datos inventados en lugar de las marcas" />
+                  <TextBlock Text="{Binding VistaPreviaProConta}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <DockPanel Margin="0,8,0,0">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding EstadoProConta}" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="Guardar" Style="{StaticResource Boton.Primario}" Command="{Binding GuardarCommand}" Margin="0,0,8,0" ToolTip="{Binding AyudaGuardar}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Volver al texto de fábrica" Style="{StaticResource Boton.Fantasma}" Command="{Binding TextoDeFabricaCommand}"
+                        ToolTip="Pone en la caja el texto con el que viene el programa; no se guarda hasta pulsar «Guardar»" ToolTipService.ShowOnDisabled="True" />
+              </StackPanel>
+            </DockPanel>
           </StackPanel>
 
           <!-- Mensaje de Avaibook -->
@@ -311,84 +432,6 @@
             </DockPanel>
           </StackPanel>
 
-          <!-- Datos fijos del piso -->
-          <Border Style="{StaticResource Tarjeta}" Padding="12,10" Margin="0,16,0,0" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,8">
-                <TextBlock DockPanel.Dock="Right" Text="Se escriben una vez y se insertan solos en los mensajes de ese piso" Style="{StaticResource Texto.Apagado}" VerticalAlignment="Center" />
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="Datos fijos de " Style="{StaticResource Titulo.Tarjeta}" />
-                  <TextBlock Text="{Binding Piso.Nombre}" Style="{StaticResource Titulo.Tarjeta}" />
-                </StackPanel>
-              </DockPanel>
-              <ItemsControl ItemsSource="{Binding DatosPiso}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Margin="0,0,12,8">
-                      <TextBlock Text="{Binding Nombre}" Style="{StaticResource Etiqueta.Campo}" />
-                      <TextBox Text="{Binding Valor, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding Editable}" MaxLength="255"
-                               AutomationProperties.Name="{Binding Nombre}" ToolTip="{Binding Ayuda}" />
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-
-          <!-- Qué está pegado -->
-          <Border Style="{StaticResource Tarjeta}" Padding="12,10" Margin="0,12,0,0" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,8">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding ResumenPegado}" Style="{StaticResource Texto.Apagado}" Margin="0,0,12,0" />
-                  <Ellipse Style="{StaticResource Punto}" Tag="ok" Margin="0,0,4,0" /><TextBlock Text="al día" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
-                  <Ellipse Style="{StaticResource Punto}" Tag="av" Margin="0,0,4,0" /><TextBlock Text="cambiado" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
-                  <Ellipse Style="{StaticResource Punto}" Tag="gr" Margin="0,0,4,0" /><TextBlock Text="sin pegar" Style="{StaticResource Texto.Apagado}" Margin="0,0,10,0" />
-                  <Ellipse Style="{StaticResource Punto}" Tag="ro" Margin="0,0,4,0" /><TextBlock Text="sin traducir" Style="{StaticResource Texto.Apagado}" />
-                </StackPanel>
-                <TextBlock Text="Qué está pegado en Avaibook" Style="{StaticResource Titulo.Tarjeta}" />
-              </DockPanel>
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Left" Width="230" />
-                <ItemsControl ItemsSource="{Binding CabecerasPegado}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Text="{Binding}" Style="{StaticResource Texto.Apagado}" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" Margin="2,0" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </DockPanel>
-              <ItemsControl ItemsSource="{Binding FilasPegado}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,1,0,0" Padding="0,5">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Width="230" Text="{Binding Titulo}" TextTrimming="CharacterEllipsis" />
-                        <ItemsControl ItemsSource="{Binding Celdas}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                              <Border Background="Transparent" ToolTip="{Binding Ayuda}">
-                                <Ellipse Style="{StaticResource Punto}" Tag="{Binding Tono}" HorizontalAlignment="Center" />
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </DockPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
         </StackPanel>
       </ScrollViewer>
     </Grid>

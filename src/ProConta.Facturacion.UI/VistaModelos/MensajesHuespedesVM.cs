@@ -60,16 +60,24 @@ public sealed class FilaMensajeVM(MensajeHuesped datos) : ModeloVista
     public string Titulo => Datos.Titulo;
     public string Cuando => Datos.Cuando;
     public bool DeAvaibook => Datos.DeAvaibook;
-    public string Envia => Datos.DeAvaibook ? "Avaibook" : "ProContaVF";
-    public string TonoEnvia => Datos.DeAvaibook ? "ok" : "av";
-    public string AyudaEnvia => Datos.DeAvaibook
+    public bool EsDatos => Datos.Codigo == CatalogoMensajesHuespedes.CodigoDatos;
+    public string Envia => EsDatos ? "Datos" : Datos.DeAvaibook ? "Avaibook" : "ProContaVF";
+    public string TonoEnvia => EsDatos ? "gr" : Datos.DeAvaibook ? "ok" : "av";
+    public string AyudaEnvia => EsDatos ? "No es un mensaje: son los datos fijos de cada piso que se insertan solos en los mensajes"
+        : Datos.DeAvaibook
         ? "Plantilla automática de Avaibook: sale desde su nube, en el idioma del huésped"
         : "Lo envía ProContaVF por el chat de la reserva en Avaibook y por WhatsApp";
 
     /// <summary>«3 de 10» plantillas pegadas y al día, o «sale solo» en los que envía el programa.</summary>
     public string Cuenta { get => _cuenta; private set => Fijar(ref _cuenta, value); }
     public string TonoCuenta { get => _tonoCuenta; private set => Fijar(ref _tonoCuenta, value); }
-    public string AyudaCuenta => Datos.DeAvaibook ? "Plantillas de este mensaje pegadas en Avaibook y al día, de las posibles (pisos × idiomas)" : "Lo envía el programa: no hay nada que pegar";
+    public string AyudaCuenta => EsDatos ? "Datos rellenados, de los posibles (pisos × datos)" : Datos.DeAvaibook ? "Plantillas de este mensaje pegadas en Avaibook y al día, de las posibles (pisos × idiomas)" : "Lo envía el programa: no hay nada que pegar";
+
+    internal void ContarDatos(int rellenos, int total)
+    {
+        Cuenta = $"{rellenos} de {total}";
+        TonoCuenta = total > 0 && rellenos == total ? "ok" : "gr";
+    }
 
     internal void Contar(IReadOnlyList<EstadoPegadoMensaje> estados)
     {
@@ -130,7 +138,8 @@ public sealed record FilaPegadoVM(string Titulo, IReadOnlyList<CeldaPegadoVM> Ce
 /// Pestaña «Mensajes» de Ventas por facturar (facturacion/reservas/mensajes-a-huespedes, maqueta v2): la secuencia de mensajes que recibe el huésped, con
 /// quién envía cada uno. Los de Avaibook se escriben aquí, por idioma, y se pegan a mano en sus plantillas automáticas («Copiar el asunto», «Copiar el
 /// cuerpo» y «Marcar como pegado en Avaibook»), una por piso e idioma; los datos fijos de cada piso se insertan solos. El punto de cada idioma dice si lo
-/// pegado sigue al día. Los que envía ProContaVF solo se explican: su texto está en Integraciones.
+/// pegado sigue al día. Los que envía ProContaVF (1b, 3b y 4) enseñan su texto y se cambian aquí mismo (propietario 2026-12-30): el del 3b y el del 4 es
+/// el mismo de su conexión en Integraciones. El paso 0 son los datos fijos de cada piso, y «Qué está pegado» va en una franja aparte.
 /// </summary>
 public sealed class MensajesHuespedesVM : ModeloVista
 {
@@ -147,6 +156,8 @@ public sealed class MensajesHuespedesVM : ModeloVista
     private string _cuerpo = "";
     private string _asuntoGuardado = "";
     private string _cuerpoGuardado = "";
+    private string _textoProConta = "";
+    private string _textoProContaGuardado = "";
     private string? _error;
 
     public MensajesHuespedesVM(ContextoMensajesHuespedes contexto)
@@ -166,7 +177,10 @@ public sealed class MensajesHuespedesVM : ModeloVista
         ElegirIdiomaCommand = new ComandoDelegado(p => { if (p is IdiomaMensajeVM i) Idioma = i; });
         AbrirPlantillasCommand = new ComandoDelegado(() => _c.AbrirWeb(WebPlantillas));
         ComoSePegaCommand = new ComandoDelegado(ComoSePega);
+        TextoDeFabricaCommand = new ComandoDelegado(() => TextoProConta = DefectoProConta, () => PuedeEditar && DeProConta && Normal(_textoProConta) != DefectoProConta);
     }
+
+    public ICommand TextoDeFabricaCommand { get; }
 
     private ServicioMensajesHuespedes? Servicio => _c.Servicio();
     public bool PuedeEditar => Servicio is not null && _c.PuedeEditar();
@@ -236,7 +250,10 @@ public sealed class MensajesHuespedesVM : ModeloVista
     }
 
     public bool DeAvaibook => _seleccionado.DeAvaibook;
-    public bool DeProConta => !_seleccionado.DeAvaibook;
+    public bool EsDatos => _seleccionado.EsDatos;
+    public bool DeProConta => !_seleccionado.DeAvaibook && !_seleccionado.EsDatos;
+    /// <summary>Si lo elegido depende del piso (los mensajes de Avaibook y el paso 0).</summary>
+    public bool ConPiso => DeAvaibook || EsDatos;
     public string TituloMensaje => $"{_seleccionado.Numero} · {_seleccionado.Titulo}";
     public string Evento => _seleccionado.Datos.Evento;
     public string Cuando => _seleccionado.Datos.Cuando;
@@ -265,7 +282,69 @@ public sealed class MensajesHuespedesVM : ModeloVista
         set { if (Fijar(ref _cuerpo, value ?? "")) TextoTocado(); }
     }
 
-    private bool Cambiado => _asunto.Trim() != _asuntoGuardado || Normal(_cuerpo) != _cuerpoGuardado;
+    private bool Cambiado => DeProConta ? Normal(_textoProConta) != _textoProContaGuardado
+        : DeAvaibook && (_asunto.Trim() != _asuntoGuardado || Normal(_cuerpo) != _cuerpoGuardado);
+
+    // ---------- texto de los mensajes que envía ProContaVF ----------
+
+    private string DefectoProConta => CatalogoMensajesHuespedes.DefectoProConta(_seleccionado.Numero) ?? "";
+
+    public string TextoProConta
+    {
+        get => _textoProConta;
+        set
+        {
+            if (!Fijar(ref _textoProConta, value ?? "")) return;
+            Avisar(nameof(VistaPreviaProConta), nameof(AvisoProConta), nameof(EstadoProConta), nameof(AyudaGuardar));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>Si el texto se puede cambiar: con permiso y con la conexión del mensaje dada de alta.</summary>
+    public bool ProContaEditable => PuedeEditar && DeProConta && _estado.ConConexion(_seleccionado.Numero);
+
+    public string MarcasProConta => !DeProConta ? "" : "Marcas que rellena el programa: "
+        + string.Join(", ", CatalogoMensajesHuespedes.MarcasProConta(_seleccionado.Numero).Select(m => "{" + m + "}"))
+        + $". Si falta {{{CatalogoMensajesHuespedes.MarcasProConta(_seleccionado.Numero)[0]}}}, va al final.";
+
+    /// <summary>Lo que impide guardar o conviene saber: conexión sin dar de alta o texto demasiado largo.</summary>
+    public string? AvisoProConta
+    {
+        get
+        {
+            if (!DeProConta || !_cargado) return null;
+            var codigo = _seleccionado.Numero;
+            if (!_estado.ConConexion(codigo))
+                return $"Este mensaje aún no sale: falta dar de alta la conexión en {CatalogoMensajesHuespedes.DondeProConta(codigo)}. Hasta entonces se ve el texto de fábrica y no se puede cambiar.";
+            var maximo = CatalogoMensajesHuespedes.LongitudProConta(codigo);
+            return Normal(_textoProConta).Length > maximo
+                ? $"El texto es demasiado largo ({Normal(_textoProConta).Length} caracteres): no cabría en el chat de Avaibook. Acórtalo a {maximo} como mucho."
+                : null;
+        }
+    }
+
+    public string EstadoProConta => !DeProConta ? "" : Cambiado ? "texto sin guardar" : _estado.TextoProConta(_seleccionado.Numero) is null ? "texto de fábrica" : "texto propio";
+
+    /// <summary>El mensaje como lo recibirá el huésped, con datos de ejemplo en las marcas.</summary>
+    public string VistaPreviaProConta
+    {
+        get
+        {
+            if (!DeProConta) return "";
+            var texto = Normal(_textoProConta).Length == 0 ? DefectoProConta : Normal(_textoProConta);
+            var marcas = CatalogoMensajesHuespedes.MarcasProConta(_seleccionado.Numero);
+            if (!texto.Contains("{" + marcas[0] + "}", StringComparison.Ordinal)) texto += "\n{" + marcas[0] + "}";
+            var entrada = DateTime.Today.AddDays(7);
+            return texto.Replace("{enlace}", "https://(enlace de la reserva)", StringComparison.Ordinal)
+                .Replace("{codigo}", "123456", StringComparison.Ordinal)
+                .Replace("{huesped}", "Ana García", StringComparison.Ordinal)
+                .Replace("{piso}", Pisos.FirstOrDefault()?.Nombre ?? "el piso", StringComparison.Ordinal)
+                .Replace("{entrada}", Formatos.Fecha(entrada), StringComparison.Ordinal)
+                .Replace("{salida}", Formatos.Fecha(entrada.AddDays(3)), StringComparison.Ordinal)
+                .Replace("{horaDesde}", "15:00", StringComparison.Ordinal)
+                .Replace("{horaHasta}", "11:00", StringComparison.Ordinal);
+        }
+    }
     private bool HayTexto => DeAvaibook && Normal(_cuerpo).Length > 0;
     public bool SinTraducir => DeAvaibook && Normal(_cuerpo).Length == 0;
     public bool ConTexto => DeAvaibook && !SinTraducir;
@@ -289,7 +368,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
             if (_piso is null) return "Elige un piso.";
             var datos = DatosDelPiso;
             var faltan = FormatoMensajeHuesped.DatosUsados(_cuerpo).Where(d => !datos.TryGetValue(d.Clave, out var v) || string.IsNullOrWhiteSpace(v)).Select(d => "«" + d.Nombre + "»").ToList();
-            return faltan.Count == 0 ? null : $"Faltan datos de {_piso.Nombre}: {string.Join(", ", faltan)}. Rellénalos abajo, en «Datos fijos de cada piso».";
+            return faltan.Count == 0 ? null : $"Faltan datos de {_piso.Nombre}: {string.Join(", ", faltan)}. Rellénalos en el paso 0, «Datos de cada piso».";
         }
     }
 
@@ -318,7 +397,9 @@ public sealed class MensajesHuespedesVM : ModeloVista
         }
     }
 
-    public string AyudaGuardar => !PuedeEditar ? "Tu grupo no puede cambiar las ventas por facturar" : Cambiado ? "Guarda el asunto y el cuerpo de este mensaje en este idioma" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje, de idioma o de pestaña";
+    public string AyudaGuardar => !PuedeEditar ? "Tu grupo no puede cambiar las ventas por facturar"
+        : DeProConta ? (AvisoProConta ?? (Cambiado ? "Guarda el texto: es el que enviará el programa a partir de ahora" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje o de pestaña"))
+        : Cambiado ? "Guarda el asunto y el cuerpo de este mensaje en este idioma" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje, de idioma o de pestaña";
     public string AyudaCopiarAsunto => HayTexto ? "Copia el asunto para pegarlo en «Asunto del email» de la plantilla de Avaibook" : "Aún no hay texto en este idioma";
     public string AyudaCopiarCuerpo => !HayTexto ? "Aún no hay texto en este idioma"
         : MotivoNoPegar ?? "Copia el cuerpo con su formato y los datos del piso para pegarlo en «Descripción» de la plantilla de Avaibook, con el editor en modo código";
@@ -377,6 +458,8 @@ public sealed class MensajesHuespedesVM : ModeloVista
         var t = DeAvaibook ? _estado.Texto(_seleccionado.Numero, _idioma.Codigo) : null;
         _asunto = _asuntoGuardado = (t?.Asunto ?? "").Trim();
         _cuerpo = _cuerpoGuardado = Normal(t?.Cuerpo);
+        _textoProConta = _textoProContaGuardado = DeProConta ? _estado.TextoProConta(_seleccionado.Numero) ?? DefectoProConta : "";
+        Avisar(nameof(TextoProConta), nameof(EsDatos), nameof(ConPiso), nameof(MarcasProConta));
         Avisar(nameof(Asunto), nameof(Cuerpo), nameof(DeAvaibook), nameof(DeProConta), nameof(TituloMensaje), nameof(Evento), nameof(Cuando), nameof(Adjunto),
             nameof(Explicacion), nameof(EsEspanol), nameof(ConBase), nameof(TituloIdioma), nameof(VistaPreviaBase), nameof(AsuntoBase));
         Refrescar();
@@ -395,7 +478,10 @@ public sealed class MensajesHuespedesVM : ModeloVista
     {
         foreach (var i in Idiomas)
             i.Poner(ReferenceEquals(i, _idioma) ? EstadoActual : _piso is null || !DeAvaibook ? EstadoPegadoMensaje.SinPegar : _estado.Estado(_seleccionado.Numero, _piso.IdActivo, i.Codigo));
-        foreach (var m in Mensajes)
+        var claves = CatalogoMensajesHuespedes.DatosPiso.Select(d => d.Clave).ToList();
+        Mensajes.First(m => m.EsDatos).ContarDatos(
+            Pisos.Sum(p => claves.Count(k => _estado.Datos(p.IdActivo).TryGetValue(k, out var v) && !string.IsNullOrWhiteSpace(v))), Pisos.Count * claves.Count);
+        foreach (var m in Mensajes.Where(m => !m.EsDatos))
             m.Contar(Pisos.SelectMany(p => Idiomas.Select(i => _estado.Estado(m.Numero, p.IdActivo, i.Codigo))).ToList());
 
         CabecerasPegado.Clear();
@@ -419,7 +505,8 @@ public sealed class MensajesHuespedesVM : ModeloVista
         }
         ResumenPegado = $"{ok} de {total} al día";
         Avisar(nameof(ResumenPegado), nameof(Alojamiento), nameof(VistaPrevia), nameof(VistaPreviaBase), nameof(SinTraducir), nameof(ConTexto), nameof(MotivoNoPegar),
-            nameof(TextoEstado), nameof(TonoEstado), nameof(TextoFechas), nameof(AyudaGuardar), nameof(AyudaCopiarAsunto), nameof(AyudaCopiarCuerpo), nameof(AyudaMarcar), nameof(AyudaDesmarcar));
+            nameof(TextoEstado), nameof(TonoEstado), nameof(TextoFechas), nameof(AyudaGuardar), nameof(AyudaCopiarAsunto), nameof(AyudaCopiarCuerpo), nameof(AyudaMarcar), nameof(AyudaDesmarcar),
+            nameof(ProContaEditable), nameof(AvisoProConta), nameof(EstadoProConta), nameof(VistaPreviaProConta));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -430,12 +517,43 @@ public sealed class MensajesHuespedesVM : ModeloVista
     /// <summary>Guarda en segundo plano el texto en curso (se llama antes de cambiar de mensaje, de idioma o de pestaña).</summary>
     private void GuardarPendiente()
     {
-        if (PuedeEditar && DeAvaibook && Cambiado) _ = GuardarAsync();
+        if (PuedeEditar && Cambiado && (DeAvaibook || AvisoProConta is null)) _ = GuardarAsync();
+    }
+
+    private async Task<bool> GuardarProContaAsync(ServicioMensajesHuespedes servicio)
+    {
+        if (AvisoProConta is { } aviso) { _c.Avisar(aviso); return false; }
+        var (codigo, texto) = (_seleccionado.Numero, Normal(_textoProConta));
+        try
+        {
+            if (!await servicio.GuardarTextoProContaAsync(_c.IdSociedad, codigo, texto, _c.Operador))
+            {
+                Error = $"No he guardado el texto: no hay conexión dada de alta en {CatalogoMensajesHuespedes.DondeProConta(codigo)}.";
+                return false;
+            }
+            _estado = await servicio.LeerAsync(_c.IdSociedad);
+            Error = null;
+            _c.Avisar($"Guardado el texto de «{codigo} · {Mensajes.First(m => m.Numero == codigo).Titulo}»: es el que enviará el programa a partir de ahora.");
+        }
+        catch (Exception ex)
+        {
+            Error = "No he podido guardar el texto: " + TextoError(ex);
+            return false;
+        }
+        if (_seleccionado.Numero == codigo && Normal(_textoProConta) == texto)
+        {
+            // Vacío vuelve al de fábrica: se enseña, para que no quede la caja en blanco.
+            _textoProContaGuardado = texto;
+            if (texto.Length == 0) { _textoProConta = _textoProContaGuardado = DefectoProConta; Avisar(nameof(TextoProConta)); }
+        }
+        Refrescar();
+        return true;
     }
 
     private async Task<bool> GuardarAsync()
     {
-        if (Servicio is not { } servicio || !DeAvaibook || !Cambiado) return true;
+        if (Servicio is not { } servicio || !Cambiado) return true;
+        if (DeProConta) return await GuardarProContaAsync(servicio);
         var (codigo, idioma, asunto, cuerpo) = (_seleccionado.Numero, _idioma.Codigo, _asunto.Trim(), Normal(_cuerpo));
         // El texto de fábrica sin tocar no se guarda: así un cambio futuro del de fábrica no queda tapado.
         try
