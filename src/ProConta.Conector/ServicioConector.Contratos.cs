@@ -17,6 +17,7 @@ public sealed partial class ServicioConector
 {
     private readonly ConcurrentDictionary<int, PropuestaContrato> _contratos = new();
     private readonly ConcurrentDictionary<int, PropuestaTercero> _terceros = new();
+    private readonly ConcurrentDictionary<int, PropuestaAltaTercero> _altas = new();
 
     private ServicioContratos Contratos => new(_bd, new ServicioProgramadas(_bd, new ServicioSociedadesAccess(_bd), null!));
 
@@ -326,6 +327,65 @@ public sealed partial class ServicioConector
         return Resultado<TerceroConector>.Correcto(Conector(r.Valor));
     }
 
+    // ───────────── Alta de un tercero: proponer y grabar ─────────────
+
+    /// <summary>
+    /// Valida el alta de un tercero sin grabarla (generar-contratos-a-partir-de-pdf 2026-12-30: un arrendatario del contrato que no está en ProConta).
+    /// Usa las reglas de la ficha del tercero y rechaza un NIF que ya tiene otro tercero. El tercero nace sin roles.
+    /// </summary>
+    public async Task<Resultado<PropuestaAltaTercero>> ProponerAltaTerceroAsync(PeticionAltaTercero p)
+    {
+        Error E(string codigo, string mensaje, string? causa, string accion) => new(codigo, mensaje, "Alta de tercero propuesta", causa, accion);
+        if (string.IsNullOrWhiteSpace(p.Motivo) || p.Motivo.Trim().Length < 5)
+            return Resultado<PropuestaAltaTercero>.Fallo(E("Conector.SinMotivo", "Falta el motivo del alta.", "El operador tiene que saber por qué se da de alta.", "Escribe por qué (p. ej. «arrendatario del contrato firmado»)."));
+        if (!Enum.TryParse<TipoPersona>((p.TipoPersona ?? "").Trim(), true, out var tipo))
+            return Resultado<PropuestaAltaTercero>.Fallo(E("Conector.TipoPersona", $"El tipo de persona «{p.TipoPersona}» no existe.", null,
+                $"Usa {string.Join(", ", Enum.GetNames<TipoPersona>())}."));
+        var t = new Tercero { TipoPersona = tipo };
+        Aplicar(t, new PeticionCambioTercero(0, p.Motivo, p.NombrePersona, p.PrimerApellido, p.SegundoApellido, p.RazonSocial, p.Nif, p.TipoIdentificacion, p.Telefono, p.Email,
+            p.Direccion, p.CodigoPostal, p.Poblacion, p.Provincia, p.Pais));
+        var validacion = t.Validar(null);
+        if (!validacion.EsCorrecto) return Resultado<PropuestaAltaTercero>.Fallo(validacion.Errores);
+        t.Nombre = t.NombreCalculado();
+        if (string.IsNullOrWhiteSpace(t.Nombre))
+            return Resultado<PropuestaAltaTercero>.Fallo(E("Conector.SinNombre", "Falta el nombre del tercero.", null, "Pon el nombre y los apellidos, o la razón social."));
+        if (t.Nif is { } nif && await NifRepetidoAsync(nif) is { } otro)
+            return Resultado<PropuestaAltaTercero>.Fallo(E("Conector.NifRepetido", $"El NIF {nif} ya es de {otro.Nombre} (tercero {otro.IdTercero}).", null,
+                "Usa ese tercero y, si hace falta, corrígelo con «proponer_cambio_tercero»."));
+        var datos = Cambios(Conector(new Tercero()), Conector(t));
+        var numero = Interlocked.Increment(ref _ultimaPropuesta);
+        var propuesta = new PropuestaAltaTercero(numero, p, datos);
+        _altas[numero] = propuesta;
+        return Resultado<PropuestaAltaTercero>.Correcto(propuesta);
+    }
+
+    /// <summary>Graba un alta propuesta, si nadie ha dado de alta el mismo NIF entretanto; queda en el historial del tercero con el operador y el asistente.</summary>
+    public async Task<Resultado<TerceroConector>> GrabarAltaTerceroAsync(int numeroPropuesta)
+    {
+        if (!_altas.TryGetValue(numeroPropuesta, out var propuesta))
+            return Resultado<TerceroConector>.Fallo(new Error("Conector.PropuestaNoExiste", $"No existe la propuesta de alta de tercero {numeroPropuesta}.", null,
+                "Las propuestas solo duran mientras Claude Desktop tiene abierto el conector.", "Vuelve a proponerla con «proponer_alta_tercero»."));
+        if (propuesta.Grabado is int ya)
+            return Resultado<TerceroConector>.Fallo(new Error("Conector.PropuestaGrabada", $"La propuesta {numeroPropuesta} ya está grabada como tercero {ya}.", null, null, "No hace falta grabarla otra vez."));
+        var p = propuesta.Peticion;
+        var t = new Tercero { TipoPersona = Enum.Parse<TipoPersona>(p.TipoPersona!.Trim(), true) };
+        Aplicar(t, new PeticionCambioTercero(0, p.Motivo, p.NombrePersona, p.PrimerApellido, p.SegundoApellido, p.RazonSocial, p.Nif, p.TipoIdentificacion, p.Telefono, p.Email,
+            p.Direccion, p.CodigoPostal, p.Poblacion, p.Provincia, p.Pais));
+        if (t.Nif is { } nif && await NifRepetidoAsync(nif) is { } otro)
+            return Resultado<TerceroConector>.Fallo(new Error("Conector.NifRepetido", $"El NIF {nif} ya es de {otro.Nombre} (tercero {otro.IdTercero}).", null,
+                "Alguien lo ha dado de alta después de la propuesta.", "Usa ese tercero."));
+        var r = await new RepositorioTercerosAccess(_bd).GuardarAsync(t, Actor);
+        if (!r.EsCorrecto) return Resultado<TerceroConector>.Fallo(r.Errores);
+        _altas[numeroPropuesta] = propuesta with { Grabado = r.Valor.IdTercero };
+        return Resultado<TerceroConector>.Correcto(Conector(r.Valor));
+    }
+
+    private async Task<TerceroConector?> NifRepetidoAsync(string nif)
+    {
+        var limpio = nif.Trim().ToUpperInvariant();
+        return (await BuscarTercerosAsync(limpio, 50)).FirstOrDefault(x => string.Equals(x.Nif?.Trim(), limpio, StringComparison.OrdinalIgnoreCase));
+    }
+
     // ───────────── Apoyo ─────────────
 
     private static void Aplicar(Tercero t, PeticionCambioTercero p)
@@ -406,6 +466,15 @@ public sealed record PeticionCambioTercero(int IdTercero, string Motivo, string?
     string? Direccion = null, string? CodigoPostal = null, string? Poblacion = null, string? Provincia = null, string? Pais = null);
 
 public sealed record CambioCampo(string Campo, string? Antes, string? Despues);
+
+public sealed record PeticionAltaTercero(string Motivo, string? TipoPersona, string? NombrePersona = null, string? PrimerApellido = null, string? SegundoApellido = null,
+    string? RazonSocial = null, string? Nif = null, string? TipoIdentificacion = null, string? Telefono = null, string? Email = null,
+    string? Direccion = null, string? CodigoPostal = null, string? Poblacion = null, string? Provincia = null, string? Pais = null);
+
+public sealed record PropuestaAltaTercero(int Numero, PeticionAltaTercero Peticion, IReadOnlyList<CambioCampo> Datos)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public int? Grabado { get; init; }
+}
 
 public sealed record PropuestaTercero(int Numero, PeticionCambioTercero Peticion, int Version, IReadOnlyList<CambioCampo> Cambios)
 {

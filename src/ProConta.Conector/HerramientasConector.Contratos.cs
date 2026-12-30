@@ -138,6 +138,44 @@ public sealed partial class HerramientasConector
             : Errores(r.Errores);
     }, $"tercero {idTercero}");
 
+    [McpServerTool(Name = "proponer_alta_tercero", ReadOnly = true, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Valida SIN GRABAR el alta de un tercero nuevo (p. ej. un arrendatario del contrato firmado que no está en ProConta; búscalo antes con buscar_terceros). " +
+        "Nace sin roles. Rechaza un NIF que ya tiene otro tercero. Enseña los datos al operador y espera su OK antes de grabar_alta_tercero.")]
+    public Task<string> ProponerAltaTercero(
+        [Description("Por qué se da de alta, con las palabras del operador.")] string motivo,
+        [Description("Fisica (persona), Juridica (empresa) o EntidadSinPersonalidad.")] string tipoPersona,
+        [Description("Nombre de la persona (sin apellidos).")] string? nombrePersona = null,
+        string? primerApellido = null, string? segundoApellido = null,
+        [Description("Razón social (empresas).")] string? razonSocial = null,
+        [Description("NIF, NIE o número de pasaporte.")] string? nif = null,
+        [Description("NIF, NIE, CIF, PASAPORTE u otro documento.")] string? tipoIdentificacion = null,
+        string? telefono = null, string? email = null,
+        [Description("Dirección (vía, número, piso…).")] string? direccion = null, string? codigoPostal = null, string? poblacion = null, string? provincia = null,
+        [Description("País, código numérico (724 = España).")] string? pais = null) =>
+        Proteger("proponer_alta_tercero", null, null, async () =>
+    {
+        var r = await servicio.ProponerAltaTerceroAsync(new PeticionAltaTercero(motivo, tipoPersona, nombrePersona, primerApellido, segundoApellido, razonSocial, nif,
+            tipoIdentificacion, telefono, email, direccion, codigoPostal, poblacion, provincia, pais));
+        return r.EsCorrecto
+            ? JsonSerializer.Serialize(new
+            {
+                propuesta = r.Valor.Numero,
+                estado = "Validado, sin grabar",
+                datos = r.Valor.Datos,
+                siguientePaso = $"Enseña los datos al operador. Solo si dice que están bien, llama a grabar_alta_tercero con propuesta = {r.Valor.Numero}.",
+            }, Json)
+            : Errores(r.Errores);
+    });
+
+    [McpServerTool(Name = "grabar_alta_tercero", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Da de alta el tercero de proponer_alta_tercero; queda en su historial. Úsala SOLO cuando el operador haya aceptado expresamente esa propuesta.")]
+    public Task<string> GrabarAltaTercero([Description("Número de propuesta que devolvió proponer_alta_tercero.")] int propuesta) =>
+        Proteger("grabar_alta_tercero", null, null, async () =>
+    {
+        var r = await servicio.GrabarAltaTerceroAsync(propuesta);
+        return r.EsCorrecto ? JsonSerializer.Serialize(new { grabada = propuesta, tercero = r.Valor }, Json) : Errores(r.Errores);
+    }, $"propuesta {propuesta}");
+
     [McpServerTool(Name = "grabar_cambio_tercero", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Graba un cambio de tercero de proponer_cambio_tercero, si su ficha no ha cambiado desde entonces; queda en el historial del tercero. " +
         "Úsala SOLO cuando el operador haya aceptado expresamente ese cambio.")]

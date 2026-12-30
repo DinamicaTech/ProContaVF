@@ -175,4 +175,25 @@ public sealed class ContratosConectorAccessTests : IDisposable
         // Sin domicilio del activo, o pidiéndolo así, no se propone ninguno.
         Assert.Empty((await s.ProponerContratoAsync(Peticion(Pdf()) with { DomicilioDelActivo = false })).Valor.Domicilios);
     }
+
+    [Fact]
+    public async Task El_alta_de_un_tercero_se_propone_sin_grabar_y_rechaza_un_nif_repetido()
+    {
+        await PrepararAsync();
+        var s = Servicio();
+        var p = await s.ProponerAltaTerceroAsync(new PeticionAltaTercero("Arrendatario del contrato firmado", "Fisica", "Kamal", "Sintétiko", null, null, "X1234567L", "NIE"));
+        Assert.True(p.EsCorrecto, string.Join(" | ", p.Errores));
+        Assert.Contains(p.Valor.Datos, d => d.Campo == "Nombre" && d.Despues == "Kamal Sintétiko");
+        Assert.Equal(1, await ContarAsync("SELECT COUNT(*) FROM Terceros"));
+
+        var g = await s.GrabarAltaTerceroAsync(p.Valor.Numero);
+        Assert.True(g.EsCorrecto, string.Join(" | ", g.Errores));
+        Assert.Equal("X1234567L", g.Valor.Nif);
+        Assert.Equal(2, await ContarAsync("SELECT COUNT(*) FROM Terceros"));
+        Assert.False((await s.GrabarAltaTerceroAsync(p.Valor.Numero)).EsCorrecto);
+
+        var repetido = await s.ProponerAltaTerceroAsync(new PeticionAltaTercero("Otra vez la misma persona", "Fisica", "Kamal", "Otro", Nif: "x1234567l", TipoIdentificacion: "NIE"));
+        Assert.Contains(repetido.Errores, e => e.Codigo == "Conector.NifRepetido");
+        Assert.Contains((await s.ProponerAltaTerceroAsync(new PeticionAltaTercero("Tipo inventado", "Marciano", "Kamal"))).Errores, e => e.Codigo == "Conector.TipoPersona");
+    }
 }
