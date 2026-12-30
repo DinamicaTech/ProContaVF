@@ -118,7 +118,7 @@ public sealed class VistaPrevia : ContentControl
                 _iniciando = false;
             }
             if (Ruta != ruta) { Mostrar(); return; }
-            _web.Source = new Uri(ruta + "#toolbar=0&navpanes=0&view=FitH");
+            _web.Source = ProConta.Documentos.RutasDocumentos.UriVistaPdf(ruta);
             _web.Visibility = Visibility.Visible;
             _aviso.Visibility = Visibility.Collapsed;
         }

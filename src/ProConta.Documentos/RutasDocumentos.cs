@@ -13,6 +13,12 @@ public static class RutasDocumentos
     /// <summary>Subcarpeta, dentro de la raíz, de los documentos que se suben a mano.</summary>
     public const string CarpetaManuales = "Documentos";
 
+    /// <summary>
+    /// Dirección con la que el visor (WebView2) abre un PDF: la del fichero ya escapada y, detrás, las opciones del visor. Concatenar «#…» a la ruta
+    /// antes de convertirla la escapa como parte del nombre (%23) y el visor dice que no encuentra el fichero.
+    /// </summary>
+    public static Uri UriVistaPdf(string rutaCompleta) => new(new Uri(Path.GetFullPath(rutaCompleta)).AbsoluteUri + "#toolbar=0&navpanes=0&view=FitH");
+
     /// <summary>Subcarpeta de la bandeja «Por clasificar», dentro de <see cref="CarpetaManuales"/>.</summary>
     public const string CarpetaBandeja = "Por clasificar";
 
