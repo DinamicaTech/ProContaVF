@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ProConta.UI.Base\ProConta.UI.Base.csproj" />
     <ProjectReference Include="..\ProConta.WhatsApp\ProConta.WhatsApp.csproj" />
+    <ProjectReference Include="..\ProConta.Mantenimiento.UI\ProConta.Mantenimiento.UI.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProConta.WhatsApp.Tests" />

@@ -1,0 +1,203 @@
+using System.Text.RegularExpressions;
+using ProConta.Datos.Persistencia;
+using ProConta.Nucleo.Resultados;
+
+namespace ProConta.WhatsApp;
+
+/// <summary>Estado de una plantilla en un idioma, comparando su texto con lo leído de Meta.</summary>
+public enum EstadoPlantillaIdioma { NoHaceFalta, Falta, EnRevision, Aprobada, Rechazada, Cambiada }
+
+/// <summary>Texto de una plantilla en un idioma: el que vale ahora (el cambiado o, si no, el del programa), sus ejemplos y lo que hay en Meta.</summary>
+public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta)
+{
+    /// <summary>Aprobada, en revisión, rechazada, que falta en Meta o cambiada aquí y sin enviar.</summary>
+    public EstadoPlantillaIdioma Estado
+    {
+        get
+        {
+            if (EstadoMeta is null) return EstadoPlantillaIdioma.Falta;
+            var estado = EstadoMeta.ToUpperInvariant() switch
+            {
+                "APPROVED" => EstadoPlantillaIdioma.Aprobada,
+                "REJECTED" or "DISABLED" or "PAUSED" => EstadoPlantillaIdioma.Rechazada,
+                _ => EstadoPlantillaIdioma.EnRevision,
+            };
+            return estado != EstadoPlantillaIdioma.Rechazada && CuerpoMeta is not null && PlantillasEditables.Normalizar(CuerpoMeta) != PlantillasEditables.Normalizar(Cuerpo)
+                ? EstadoPlantillaIdioma.Cambiada : estado;
+        }
+    }
+}
+
+/// <summary>
+/// Una fila de la pestaña «WhatsApp · Plantillas» (integraciones/whatsapp E7a): una plantilla del programa o una propia, con sus idiomas, sus huecos
+/// y el texto de cada idioma.
+/// </summary>
+public sealed record FilaPlantillaWhatsApp(string Nombre, string Grupo, string Uso, string Desde, bool CabeceraDocumento, bool Propia, bool Propuesta,
+    IReadOnlyList<string> Idiomas, IReadOnlyList<HuecoCatalogo> Huecos, IReadOnlyDictionary<string, TextoPlantillaIdioma> Textos)
+{
+    public EstadoPlantillaIdioma EstadoEn(string idioma) =>
+        !Idiomas.Contains(idioma) ? EstadoPlantillaIdioma.NoHaceFalta : Textos.TryGetValue(idioma, out var t) ? t.Estado : EstadoPlantillaIdioma.Falta;
+
+    /// <summary>Texto que trae el programa en ese idioma; null en las propias o si el programa no lo trae.</summary>
+    public string? TextoBase(string idioma) => Propia ? null : CatalogoPlantillasWhatsApp.Buscar(Nombre)?.Textos.GetValueOrDefault(idioma);
+}
+
+/// <summary>Una plantilla propia para guardar: nombre, para qué, si lleva documento, sus idiomas y qué va en cada hueco.</summary>
+public sealed record PlantillaPropia(string Nombre, string? Uso, bool CabeceraDocumento, IReadOnlyList<string> Idiomas, IReadOnlyList<string> Huecos);
+
+/// <summary>
+/// Plantillas de WhatsApp editables (integraciones/whatsapp E7a, propietario 2026-12-31 10:09-10:22): las del programa con su texto base, que se
+/// puede cambiar por idioma y restaurar, y las propias para enviar a mano. El estado de cada idioma sale de la copia de las plantillas de Meta
+/// (PlantillasWhatsApp). Nada va a Meta desde aquí: crearlas allí es la entrega 7b.
+/// </summary>
+public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? reloj = null)
+{
+    /// <summary>Límite de Meta para el cuerpo de una plantilla.</summary>
+    public const int LongitudMaxima = 1024;
+
+    private DateTime Ahora => (reloj ?? (() => DateTime.Now))();
+
+    /// <summary>Las plantillas del programa y las propias de la sociedad, con su texto vigente y su estado en Meta.</summary>
+    public async Task<IReadOnlyList<FilaPlantillaWhatsApp>> CargarAsync(string idSociedad)
+    {
+        var (meta, textos, propias) = await bd.EjecutarAsync(async s => (await RepositorioWhatsApp.PlantillasAsync(s, idSociedad), await TextosAsync(s, idSociedad), await PropiasAsync(s, idSociedad)));
+        TextoPlantillaIdioma Texto(string nombre, string idioma, string? base_, IReadOnlyList<string> ejemplosBase)
+        {
+            textos.TryGetValue((nombre.ToLowerInvariant(), idioma), out var guardado);
+            var enMeta = meta.FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
+            return new TextoPlantillaIdioma(idioma, guardado?.Cuerpo ?? base_ ?? "", guardado?.Ejemplos ?? ejemplosBase,
+                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo);
+        }
+        var filas = CatalogoPlantillasWhatsApp.Todas.Select(p =>
+        {
+            var ejemplos = p.Huecos.Select(h => h.Ejemplo).ToList();
+            return new FilaPlantillaWhatsApp(p.Nombre, p.Grupo, p.Uso, p.Desde, p.CabeceraDocumento, false, p.Propuesta, p.Idiomas, p.Huecos,
+                p.Idiomas.ToDictionary(i => i, i => Texto(p.Nombre, i, p.Textos.GetValueOrDefault(i), ejemplos)));
+        }).ToList();
+        filas.AddRange(propias.Select(p =>
+        {
+            var huecos = p.Huecos.Select(h => new HuecoCatalogo(h, "")).ToList();
+            return new FilaPlantillaWhatsApp(p.Nombre, CatalogoPlantillasWhatsApp.GrupoPropias, p.Uso ?? "", "«Enviar plantilla…» de la ficha del tercero, de una reserva o del chat",
+                p.CabeceraDocumento, true, false, p.Idiomas, huecos, p.Idiomas.ToDictionary(i => i, i => Texto(p.Nombre, i, null, [])));
+        }));
+        return filas;
+    }
+
+    /// <summary>Guarda el texto de una plantilla en un idioma. Si es igual al del programa y no es propia, borra el cambio.</summary>
+    public async Task<Resultado> GuardarTextoAsync(string idSociedad, string nombre, string idioma, string cuerpo, IReadOnlyList<string> ejemplos, string operador)
+    {
+        cuerpo = (cuerpo ?? "").Trim();
+        if (ValidarTexto(nombre, idioma, cuerpo, ejemplos) is { } error) return Resultado.Fallo(error);
+        var base_ = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Textos.GetValueOrDefault(idioma);
+        var ejemplosBase = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Huecos.Select(h => h.Ejemplo).ToList();
+        await bd.EnTransaccionAsync(async s =>
+        {
+            await s.EjecutarAsync("DELETE FROM TextosPlantillasWhatsApp WHERE IdSociedad = ? AND Nombre = ? AND Idioma = ?", idSociedad, nombre, idioma);
+            if (cuerpo != base_ || ejemplosBase is null || !ejemplos.SequenceEqual(ejemplosBase))
+                await s.EjecutarAsync("INSERT INTO TextosPlantillasWhatsApp (IdSociedad, Nombre, Idioma, Cuerpo, Ejemplos, FechaCambio, Operador) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    idSociedad, nombre, idioma, cuerpo, string.Join("\n", ejemplos.Select(e => (e ?? "").Replace('\n', ' ').Trim())), Ahora, operador);
+            return true;
+        });
+        return Resultado.Correcto();
+    }
+
+    /// <summary>Vuelve al texto del programa («Restaurar el texto del programa»).</summary>
+    public Task RestaurarAsync(string idSociedad, string nombre, string idioma) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync("DELETE FROM TextosPlantillasWhatsApp WHERE IdSociedad = ? AND Nombre = ? AND Idioma = ?", idSociedad, nombre, idioma));
+
+    /// <summary>Da de alta o cambia una plantilla propia (sin sus textos, que van con <see cref="GuardarTextoAsync"/>).</summary>
+    public async Task<Resultado> GuardarPropiaAsync(string idSociedad, PlantillaPropia p, string operador, string? nombreAnterior = null)
+    {
+        var nombre = (p.Nombre ?? "").Trim();
+        if (!NombreValido().IsMatch(nombre))
+            return Resultado.Fallo(new Error("WhatsApp.NombrePlantilla", $"«{nombre}» no vale como nombre de plantilla.", nombre,
+                "Meta solo admite minúsculas sin acentos, números y guion bajo, empezando por una letra.", "Escribe algo como «recordatorio_pago»."));
+        if (CatalogoPlantillasWhatsApp.Buscar(nombre) is not null)
+            return Resultado.Fallo(new Error("WhatsApp.NombreDelPrograma", $"«{nombre}» es una plantilla del programa.", nombre, null, "Elige otro nombre para tu plantilla."));
+        if (p.Idiomas.Count == 0)
+            return Resultado.Fallo(new Error("WhatsApp.SinIdiomas", "Marca al menos un idioma.", nombre, null, "Marca los idiomas en que quieres la plantilla."));
+        return await bd.EnTransaccionAsync(async s =>
+        {
+            if (!string.Equals(nombre, nombreAnterior, StringComparison.OrdinalIgnoreCase) &&
+                Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PlantillasWhatsAppPropias WHERE IdSociedad = ? AND Nombre = ?", idSociedad, nombre) ?? 0) > 0)
+                return Resultado.Fallo(new Error("WhatsApp.PlantillaRepetida", $"Ya hay una plantilla propia «{nombre}».", nombre, null, "Elige otro nombre."));
+            var idiomas = string.Join(",", p.Idiomas);
+            var huecos = string.Join("\n", p.Huecos.Select(h => (h ?? "").Replace('\n', ' ').Trim()));
+            if (nombreAnterior is not null)
+            {
+                await s.EjecutarAsync("UPDATE PlantillasWhatsAppPropias SET Nombre = ?, Uso = ?, CabeceraDocumento = ?, Idiomas = ?, Huecos = ? WHERE IdSociedad = ? AND Nombre = ?",
+                    nombre, p.Uso, p.CabeceraDocumento, idiomas, huecos, idSociedad, nombreAnterior);
+                await s.EjecutarAsync("UPDATE TextosPlantillasWhatsApp SET Nombre = ? WHERE IdSociedad = ? AND Nombre = ?", nombre, idSociedad, nombreAnterior);
+                // Los textos de los idiomas que se han quitado ya no sirven.
+                foreach (var idioma in CatalogoPlantillasWhatsApp.Idiomas.Select(i => i.Codigo).Except(p.Idiomas))
+                    await s.EjecutarAsync("DELETE FROM TextosPlantillasWhatsApp WHERE IdSociedad = ? AND Nombre = ? AND Idioma = ?", idSociedad, nombre, idioma);
+            }
+            else
+                await s.EjecutarAsync("INSERT INTO PlantillasWhatsAppPropias (IdSociedad, Nombre, Uso, CabeceraDocumento, Idiomas, Huecos, FechaAlta, Operador) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    idSociedad, nombre, p.Uso, p.CabeceraDocumento, idiomas, huecos, Ahora, operador);
+            return Resultado.Correcto();
+        });
+    }
+
+    /// <summary>Borra una plantilla propia y sus textos (en Meta se borrará en la entrega 7b).</summary>
+    public Task BorrarPropiaAsync(string idSociedad, string nombre) => bd.EnTransaccionAsync(async s =>
+    {
+        await s.EjecutarAsync("DELETE FROM TextosPlantillasWhatsApp WHERE IdSociedad = ? AND Nombre = ?", idSociedad, nombre);
+        await s.EjecutarAsync("DELETE FROM PlantillasWhatsAppPropias WHERE IdSociedad = ? AND Nombre = ?", idSociedad, nombre);
+        return true;
+    });
+
+    /// <summary>
+    /// Lo que Meta exige al cuerpo: que no esté vacío ni pase de 1024 caracteres, que los huecos vayan seguidos desde {{1}}, que no empiece ni acabe
+    /// en un hueco y que cada hueco tenga su ejemplo. Null si vale.
+    /// </summary>
+    public static Error? ValidarTexto(string nombre, string idioma, string cuerpo, IReadOnlyList<string> ejemplos)
+    {
+        var registro = $"{nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}";
+        if (string.IsNullOrWhiteSpace(cuerpo))
+            return new Error("WhatsApp.CuerpoVacio", "El texto está vacío.", registro, null, "Escribe el texto de la plantilla.");
+        if (cuerpo.Length > LongitudMaxima)
+            return new Error("WhatsApp.CuerpoLargo", $"El texto tiene {cuerpo.Length} caracteres y Meta admite {LongitudMaxima}.", registro, null, "Acórtalo.");
+        var numeros = Huecos(cuerpo);
+        var distintos = numeros.Distinct().Order().ToList();
+        if (distintos.Count > 0 && (distintos[0] != 1 || distintos[^1] != distintos.Count))
+            return new Error("WhatsApp.HuecosSaltados", $"Los huecos tienen que ir seguidos desde {{{{1}}}}; hay {string.Join(", ", distintos.Select(n => $"{{{{{n}}}}}"))}.", registro,
+                "Meta rechaza las plantillas con huecos que se saltan un número.", "Renumera los huecos: {{1}}, {{2}}, {{3}}…");
+        var limpio = cuerpo.Trim();
+        if (Hueco().Match(limpio) is { Success: true, Index: 0 } || Hueco().Matches(limpio).LastOrDefault() is { } ultimo && ultimo.Index + ultimo.Length == limpio.Length)
+            return new Error("WhatsApp.HuecoEnBorde", "El texto no puede empezar ni acabar en un hueco.", registro, "Meta lo rechaza.", "Añade una palabra antes o un punto después.");
+        for (var i = 0; i < distintos.Count; i++)
+            if (i >= ejemplos.Count || string.IsNullOrWhiteSpace(ejemplos[i]))
+                return new Error("WhatsApp.SinEjemplo", $"Falta el ejemplo de {{{{{i + 1}}}}}.", registro, "Meta pide un ejemplo de cada hueco para revisar la plantilla.", "Escribe el ejemplo en la tabla de huecos.");
+        return null;
+    }
+
+    /// <summary>Los números de los huecos {{n}} del texto, en orden de aparición.</summary>
+    public static IReadOnlyList<int> Huecos(string cuerpo) => Hueco().Matches(cuerpo ?? "").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+
+    /// <summary>El texto con cada hueco sustituido por su ejemplo (vista previa).</summary>
+    public static string Rellenar(string cuerpo, IReadOnlyList<string> ejemplos) =>
+        Hueco().Replace(cuerpo ?? "", m => int.Parse(m.Groups[1].Value) is var n && n >= 1 && n <= ejemplos.Count && !string.IsNullOrEmpty(ejemplos[n - 1]) ? ejemplos[n - 1] : m.Value);
+
+    internal static string Normalizar(string texto) => Regex.Replace((texto ?? "").Trim(), @"\s+", " ");
+
+    private sealed record TextoGuardado(string Cuerpo, IReadOnlyList<string> Ejemplos);
+
+    private static async Task<Dictionary<(string, string), TextoGuardado>> TextosAsync(ISesionDatos s, string idSociedad) =>
+        (await s.ConsultarAsync("SELECT Nombre, Idioma, Cuerpo, Ejemplos FROM TextosPlantillasWhatsApp WHERE IdSociedad = ?",
+            f => (Clave: ((f.Texto("Nombre") ?? "").ToLowerInvariant(), f.Texto("Idioma") ?? ""), Texto: new TextoGuardado(f.Texto("Cuerpo") ?? "", Lineas(f.Texto("Ejemplos")))), idSociedad))
+        .ToDictionary(x => x.Clave, x => x.Texto);
+
+    private static Task<IReadOnlyList<PlantillaPropia>> PropiasAsync(ISesionDatos s, string idSociedad) =>
+        s.ConsultarAsync("SELECT Nombre, Uso, CabeceraDocumento, Idiomas, Huecos FROM PlantillasWhatsAppPropias WHERE IdSociedad = ? ORDER BY Nombre",
+            f => new PlantillaPropia(f.Texto("Nombre") ?? "", f.Texto("Uso"), f.Logico("CabeceraDocumento"),
+                (f.Texto("Idiomas") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Lineas(f.Texto("Huecos"))), idSociedad);
+
+    private static IReadOnlyList<string> Lineas(string? texto) => string.IsNullOrEmpty(texto) ? [] : texto.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+
+    [GeneratedRegex(@"\{\{\s*(\d+)\s*\}\}")]
+    private static partial Regex Hueco();
+
+    [GeneratedRegex("^[a-z][a-z0-9_]{0,511}$")]
+    private static partial Regex NombreValido();
+}
