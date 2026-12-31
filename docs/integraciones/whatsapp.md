@@ -189,3 +189,7 @@ Lo usa también integraciones/avaibook: aviso del cierre de las reservas del dí
 - 2026-12-28 12:05 · answer: ¿Hace falta confirmar antes de enviar a Avaibook? → A, sin confirmación, como en el chat de WhatsApp.
 - 2026-12-28 12:05 · answer: ¿La ventana se actualiza sola mientras está abierta? → A, sí, cada minuto.
 - 2026-12-28 12:38 · Validado, es ok.
+- 2026-12-31 09:55 · Ok, voy revisando. Creo que sería útil tener una pestaña con las plantillas que se han de configurar en Whatsapp, no ? (dentro de la pantalla de integración de Whatsapp). Un poco como la idea de las plantillas de Avaibook. No sé si Whatsapp trabaja con idiomas o si hemos de crear nosotros una matriz de plantilla/idioma si vemos que nos interesa trabajar con idiomas.
+- 2026-12-31 09:58 · answer: ¿Cómo se dan de alta en Meta? → A, con un botón «Crear en Meta» por plantilla e idioma, por el API; si el token no tiene permiso, copiar y pegar.
+- 2026-12-31 09:58 · answer: ¿Qué idiomas? → B, multi-idioma: además de español e inglés, catalán, francés, alemán, italiano y otros, por el prefijo del país.
+- 2026-12-31 09:58 · Puedes preparar una maqueta de esa pantalla ? (maqueta v1 en sources/maquetas/PlantillasWhatsApp)
