@@ -28,6 +28,12 @@
         <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding Calendario.Listado.EnviarEnlaceCobroCommand}"
                   Visibility="{Binding Calendario.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
                   ToolTip="{Binding Calendario.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlacePersonas}" Header="Copiar enlace para confirmar las personas" Command="{Binding Calendario.Listado.CopiarEnlacePersonasCommand}"
+                  Visibility="{Binding Calendario.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="Copia el enlace de la web de huéspedes donde el huésped confirma adultos, niños, bebés y mascotas, para pegarlo en el chat de la reserva" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlacePersonas}" Header="Enviar enlace para confirmar las personas…" Command="{Binding Calendario.Listado.EnviarEnlacePersonasCommand}"
+                  Visibility="{Binding Calendario.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Calendario.Listado.AyudaEnviarEnlacePersonas}" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="{Binding Calendario.Listado.TextoTasaMetalico}" Command="{Binding Calendario.Listado.TasaMetalicoCommand}"
                   ToolTip="{Binding Calendario.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
         <Separator Visibility="{Binding Calendario.Listado.HayNuki, Converter={StaticResource Visible}}" />

@@ -24,6 +24,12 @@
         <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlaceCobro}" Header="Enviar enlace de cobro al huésped…" Command="{Binding Planning.Listado.EnviarEnlaceCobroCommand}"
                   Visibility="{Binding Planning.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
                   ToolTip="{Binding Planning.Listado.AyudaEnviarEnlaceCobro}" ToolTipService.ShowOnDisabled="True" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.CopiarEnlacePersonas}" Header="Copiar enlace para confirmar las personas" Command="{Binding Planning.Listado.CopiarEnlacePersonasCommand}"
+                  Visibility="{Binding Planning.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="Copia el enlace de la web de huéspedes donde el huésped confirma adultos, niños, bebés y mascotas, para pegarlo en el chat de la reserva" />
+        <MenuItem InputGestureText="{pc:Tecla VentasPorFacturar.EnviarEnlacePersonas}" Header="Enviar enlace para confirmar las personas…" Command="{Binding Planning.Listado.EnviarEnlacePersonasCommand}"
+                  Visibility="{Binding Planning.Listado.HayWebHuespedes, Converter={StaticResource Visible}}"
+                  ToolTip="{Binding Planning.Listado.AyudaEnviarEnlacePersonas}" ToolTipService.ShowOnDisabled="True" />
         <MenuItem Header="{Binding Planning.Listado.TextoTasaMetalico}" Command="{Binding Planning.Listado.TasaMetalicoCommand}"
                   ToolTip="{Binding Planning.Listado.AyudaTasaMetalico}" ToolTipService.ShowOnDisabled="True" />
         <Separator Visibility="{Binding Planning.Listado.HayNuki, Converter={StaticResource Visible}}" />
