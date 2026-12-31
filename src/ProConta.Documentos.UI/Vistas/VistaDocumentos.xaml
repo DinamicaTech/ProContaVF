@@ -1,4 +1,4 @@
-<UserControl x:Class="ProConta.Documentos.UI.Vistas.VistaDocumentos"
+﻿<UserControl x:Class="ProConta.Documentos.UI.Vistas.VistaDocumentos"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
@@ -27,6 +27,11 @@
                   ToolTip="Para las facturas de compra que se han colado: las copia a la carpeta de facturas del ejercicio para que Compras las registre, y las quita de aquí" />
         <MenuItem InputGestureText="{pc:Tecla Documentos.Eliminar}" Header="Quitar de la bandeja…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Quita los seleccionados de «Por clasificar» y manda su copia a la papelera de Windows" />
+        <Separator />
+        <MenuItem Header="Enviar por correo…" Command="{Binding EnviarCorreoCommand}"
+                  ToolTip="Abre un correo con los documentos adjuntos, dirigido al email principal de su tercero (o de los arrendatarios del contrato); lo puedes cambiar antes de enviarlo" />
+        <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}"
+                  ToolTip="Manda cada documento por WhatsApp a su tercero: sin plantilla si te ha escrito hace menos de 24 horas y, si no, con la plantilla envio_documento" />
       </ContextMenu>
       <ContextMenu x:Key="Menu.Archivo">
         <MenuItem Header="Abrir" Command="{Binding AbrirCommand}" ToolTipService.ShowOnDisabled="True"
@@ -40,6 +45,11 @@
                   ToolTip="Con uno seleccionado, ves y cambias todos sus vínculos; con varios, el vínculo que elijas se añade a todos" />
         <MenuItem InputGestureText="{pc:Tecla Documentos.NuevaVersion}" Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Guarda otro fichero como versión nueva (por ejemplo, el firmado); la anterior se conserva intacta" />
+        <Separator />
+        <MenuItem Header="Enviar por correo…" Command="{Binding EnviarCorreoCommand}"
+                  ToolTip="Abre un correo con los documentos adjuntos, dirigido al email principal de su tercero (o de los arrendatarios del contrato); lo puedes cambiar antes de enviarlo" />
+        <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}"
+                  ToolTip="Manda cada documento por WhatsApp a su tercero: sin plantilla si te ha escrito hace menos de 24 horas y, si no, con la plantilla envio_documento" />
         <Separator />
         <MenuItem InputGestureText="{pc:Tecla Documentos.Eliminar}" Header="Eliminar…" Command="{Binding EliminarCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Elimina los seleccionados aunque estén vinculados: enseña a qué lo están y quita esos vínculos en el mismo paso. Sus ficheros van a la papelera de Windows. Los justificantes de la AEAT se quedan" />
