@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plantillas de WhatsApp · pestaña</title>
-<meta name="claude:search" content="Maqueta de la pestaña Plantillas de la ficha de WhatsApp en ProContaVF, un programa de contabilidad y facturación de escritorio. Una matriz de plantillas por idioma con su estado en Meta, y al elegir una celda el texto con sus huecos, los ejemplos y los botones para crearla en Meta o copiarla. Datos ficticios.">
+<meta name="claude:search" content="Maqueta de la pestaña Plantillas de la ficha de WhatsApp en ProContaVF, un programa de contabilidad y facturación de escritorio. Una matriz de plantillas por idioma con su estado en Meta; al elegir una celda se edita el texto con sus huecos y ejemplos, se ve la vista previa en una burbuja de chat y se crea en Meta o se copia. También se crean plantillas propias. Datos ficticios.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -118,10 +118,27 @@ table{border-collapse:collapse;width:100%}
 .leyenda{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);align-items:center}
 .leyenda span{display:inline-flex;gap:5px;align-items:center}
 .btn[disabled]{opacity:.5;cursor:default}
+.ed2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media (max-width:1250px){.ed2{grid-template-columns:1fr}}
+textarea.cuerpoE{width:100%;min-height:150px;border:0;padding:10px 12px;background:var(--card);font-size:13.5px;line-height:1.55;resize:vertical;display:block}
+.ej input{width:100%;border:1px solid var(--inb);border-radius:5px;padding:2px 6px;background:var(--inbg);font-size:12.5px}
+.wa{background:#EFE7DD;border-radius:10px;padding:14px 12px 18px;border:1px solid var(--ln3)}
+.wa .cab{font-size:12px;color:#54656F;text-align:center;margin-bottom:10px}
+.wa .cab span{background:#FFFFFFCC;border-radius:6px;padding:2px 8px}
+.burb{background:#FFFFFF;border-radius:0 8px 8px 8px;padding:6px 9px 4px;max-width:92%;box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:13.5px;line-height:1.45;color:#111B21;white-space:pre-wrap;position:relative}
+.burb .hora{display:block;text-align:right;font-size:11px;color:#667781;margin-top:2px}
+.burb .pdf{display:flex;gap:8px;align-items:center;background:#F5F6F6;border-radius:6px;padding:8px;margin-bottom:6px;font-size:12.5px;color:#54656F}
+.burb .pdf b{background:#E2463C;color:#fff;border-radius:3px;padding:2px 4px;font-size:10px}
+.burb mark{background:#D9FDD3;border-radius:3px;padding:0 2px;color:inherit}
+.estmod{background:var(--ambb);color:var(--amb);border-radius:20px;padding:1px 9px;font-size:12px;font-weight:500}
+.form{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 10px;font-size:13px;align-items:center}
+.form input,.form select{border:1px solid var(--inb);border-radius:6px;padding:4px 8px;background:var(--inbg);font-size:13px;width:100%}
+.form .chk{display:flex;gap:10px;flex-wrap:wrap}.form .chk label{display:flex;gap:4px;align-items:center}
+
 </style>
 </head>
 <body>
-<div class="demo pad"><b>MAQUETA</b><span>Pestaña «Plantillas» de la ficha de WhatsApp · datos y estados ficticios · pulsa una celda de la matriz; los botones de copiar funcionan</span><span class="ver">v1 · 2026-12-31</span></div>
+<div class="demo pad"><b>MAQUETA</b><span>Pestaña «Plantillas» de la ficha de WhatsApp · datos y estados ficticios · pulsa una celda de la matriz, cambia el texto o crea una plantilla nueva; los botones de copiar funcionan</span><span class="ver">v2 · 2026-12-31</span></div>
 <div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador</span></div>
 <div class="dtabs pad"><span>Inicio</span><span class="on">Parámetros y tablas</span><span>Correo</span></div>
 
@@ -130,6 +147,8 @@ table{border-collapse:collapse;width:100%}
     <h1>Integraciones › WhatsApp</h1>
     <span class="pill ok">Conexión activa</span>
     <span class="sp"></span>
+    <button class="btn pri" id="crearTodas" title="Manda a revisión de Meta todas las plantillas e idiomas que faltan o se han cambiado">Crear en Meta las que faltan</button>
+    <button class="btn" id="nueva" title="Plantilla propia para enviar a mano desde la ficha del tercero o de la reserva">Nueva plantilla…</button>
     <button class="btn" data-t="Lee de Meta todas las plantillas de la cuenta y su estado por idioma (en el programa tarda unos segundos)." title="Vuelve a leer de Meta las plantillas y su estado">Leer plantillas de Meta</button>
     <a class="btn" href="https://business.facebook.com/wa/manage/message-templates/" title="Abre en el navegador las plantillas de la cuenta de WhatsApp">Abrir el Administrador de WhatsApp</a>
   </div>
@@ -149,11 +168,11 @@ table{border-collapse:collapse;width:100%}
     </div>
   </div>
 
-  <div class="dos" style="grid-template-columns:minmax(0,560px) minmax(0,1fr)">
+  <div class="dos" style="grid-template-columns:minmax(0,500px) minmax(0,1fr)">
     <div class="card" style="overflow:auto">
       <table class="mat"><thead><tr id="cabMat"></tr></thead><tbody id="cuerpoMat"></tbody></table>
       <div class="leyenda pad" style="padding-block:8px">
-        <span><i class="dot ok"></i>Aprobada</span><span><i class="dot az"></i>En revisión</span><span><i class="dot ro"></i>Rechazada</span><span><i class="dot gr"></i>Falta en Meta</span><span>· no hace falta</span>
+        <span><i class="dot ok"></i>Aprobada</span><span><i class="dot az"></i>En revisión</span><span><i class="dot ro"></i>Rechazada</span><span><i class="dot gr"></i>Falta en Meta</span><span><i class="dot av"></i>Cambiada, sin enviar</span><span>· no hace falta</span>
       </div>
     </div>
     <div class="card det" id="detalle"></div>
@@ -162,7 +181,7 @@ table{border-collapse:collapse;width:100%}
   <div class="card">
     <div class="pad" style="padding-block:10px"><h2>Cómo elige el idioma el programa</h2></div>
     <div class="reglas" id="reglas"></div>
-    <div class="pad lbl" style="padding-bottom:12px">Si la plantilla no está aprobada en ese idioma, se envía en inglés y, si tampoco, en español. Los avisos internos (a Marta, cierres, cerraduras) van siempre en español.</div>
+    <div class="pad lbl" style="padding-bottom:12px">Primero el idioma del huésped que da Avaibook (si lo trae); si no, el prefijo del móvil. Si la plantilla no está aprobada en ese idioma, se envía en inglés y, si tampoco, en español. Los avisos internos (a Marta, cierres, cerraduras) van siempre en español y los de inquilinos en español o inglés.</div>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -174,64 +193,61 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const toast = t => { const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>e.classList.remove('on'),3200); };
 async function copiar(t, aviso){ try{ await navigator.clipboard.writeText(t); toast(aviso); } catch{ toast('No se ha podido copiar aquí; en el programa sí se copia.'); } }
 
-const IDI = [['es','Español','es'],['en','Inglés','en'],['fr','Francés','fr'],['de','Alemán','de'],['it','Italiano','it'],['ca','Catalán','ca']];
-const EST = {ok:['ok','Aprobada'], az:['az','En revisión'], ro:['ro','Rechazada'], gr:['gr','Falta en Meta']};
+const IDI = [['es','Español'],['en','Inglés'],['de','Alemán'],['fr','Francés'],['it','Italiano']];
+const EST = {ok:['ok','Aprobada'], az:['az','En revisión'], ro:['ro','Rechazada'], gr:['gr','Falta en Meta'], av:['av','Cambiada, sin enviar']};
 
 const P = [
  {g:'Huéspedes', n:'contacto_reserva', uso:'Saludo para abrir WhatsApp con el huésped', desde:'«Enviar WhatsApp…» de una reserva (Listado, Calendario, Planning) cuando han pasado más de 24 h', h:['Nombre del huésped','Piso','Entrada','Salida','Empresa'], ej:['Eda','Apartamento Playa','02/01/2027','05/01/2027','Sociedad de ejemplo'],
-  est:{es:'ok',en:'ok',fr:'az',de:'gr',it:'gr',ca:'gr'}, t:{
+  est:{es:'ok',en:'ok',fr:'az',de:'gr',it:'gr'}, t:{
   es:'¡Hola, {{1}}! Te escribimos por tu reserva en {{2}} del {{3}} al {{4}}. Si te va bien que nos comuniquemos por Whatsapp, por favor, contesta a este mensaje. Un saludo, {{5}}.',
   en:'Hi {{1}}! We are writing to you about your booking at {{2}} from {{3}} to {{4}}. If you are happy for us to talk on WhatsApp, please reply to this message. Best regards, {{5}}.',
   fr:'Bonjour {{1}} ! Nous vous écrivons au sujet de votre réservation à {{2}} du {{3}} au {{4}}. Si cela vous convient de communiquer par WhatsApp, merci de répondre à ce message. Cordialement, {{5}}.',
   de:'Hallo {{1}}! Wir schreiben Ihnen wegen Ihrer Buchung in {{2}} vom {{3}} bis {{4}}. Wenn es Ihnen recht ist, über WhatsApp zu kommunizieren, antworten Sie bitte auf diese Nachricht. Viele Grüße, {{5}}.',
-  it:'Ciao {{1}}! Ti scriviamo per la tua prenotazione a {{2}} dal {{3}} al {{4}}. Se ti va bene comunicare tramite WhatsApp, rispondi a questo messaggio. Un saluto, {{5}}.',
-  ca:"Hola, {{1}}! T'escrivim per la teva reserva a {{2}} del {{3}} al {{4}}. Si et va bé que ens comuniquem per WhatsApp, si us plau, respon aquest missatge. Una salutació, {{5}}."}},
+  it:'Ciao {{1}}! Ti scriviamo per la tua prenotazione a {{2}} dal {{3}} al {{4}}. Se ti va bene comunicare tramite WhatsApp, rispondi a questo messaggio. Un saluto, {{5}}.'}},
  {g:'Huéspedes', n:'enlace_tasa_turistica', uso:'Enlace para pagar la tasa turística', desde:'Automatización del enlace de la tasa y «Enviar el enlace de la tasa…» de la reserva', h:['Nombre del huésped','Piso','Enlace de pago','Empresa'], ej:['Eda','Apartamento Playa','https://huespedes.example.com/t/AB12','Sociedad de ejemplo'],
-  est:{es:'ok',en:'ok',fr:'gr',de:'gr',it:'gr',ca:'gr'}, t:{
+  est:{es:'ok',en:'ok',fr:'gr',de:'gr',it:'gr'}, t:{
   es:'¡Hola, {{1}}! Esperamos que disfrutes de tu estancia en {{2}}. La normativa nos exige cobrar una tasa turística por cada huésped adulto y noche. En este enlace puedes pagarla de forma segura y ver cómo se calcula: {{3}}. Un saludo, {{4}}.',
   en:'Hi {{1}}! We hope you enjoy your stay at {{2}}. Current regulations require us to charge a tourist tax for each adult guest per night. You can pay it securely and see how it is calculated at this link: {{3}}. Best regards, {{4}}.',
   fr:'Bonjour {{1}} ! Nous espérons que vous profitez de votre séjour à {{2}}. La réglementation nous oblige à percevoir une taxe de séjour par adulte et par nuit. Vous pouvez la payer en toute sécurité et voir comment elle est calculée sur ce lien : {{3}}. Cordialement, {{4}}.',
   de:'Hallo {{1}}! Wir hoffen, Sie genießen Ihren Aufenthalt in {{2}}. Die Vorschriften verpflichten uns, eine Touristensteuer pro erwachsenem Gast und Nacht zu erheben. Unter diesem Link können Sie sie sicher bezahlen und sehen, wie sie berechnet wird: {{3}}. Viele Grüße, {{4}}.',
-  it:'Ciao {{1}}! Speriamo che tu stia godendo il soggiorno a {{2}}. La normativa ci obbliga a riscuotere una tassa di soggiorno per ogni ospite adulto e per notte. A questo link puoi pagarla in modo sicuro e vedere come viene calcolata: {{3}}. Un saluto, {{4}}.',
-  ca:"Hola, {{1}}! Esperem que gaudeixis de l'estada a {{2}}. La normativa ens obliga a cobrar un impost turístic per cada hoste adult i nit. En aquest enllaç el pots pagar de manera segura i veure com es calcula: {{3}}. Una salutació, {{4}}."}},
+  it:'Ciao {{1}}! Speriamo che tu stia godendo il soggiorno a {{2}}. La normativa ci obbliga a riscuotere una tassa di soggiorno per ogni ospite adulto e per notte. A questo link puoi pagarla in modo sicuro e vedere come viene calcolata: {{3}}. Un saluto, {{4}}.'}},
  {g:'Huéspedes', n:'codigo_acceso', uso:'Código de la puerta (Nuki)', desde:'Envío automático del código y «Enviar el código de acceso al huésped…»', h:['Nombre del huésped','Piso','Código','Día de entrada','Hora de entrada','Día de salida','Hora de salida','Empresa'], ej:['Eda','Apartamento Playa','345678','02/01/2027','16:00','05/01/2027','11:00','Sociedad de ejemplo'],
-  est:{es:'ok',en:'ro',fr:'gr',de:'gr',it:'gr',ca:'gr'}, motivo:{en:'Meta: «La plantilla contiene contenido que no cumple con la categoría Utility» (texto de ejemplo; en el programa sale el motivo que da Meta).'}, t:{
+  est:{es:'ok',en:'ro',fr:'gr',de:'gr',it:'gr'}, motivo:{en:'Meta: «La plantilla contiene contenido que no cumple con la categoría Utility» (texto de ejemplo; en el programa sale el motivo que da Meta).'}, t:{
   es:'¡Hola, {{1}}! Tu código de acceso para {{2}} es {{3}}. Vale desde el {{4}} a las {{5}} hasta el {{6}} a las {{7}}: márcalo en el teclado de la puerta. Un saludo, {{8}}.',
   en:'Hi {{1}}! Your door code for {{2}} is {{3}}. It works from {{4}} at {{5}} until {{6}} at {{7}}: type it on the keypad at the door. Best regards, {{8}}.',
   fr:"Bonjour {{1}} ! Votre code d'accès pour {{2}} est {{3}}. Il est valable du {{4}} à {{5}} au {{6}} à {{7}} : saisissez-le sur le clavier de la porte. Cordialement, {{8}}.",
   de:'Hallo {{1}}! Ihr Zugangscode für {{2}} lautet {{3}}. Er gilt vom {{4}} um {{5}} bis zum {{6}} um {{7}}: Geben Sie ihn am Tastenfeld an der Tür ein. Viele Grüße, {{8}}.',
-  it:'Ciao {{1}}! Il tuo codice di accesso per {{2}} è {{3}}. È valido dal {{4}} alle {{5}} al {{6}} alle {{7}}: digitalo sulla tastiera della porta. Un saluto, {{8}}.',
-  ca:"Hola, {{1}}! El teu codi d'accés per a {{2}} és {{3}}. És vàlid des del {{4}} a les {{5}} fins al {{6}} a les {{7}}: marca'l al teclat de la porta. Una salutació, {{8}}."}},
+  it:'Ciao {{1}}! Il tuo codice di accesso per {{2}} è {{3}}. È valido dal {{4}} alle {{5}} al {{6}} alle {{7}}: digitalo sulla tastiera della porta. Un saluto, {{8}}.'}},
  {g:'Inquilinos y clientes', n:'aviso_revision_renta', uso:'Subida de la renta por IPC/IRAV', desde:'Revisión de rentas de las programadas, al aplicar la revisión', h:['Nombre','Inmueble','Índice','Variación','Fecha de efecto','Importe nuevo','Importe anterior','Empresa'], ej:['Luis','Mayor 61, 2º','IPC','2,8 %','01/02/2027','812,40 €','790,27 €','Sociedad de ejemplo'],
-  est:{es:'ok',en:'ok',fr:'na',de:'na',it:'na',ca:'gr'}, t:{
+  est:{es:'ok',en:'ok',fr:'na',de:'na',it:'na'}, t:{
   es:'Buenos días, {{1}}, solo para informarte que a partir del {{5}} el recibo del alquiler de {{2}} vendrá incrementado según el {{3}} ({{4}}) vigente. El importe del nuevo recibo será de {{6}} (antes {{7}}). Un cordial saludo, {{8}}.',
-  en:'Good morning, {{1}}, just to let you know that from {{5}} the rent payment for {{2}} will be increased according to the current {{3}} ({{4}}). The new payment will be {{6}} (previously {{7}}). Kind regards, {{8}}.',
-  ca:"Bon dia, {{1}}, només per informar-te que a partir del {{5}} el rebut del lloguer de {{2}} s'incrementarà segons l'{{3}} ({{4}}) vigent. L'import del nou rebut serà de {{6}} (abans {{7}}). Una cordial salutació, {{8}}."}},
+  en:'Good morning, {{1}}, just to let you know that from {{5}} the rent payment for {{2}} will be increased according to the current {{3}} ({{4}}). The new payment will be {{6}} (previously {{7}}). Kind regards, {{8}}.'}},
  {g:'Inquilinos y clientes', n:'aviso_recibo_devuelto', uso:'Recibo devuelto por el banco', desde:'Remesas SEPA, al apuntar una devolución', h:['Nombre','Factura','Importe','IBAN para transferencia','Empresa'], ej:['Luis','F2026-0142','812,40 €','ES12 0000 0000 0000 0000 0000','Sociedad de ejemplo'],
-  est:{es:'az',en:'az',fr:'na',de:'na',it:'na',ca:'gr'}, t:{
+  est:{es:'az',en:'az',fr:'na',de:'na',it:'na'}, t:{
   es:'Buenos días, {{1}}, para informarte que nos ha llegado devuelto el recibo de la factura {{2}} por importe de {{3}}. Por favor, confírmame si quieres que volvamos a pasar el recibo o si prefieres hacer una transferencia a {{4}}. Un cordial saludo, {{5}}.',
-  en:'Good morning, {{1}}, just to let you know that the direct debit for invoice {{2}} for {{3}} has been returned to us. Please let me know whether you would like us to collect it again or would rather make a bank transfer to {{4}}. Kind regards, {{5}}.',
-  ca:"Bon dia, {{1}}, per informar-te que ens ha arribat retornat el rebut de la factura {{2}} per import de {{3}}. Si us plau, confirma'm si vols que tornem a passar el rebut o si prefereixes fer una transferència a {{4}}. Una cordial salutació, {{5}}."}},
+  en:'Good morning, {{1}}, just to let you know that the direct debit for invoice {{2}} for {{3}} has been returned to us. Please let me know whether you would like us to collect it again or would rather make a bank transfer to {{4}}. Kind regards, {{5}}.'}},
  {g:'Inquilinos y clientes', n:'mandato_sepa', doc:true, uso:'Orden de domiciliación para firmar (PDF en la cabecera)', desde:'Ficha del tercero › Contabilidad › «Enviar el mandato SEPA…»', h:['Nombre','Cuenta (IBAN)','Empresa'], ej:['Luis','ES12 •••• 0000','Sociedad de ejemplo'],
-  est:{es:'gr',en:'gr',fr:'na',de:'na',it:'na',ca:'gr'}, t:{
+  est:{es:'gr',en:'gr',fr:'na',de:'na',it:'na'}, t:{
   es:'Buenos días, {{1}}, te adjunto la orden de domiciliación SEPA para poder girar los recibos de alquiler en tu cuenta {{2}}. Por favor, envíamela firmada. Gracias de antemano. {{3}}.',
-  en:'Good morning, {{1}}, please find attached the SEPA direct debit mandate so that we can collect the rent payments from your account {{2}}. Please send it back to me signed. Thank you in advance. {{3}}.',
-  ca:"Bon dia, {{1}}, t'adjunto l'ordre de domiciliació SEPA per poder girar els rebuts del lloguer al teu compte {{2}}. Si us plau, envia-me-la signada. Gràcies per endavant. {{3}}."}},
+  en:'Good morning, {{1}}, please find attached the SEPA direct debit mandate so that we can collect the rent payments from your account {{2}}. Please send it back to me signed. Thank you in advance. {{3}}.'}},
  {g:'Avisos internos', n:'aviso_llegada', uso:'El huésped ha entrado por primera vez', desde:'Intermediario en AWS, cada 2 minutos (lista «Nuki · Avisos por WhatsApp»)', h:['Quien recibe','Huésped','Piso','Hora','Reserva y plataforma','Entrada','Salida'], ej:['Marta','Eda Muñoz','Apartamento Playa','16:42','HM0102 · Airbnb','02/01/2027','05/01/2027'],
-  est:{es:'ok',en:'na',fr:'na',de:'na',it:'na',ca:'na'}, t:{
+  est:{es:'ok',en:'na',fr:'na',de:'na',it:'na'}, t:{
   es:'Hola, {{1}}. {{2}} acaba de entrar por primera vez en {{3}} a las {{4}}. Reserva {{5}}, del {{6}} al {{7}}.'}},
  {g:'Avisos internos', n:'aviso_cerradura', uso:'Batería baja o cerradura sin conexión', desde:'Intermediario en AWS, cada 15 minutos', h:['Quien recibe','Piso','Incidencia'], ej:['Marta','Apartamento Playa','batería baja de la cerradura (18 %)'],
-  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na',ca:'na'}, t:{
+  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na'}, t:{
   es:'Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}. Revísala cuando puedas.'}},
  {g:'Avisos internos', n:'cierre_reservas', prop:true, uso:'Resultado del cierre de reservas del día', desde:'Automatización «Cerrar las reservas del día» (20:00)', h:['Fecha','Pisos'], ej:['01/01','cerrados: Playa, Centro; ya ocupados: Mar'],
-  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na',ca:'na'}, t:{
+  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na'}, t:{
   es:'Cierre de reservas del {{1}}: {{2}}. Si quieres abrir alguno, contesta «abre» y el piso.'}},
  {g:'Avisos internos', n:'cierre_reservas_fallo', prop:true, uso:'No se han podido cerrar las reservas', desde:'Automatización «Cerrar las reservas del día»', h:['Fecha','Motivo'], ej:['01/01','Avaibook no acepta el token'],
-  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na',ca:'na'}, t:{
+  est:{es:'gr',en:'na',fr:'na',de:'na',it:'na'}, t:{
   es:'No he podido cerrar las reservas del {{1}}: {{2}}. Revísalo en ProContaVF.'}},
 ];
+P.push({g:'Plantillas propias (envío manual)', n:'recordatorio_pago', propia:true, uso:'Recordatorio de un recibo pendiente', desde:'«Enviar plantilla…» de la ficha del tercero o de una reserva', h:['Nombre','Factura','Importe','Empresa'], ej:['Luis','F2026-0142','812,40 €','Sociedad de ejemplo'],
+  est:{es:'ok',en:'gr',fr:'na',de:'na',it:'na'}, t:{es:'Buenos días, {{1}}, te recuerdo que tenemos pendiente el recibo de la factura {{2}} por {{3}}. Cuando puedas, dime si lo pasamos de nuevo o si prefieres transferencia. Gracias, {{4}}.', en:'Good morning, {{1}}, just a reminder that the payment for invoice {{2}} for {{3}} is still pending. Please let me know whether we should collect it again or you would rather pay by transfer. Thank you, {{4}}.'}});
+P.forEach(p => { p.base = {...p.t}; p.mod = {}; });
 
-const REGLAS = [['+34','Español (o catalán si la reserva o el tercero lo tienen marcado)'],['+44, +1, +353, +61','Inglés'],['+33, +32 fr, +41 fr','Francés'],['+49, +43, +41 de','Alemán'],['+39','Italiano'],['Resto de prefijos','Inglés']];
+const REGLAS = [['Idioma del huésped en Avaibook','El que diga la reserva, si lo trae'],['+34','Español'],['+44, +1, +353, +61','Inglés'],['+33, +32 fr, +41 fr','Francés'],['+49, +43, +41 de','Alemán'],['+39','Italiano'],['Resto de prefijos','Inglés']];
 
 let sel = {i:0, l:'es'}, filtro = 'todas';
 const celda = (p,l) => p.est[l] || 'na';
@@ -256,33 +272,62 @@ function matriz(){
 }
 
 const conHuecos = t => esc(t).replace(/\{\{(\d+)\}\}/g, '<span class="hue">{{$1}}</span>');
+const relleno = (p,t) => esc(t).replace(/\{\{(\d+)\}\}/g, (m,k) => `<mark>${esc(p.ej[k-1] ?? m)}</mark>`);
+const nHuecos = t => Math.max(0, ...[...t.matchAll(/\{\{(\d+)\}\}/g)].map(m => +m[1]));
+const pendientes = () => P.flatMap((p,i) => IDI.filter(([l]) => ['gr','av','ro'].includes(celda(p,l))).map(([l]) => [i,l]));
+
+function vista(){
+  const p = P[sel.i];
+  $('wa').innerHTML = `<div class="cab"><span>Así lo verá quien lo recibe</span></div><div class="burb">${p.doc?'<div class="pdf"><b>PDF</b>Mandato SEPA.pdf · 1 página</div>':''}${relleno(p, p.t[sel.l])}<span class="hora">10:09</span></div>`;
+}
 
 function detalle(){
   const p = P[sel.i], l = sel.l, e = celda(p,l), nl = IDI.find(x=>x[0]===l)[1];
   const idis = IDI.filter(([x]) => celda(p,x)!=='na').map(([x,n]) => `<button aria-pressed="${x===l}" data-l="${x}"><i class="dot ${EST[celda(p,x)][0]}"></i>${n}</button>`).join('');
-  const accion = e==='ok' ? '<button class="btn pri" disabled title="Ya está aprobada en Meta">Crear en Meta</button>'
+  const accion = e==='ok' ? '<button class="btn pri" disabled title="Ya está aprobada en Meta">Crear en Meta este idioma</button>'
     : e==='az' ? '<button class="btn pri" disabled title="Meta la está revisando; suele tardar de minutos a un día">En revisión en Meta</button>'
-    : e==='ro' ? '<button class="btn pri" id="crear" title="Corrige el texto y vuelve a mandarla a revisión">Enviar de nuevo a revisión</button>'
-    : '<button class="btn pri" id="crear" title="Da de alta la plantilla en Meta en este idioma y la manda a revisión">Crear en Meta</button>';
+    : `<button class="btn pri" id="crear" title="Manda a revisión de Meta solo ${nl.toLowerCase()} de esta plantilla">${e==='gr'?'Crear en Meta':'Enviar a revisión'} solo ${nl.toLowerCase()}</button>`;
+  const n = nHuecos(p.t[l]);
+  while (p.h.length < n){ p.h.push('Nuevo dato'); p.ej.push(''); }
   $('detalle').innerHTML = `
-    <div class="barra"><h2 class="nom" style="font-family:var(--f-mono)">${esc(p.n)}</h2><span class="pill ${EST[e][0]}">${nl}: ${EST[e][1]}</span></div>
-    <dl class="datos"><dt>Para qué</dt><dd>${esc(p.uso)}</dd><dt>Desde dónde</dt><dd>${esc(p.desde)}</dd><dt>Categoría</dt><dd>Utility</dd><dt>Cabecera</dt><dd>${p.doc?'Documento (el PDF se adjunta al enviar)':'Sin cabecera'}</dd></dl>
+    <div class="barra"><h2 style="font-family:var(--f-mono)">${esc(p.n)}</h2><span class="pill ${EST[e][0]}">${nl}: ${EST[e][1]}</span></div>
+    ${p.nueva?`<div class="form">
+      <label for="fNom">Nombre</label><input id="fNom" value="${esc(p.n)}" title="Solo minúsculas, números y guion bajo, como pide Meta">
+      <label for="fUso">Para qué</label><input id="fUso" value="${esc(p.uso)}">
+      <label for="fCat">Categoría</label><select id="fCat"><option>Utility (avisos de una gestión en curso)</option><option>Marketing (promociones; Meta las cobra más caras)</option></select>
+      <label for="fCab">Cabecera</label><select id="fCab"><option>Sin cabecera</option><option>Documento PDF</option></select>
+      <span>Idiomas</span><span class="chk">${IDI.map(([x,nn])=>`<label><input type="checkbox" data-idi="${x}" ${celda(p,x)!=='na'?'checked':''}>${nn}</label>`).join('')}</span>
+    </div>`:`<dl class="datos"><dt>Para qué</dt><dd>${esc(p.uso)}</dd><dt>Desde dónde</dt><dd>${esc(p.desde)}</dd><dt>Categoría</dt><dd>Utility</dd><dt>Cabecera</dt><dd>${p.doc?'Documento (el PDF se adjunta al enviar)':'Sin cabecera'}</dd></dl>`}
     <div class="idi">${idis}</div>
-    ${p.prop?'<div class="prop">Texto propuesto, aún sin acordar: lo confirmas antes de crearla.</div>':''}
+    ${p.prop&&!p.mod[l]?'<div class="prop">Texto propuesto, aún sin acordar: revísalo antes de crearla.</div>':''}
     ${e==='ro'?`<div class="motivo">${esc(p.motivo?.[l]||'Rechazada por Meta.')}</div>`:''}
-    ${['fr','de','it','ca'].includes(l)?'<div class="nota">Traducción propuesta a partir del texto en español: revísala antes de crearla.</div>':''}
-    <div class="caja">
-      <div class="cab"><b style="font-size:12.5px">Cuerpo · ${nl}</b><span class="sp"></span><button class="btn" id="cNom">Copiar nombre</button><button class="btn" id="cTxt">Copiar texto</button><button class="btn" id="cEj">Copiar ejemplos</button></div>
-      ${p.doc?'<div class="cabdoc">Cabecera: documento PDF</div>':''}
-      <div class="cuerpoP">${conHuecos(p.t[l])}</div>
+    ${['fr','de','it'].includes(l)&&!p.propia&&!p.mod[l]?'<div class="nota">Traducción propuesta a partir del texto en español: revísala antes de crearla.</div>':''}
+    ${p.mod[l]&&p.aprobadaAntes?.[l]?'<div class="prop">Estaba aprobada: al enviarla, Meta la vuelve a revisar y mientras tanto se sigue enviando el texto aprobado. Meta deja cambiar una plantilla aprobada una vez al día y diez veces al mes.</div>':''}
+    <div class="ed2">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="caja">
+          <div class="cab"><b style="font-size:12.5px">Cuerpo · ${nl}</b>${p.mod[l]?'<span class="estmod">Cambiado</span>':''}<span class="sp"></span>
+            ${p.propia?'':`<button class="btn" id="restaurar" ${p.mod[l]?'':'disabled'} title="Vuelve al texto que trae el programa">Restaurar el texto del programa</button>`}
+            <button class="btn" id="cNom">Copiar nombre</button><button class="btn" id="cTxt">Copiar texto</button><button class="btn" id="cEj">Copiar ejemplos</button></div>
+          ${p.doc?'<div class="cabdoc">Cabecera: documento PDF</div>':''}
+          <textarea class="cuerpoE" id="cuerpoE" aria-label="Cuerpo de la plantilla en ${nl}">${esc(p.t[l])}</textarea>
+        </div>
+        <div class="lbl">Escribe {{1}}, {{2}}… donde vaya cada dato; cada hueco necesita un ejemplo. El texto no puede empezar ni acabar en un hueco.</div>
+        <table class="ej"><thead><tr><th>Hueco</th><th>Qué pone el programa</th><th>Ejemplo para Meta</th></tr></thead><tbody>
+          ${p.h.slice(0, Math.max(n, 1)).map((h,k)=>`<tr><td><span class="hue">{{${k+1}}}</span></td><td>${p.propia?`<input data-h="${k}" value="${esc(h)}">`:esc(h)}</td><td><input data-e="${k}" value="${esc(p.ej[k]??'')}"></td></tr>`).join('')}
+        </tbody></table>
+      </div>
+      <div id="wa" class="wa"></div>
     </div>
-    <table class="ej"><thead><tr><th>Hueco</th><th>Qué pone el programa</th><th>Ejemplo para Meta</th></tr></thead><tbody>
-      ${p.h.map((h,k)=>`<tr><td><span class="hue">{{${k+1}}}</span></td><td>${esc(h)}</td><td>${esc(p.ej[k])}</td></tr>`).join('')}
-    </tbody></table>
     <div class="barra">${accion}<span class="lbl">Leída de Meta el 31/12/2026 a las 09:58</span></div>`;
+  vista();
 }
 
-function todo(){ matriz(); detalle(); }
+function todo(){
+  matriz(); detalle();
+  const n = pendientes().length;
+  $('crearTodas').textContent = `Crear en Meta las que faltan (${n})`; $('crearTodas').disabled = n===0;
+}
 
 document.addEventListener('click', ev => {
   const c = ev.target.closest('td.c'); if (c){ sel = {i:+c.dataset.i, l:c.dataset.l}; return todo(); }
@@ -292,9 +337,31 @@ document.addEventListener('click', ev => {
   const p = P[sel.i];
   if (b.id==='cNom') return copiar(p.n, 'Nombre copiado.');
   if (b.id==='cTxt') return copiar(p.t[sel.l], 'Texto copiado.');
-  if (b.id==='cEj') return copiar(p.ej.map((e,k)=>`{{${k+1}}} ${e}`).join('\n'), 'Ejemplos copiados.');
-  if (b.id==='crear'){ p.est[sel.l]='az'; todo(); return toast('Enviada a Meta: queda «En revisión» hasta que la apruebe (en la maqueta no sale nada).'); }
+  if (b.id==='cEj') return copiar(p.ej.slice(0, nHuecos(p.t[sel.l])).map((e,k)=>`{{${k+1}}} ${e}`).join('\n'), 'Ejemplos copiados.');
+  if (b.id==='restaurar'){ p.t[sel.l] = p.base[sel.l]; delete p.mod[sel.l]; if (p.est[sel.l]==='av') p.est[sel.l] = p.aprobadaAntes?.[sel.l] ? 'ok' : 'gr'; todo(); return toast('Texto del programa restaurado.'); }
+  if (b.id==='crear'){ p.est[sel.l]='az'; todo(); return toast('Enviada a Meta solo en este idioma: queda «En revisión» (en la maqueta no sale nada).'); }
+  if (b.id==='crearTodas'){ const l = pendientes(); l.forEach(([i,x]) => P[i].est[x]='az'); todo(); return toast(`${l.length} plantillas e idiomas enviados a revisión de Meta (en la maqueta no sale nada).`); }
+  if (b.id==='nueva'){
+    P.push({g:'Plantillas propias (envío manual)', n:'nueva_plantilla', nueva:true, propia:true, uso:'', desde:'«Enviar plantilla…» de la ficha del tercero o de una reserva', h:['Nombre','Empresa'], ej:['Luis','Sociedad de ejemplo'],
+      est:{es:'av',en:'na',fr:'na',de:'na',it:'na'}, t:{es:'Hola, {{1}}. … Un saludo, {{2}}.'}, base:{}, mod:{es:true}});
+    sel = {i:P.length-1, l:'es'}; todo(); $('fNom').focus(); return;
+  }
   if (b.dataset.t) toast(b.dataset.t);
+});
+
+document.addEventListener('input', ev => {
+  const p = P[sel.i], t = ev.target;
+  if (t.id==='cuerpoE'){
+    p.t[sel.l] = t.value; p.mod[sel.l] = t.value !== p.base[sel.l];
+    if (p.mod[sel.l] && p.est[sel.l] !== 'av'){ p.aprobadaAntes = {...p.aprobadaAntes, [sel.l]: p.est[sel.l]==='ok'}; p.est[sel.l] = 'av'; matriz(); }
+    vista(); clearTimeout(detalle.h); detalle.h = setTimeout(() => { const pos = t.selectionStart; detalle(); const n = $('cuerpoE'); n.focus(); n.setSelectionRange(pos,pos); }, 700);
+    return;
+  }
+  if (t.dataset.e !== undefined){ p.ej[+t.dataset.e] = t.value; return vista(); }
+  if (t.dataset.h !== undefined){ p.h[+t.dataset.h] = t.value; return; }
+  if (t.id==='fNom'){ t.value = t.value.toLowerCase().replace(/[^a-z0-9_]/g,'_'); p.n = t.value; return matriz(); }
+  if (t.id==='fUso'){ p.uso = t.value; return matriz(); }
+  if (t.dataset.idi){ const x = t.dataset.idi; if (t.checked){ p.est[x]='av'; p.t[x] ??= ''; p.mod[x]=true; } else { p.est[x]='na'; if (sel.l===x) sel.l='es'; } return todo(); }
 });
 
 $('reglas').innerHTML = REGLAS.map(([a,b])=>`<div><b>${esc(a)}</b> → ${esc(b)}</div>`).join('');
