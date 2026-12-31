@@ -1,4 +1,4 @@
-<UserControl x:Class="ProConta.Documentos.UI.Vistas.VistaPanelDocumentos"
+﻿<UserControl x:Class="ProConta.Documentos.UI.Vistas.VistaPanelDocumentos"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pc="urn:proconta-ui"
@@ -19,6 +19,11 @@
         <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Vincular}" Header="Vincular a…" Command="{Binding VincularCommand}" ToolTip="Ve y cambia todos sus vínculos (este y otros)" />
         <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.NuevaVersion}" Header="Nueva versión…" Command="{Binding NuevaVersionCommand}" ToolTipService.ShowOnDisabled="True"
                   ToolTip="Guarda otro fichero como versión nueva; la anterior se conserva intacta" />
+        <Separator />
+        <MenuItem Header="Enviar por correo…" Command="{Binding EnviarCorreoCommand}"
+                  ToolTip="Abre un correo con los documentos adjuntos, dirigido al email principal de su tercero (o de los arrendatarios del contrato); lo puedes cambiar antes de enviarlo" />
+        <MenuItem Header="Enviar por WhatsApp…" Command="{Binding EnviarWhatsAppCommand}"
+                  ToolTip="Manda cada documento por WhatsApp a su tercero: sin plantilla si te ha escrito hace menos de 24 horas y, si no, con la plantilla envio_documento" />
         <Separator />
         <MenuItem InputGestureText="{pc:Tecla PanelDocumentos.Desvincular}" Header="Desvincular de aquí" Command="{Binding DesvincularCommand}"
                   ToolTip="Quita el vínculo con esta ficha; el documento, su fichero y sus otros vínculos se quedan como están" />

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -118,6 +118,30 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
         return p;
     }
 
+    /// <summary>
+    /// Documento sin plantilla (integraciones/whatsapp E7c, solo dentro de las 24 horas desde el último mensaje del cliente): el fichero ya subido,
+    /// con su nombre y, si se escribe, un texto al pie.
+    /// </summary>
+    internal static HttpRequestMessage PeticionDocumento(string idNumero, string token, string movil, FicheroWhatsApp fichero, string? pie)
+    {
+        var documento = new Dictionary<string, object> { ["id"] = fichero.IdMedia, ["filename"] = fichero.Nombre };
+        if (!string.IsNullOrWhiteSpace(pie)) documento["caption"] = pie.Trim();
+        var cuerpo = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["messaging_product"] = "whatsapp",
+            ["recipient_type"] = "individual",
+            ["to"] = movil,
+            ["type"] = "document",
+            ["document"] = documento,
+        });
+        var p = new HttpRequestMessage(HttpMethod.Post, $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idNumero.Trim())}/messages")
+        {
+            Content = new StringContent(cuerpo, Encoding.UTF8, "application/json"),
+        };
+        p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        return p;
+    }
+
     internal static Uri UrlVerificacion(string urlWebhook, string tokenVerificacion, string reto) =>
         new($"{urlWebhook.TrimEnd('/')}/?hub.mode=subscribe&hub.verify_token={Uri.EscapeDataString(tokenVerificacion)}&hub.challenge={Uri.EscapeDataString(reto)}");
 
@@ -199,6 +223,17 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
         return IdMensaje(cuerpo) is { } id
             ? Resultado<string>.Correcto(id)
             : Resultado<string>.Fallo(new Error("WhatsApp.SinIdMensaje", "Meta ha aceptado el mensaje, pero no ha dado su identificador.", Titulo,
+                "Puede ser un cambio en la respuesta de Meta.", "Comprueba con el cliente si le ha llegado antes de volver a enviarlo.", cuerpo));
+    }
+
+    /// <summary>Envía un documento ya subido, sin plantilla (dentro de las 24 horas), y devuelve el id del mensaje (wamid).</summary>
+    public async Task<Resultado<string>> EnviarDocumentoAsync(string idNumero, string token, string movil, FicheroWhatsApp fichero, string? pie, CancellationToken ct = default)
+    {
+        var (ok, cuerpo, error) = await EnviarAsync(PeticionDocumento(idNumero, token, movil, fichero, pie), "enviar el documento por WhatsApp", ct);
+        if (!ok) return Resultado<string>.Fallo(error!);
+        return IdMensaje(cuerpo) is { } id
+            ? Resultado<string>.Correcto(id)
+            : Resultado<string>.Fallo(new Error("WhatsApp.SinIdMensaje", "Meta ha aceptado el documento, pero no ha dado el identificador del mensaje.", Titulo,
                 "Puede ser un cambio en la respuesta de Meta.", "Comprueba con el cliente si le ha llegado antes de volver a enviarlo.", cuerpo));
     }
 

@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
@@ -68,6 +68,9 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         EnviarCompraFilaCommand = new ComandoDelegado(p => { if (p is FilaDocumentoVM f) _ = EnviarComprasAsync([f]); }, _ => !_ocupado && _modulo.Contexto.EnviarACompras is not null);
         EnviarComprasCommand = new ComandoDelegado(_ => _ = EnviarComprasAsync(Marcadas), _ => !_ocupado && _modulo.Contexto.EnviarACompras is not null && Marcadas.Count > 0 && Marcadas.All(f => f.Datos.PorClasificar));
         EliminarCommand = new ComandoDelegado(_ => _ = _acciones.EliminarAsync(Marcadas, null), _ => !_ocupado && Marcadas.Count > 0);
+        // Siempre activos (propietario 2026-12-31 12:13): si no se puede, el mensaje dice por qué y cómo arreglarlo.
+        EnviarCorreoCommand = new ComandoDelegado(p => _ = _acciones.EnviarAsync(ParaEnviar(p), porWhatsApp: false, null));
+        EnviarWhatsAppCommand = new ComandoDelegado(p => _ = _acciones.EnviarAsync(ParaEnviar(p), porWhatsApp: true, null));
         MarcarTodosCommand = new ComandoDelegado(() => MarcarTodos(!TodosMarcados));
     }
 
@@ -104,6 +107,8 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
     public ICommand VincularFilaCommand { get; }
     public ICommand EnviarCompraFilaCommand { get; }
     public ICommand EliminarCommand { get; }
+    public ICommand EnviarCorreoCommand { get; }
+    public ICommand EnviarWhatsAppCommand { get; }
     public ICommand MarcarTodosCommand { get; }
 
     // ---------- estado ----------
@@ -301,6 +306,9 @@ public sealed class PantallaDocumentosVM : ModeloVista, IPestanaTrabajo
         _marcando = false;
         AlMarcar();
     }
+
+    /// <summary>Lo que se envía: los marcados o, sin ninguno, la fila del clic o la seleccionada.</summary>
+    private IReadOnlyList<FilaDocumentoVM> ParaEnviar(object? p) => Marcadas is { Count: > 0 } m ? m : Unica(p) is { } f ? [f] : [];
 
     private FilaDocumentoVM? Unica(object? p) => p as FilaDocumentoVM ?? (Marcadas is { Count: 1 } m ? m[0] : _actual);
 

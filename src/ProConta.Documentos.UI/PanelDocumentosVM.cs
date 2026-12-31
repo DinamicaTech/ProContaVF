@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Modelos;
 
@@ -38,6 +38,9 @@ public sealed class PanelDocumentosVM : ModeloVista
         DesvincularCommand = new ComandoDelegado(p => { if (Fila(p) is { } f) _ = DesvincularAsync(f); }, p => Fila(p) is not null);
         VerEnDocumentosCommand = new ComandoDelegado(p => { if (Fila(p) is { } f) _modulo.AbrirDocumento(f.Id, f.Datos.PorClasificar); }, p => Fila(p) is not null);
         RefrescarCommand = new ComandoDelegado(() => _ = CargarAsync());
+        // Siempre activos (propietario 2026-12-31 12:13): si no se puede, el mensaje dice por qué y cómo arreglarlo.
+        EnviarCorreoCommand = new ComandoDelegado(p => _ = _acciones.EnviarAsync(Fila(p) is { } f ? [f] : [], porWhatsApp: false, Destino));
+        EnviarWhatsAppCommand = new ComandoDelegado(p => _ = _acciones.EnviarAsync(Fila(p) is { } f ? [f] : [], porWhatsApp: true, Destino));
     }
 
     public Vinculo Destino { get; }
@@ -60,6 +63,8 @@ public sealed class PanelDocumentosVM : ModeloVista
     public ICommand DesvincularCommand { get; }
     public ICommand VerEnDocumentosCommand { get; }
     public ICommand RefrescarCommand { get; }
+    public ICommand EnviarCorreoCommand { get; }
+    public ICommand EnviarWhatsAppCommand { get; }
 
     public bool Cargado { get; private set; }
     public IReadOnlyList<FilaDocumentoVM> Filas { get => _filas; private set { _filas = value; Avisar(nameof(Filas), nameof(SinDocumentos), nameof(Recuento)); } }

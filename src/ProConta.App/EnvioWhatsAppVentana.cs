@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using ProConta.UI.Base.Envios;
 
 namespace ProConta.App;
@@ -69,6 +69,11 @@ internal sealed class EnvioWhatsAppVentana(ProConta.WhatsApp.UI.ModuloWhatsApp w
         try { idDocumento ??= await documentos.IdEnRutaAsync(idSociedad, ruta); }
         catch (Exception ex) when (ex is ProConta.Datos.Persistencia.ExcepcionDatos or InvalidOperationException) { }
         return await whatsApp.EnviarDocumentoAsync(d.IdTercero, d.NombreTercero,
-            new ProConta.WhatsApp.DocumentoWhatsApp(contenido, d.NombreFichero, d.Descripcion, d.TipoOrigen, d.IdOrigen, idDocumento) { Sugerencias = d.Sugerencias });
+            new ProConta.WhatsApp.DocumentoWhatsApp(contenido, d.NombreFichero, d.Descripcion, d.TipoOrigen, d.IdOrigen, idDocumento)
+            {
+                Sugerencias = d.Sugerencias,
+                // Desde Documentos puede ir un Word o un Excel, no solo el PDF (integraciones/whatsapp E7c).
+                TipoContenido = ProConta.WhatsApp.ServicioWhatsApp.TipoDocumentoAdmitido(d.NombreFichero) ?? "application/pdf",
+            });
     }
 }

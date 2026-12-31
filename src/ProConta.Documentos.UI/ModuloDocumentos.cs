@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using ProConta.UI.Base.Contenedor;
 using ProConta.UI.Base.Controles;
 
@@ -22,6 +22,12 @@ public sealed record ContextoDocumentos(ServicioDocumentos Servicio, string IdSo
     /// </summary>
     public Func<Vinculo, IReadOnlyList<DocumentoListado>, Task>? TrasAnadir { get; init; }
 }
+
+/// <summary>
+/// Documentos archivados para «Enviar por correo…» o «Enviar por WhatsApp…» (integraciones/whatsapp E7c): los elegidos y la ficha desde la que se
+/// envían (el tercero, activo o contrato del panel), o null desde la pantalla Documentos.
+/// </summary>
+public sealed record EnvioDocumentos(IReadOnlyList<DocumentoListado> Documentos, Vinculo? Ficha);
 
 /// <summary>Respuesta de <see cref="IDialogosDocumentos.ElegirUno"/>: el documento, o que se quiere añadir un fichero.</summary>
 public sealed record EleccionDocumento(DocumentoListado? Documento, bool Anadir = false);
@@ -78,6 +84,12 @@ public sealed class ModuloDocumentos(ContextoDocumentos contexto, IAnfitrionPest
     private readonly List<WeakReference<PanelDocumentosVM>> _paneles = [];
 
     internal ContextoDocumentos Contexto => contexto;
+
+    /// <summary>Abre el correo con los documentos adjuntos (lo pone el contenedor cuando ya hay correo); null, se explica que no está disponible.</summary>
+    public Func<EnvioDocumentos, Task>? EnviarPorCorreo { get; set; }
+
+    /// <summary>Abre el envío por WhatsApp de cada documento (lo pone el contenedor); null, se explica que no está disponible.</summary>
+    public Func<EnvioDocumentos, Task>? EnviarPorWhatsApp { get; set; }
     internal IDialogosDocumentos Dialogos => dialogos;
 
     /// <summary>Abre (o activa) la pantalla Documentos; con <paramref name="bandeja"/>, en «Por clasificar».</summary>

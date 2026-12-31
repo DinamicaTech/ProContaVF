@@ -601,6 +601,12 @@ public partial class VentanaPrincipal : Window
         whatsApp.AbrirFichaTercero = id => _terceros.AbrirFicha(id, ProConta.Terceros.UI.Logica.PestanaFicha.WhatsApp);
         whatsApp.AbrirDocumento = id => _ = _documentos.AbrirFicheroAsync(id);
         var envioWhatsApp = new EnvioWhatsAppVentana(whatsApp, servicioDocumentos, contexto.Contexto.IdSociedad, movil => _whatsApp?.AbrirPantalla(_area, movil: movil));
+        // «Enviar por correo…» y «Enviar por WhatsApp…» de Documentos (integraciones/whatsapp E7c).
+        var envioDocumentos = new EnvioDocumentosVentana(bd, _correo, envioWhatsApp, contexto.Contexto.IdSociedadEjercicio, contexto.RazonSocial,
+            etiqueta => selectorTerceros.Elegir(new PeticionTercero(etiqueta)) is { } td ? (td.IdTercero, td.Nombre) : null,
+            () => Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? this);
+        _documentos.EnviarPorCorreo = envioDocumentos.PorCorreoAsync;
+        _documentos.EnviarPorWhatsApp = envioDocumentos.PorWhatsAppAsync;
         // Reservas (integraciones/whatsapp E5): el enlace de la tasa y el código de acceso salen también por WhatsApp si la reserva tiene móvil.
         var envioReservas = new ProConta.WhatsApp.EnvioWhatsAppReservas(servicioWhatsApp);
         if (_webHuespedes is not null) _webHuespedes.WhatsApp = envioReservas;
