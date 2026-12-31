@@ -199,6 +199,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.ConfirmarPersonas,
         MigracionesVentas.MensajesHuespedes,
         MigracionesPlataforma.HuellaMayorWeb,
+        MigracionesVentas.TextosMensajesPiso,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

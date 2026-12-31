@@ -109,4 +109,37 @@ public sealed class MensajesHuespedesAccessTests : IDisposable
         Assert.Equal("Tu código: {codigo}", (await servicio.LeerAsync("T01")).TextoProConta("4"));
         Assert.Equal("Tu código: {codigo}", (await new ServicioNuki(Bd, null).ConexionAsync("T01"))?.TextoMensaje);
     }
+
+    [Fact]
+    public async Task ElTextoPropioDeUnPisoNoTocaAlOtro()
+    {
+        await DatosSinteticos.SociedadAsync(Bd, "T01", "Sociedad sintética SL");
+        var (a, b) = (await PisoAsync("A"), await PisoAsync("B"));
+        var servicio = new ServicioMensajesHuespedes(Bd);
+
+        // El piso A recibe su propia versión del 7 en español; el B sigue con el común (aquí, el de fábrica).
+        var comun = (await servicio.LeerAsync("T01")).Texto("7", "es")!;
+        await servicio.GuardarTextoPisoAsync("T01", a, "7", "es", "Salida del piso A", "Deja la llave en la **caja**.", "Ronald");
+        var e = await servicio.LeerAsync("T01");
+        Assert.Equal("Salida del piso A", e.Texto("7", "es", a)!.Asunto);
+        Assert.Equal(comun.Cuerpo, e.Texto("7", "es", b)!.Cuerpo);
+        Assert.Equal(comun.Cuerpo, e.Texto("7", "es")!.Cuerpo);
+        Assert.NotNull(e.TextoPropio("7", a, "es"));
+        Assert.Null(e.TextoPropio("7", b, "es"));
+
+        // Lo pegado de cada piso se compara con su texto: cambiar el común no deja «cambiado» al piso con texto propio.
+        var propio = e.Texto("7", "es", a)!;
+        await servicio.MarcarPegadoAsync("T01", "7", a, "es", FormatoMensajeHuesped.Huella(propio.Asunto, propio.Cuerpo, e.Datos(a)), "Ronald");
+        await servicio.MarcarPegadoAsync("T01", "7", b, "es", FormatoMensajeHuesped.Huella(comun.Asunto, comun.Cuerpo, e.Datos(b)), "Ronald");
+        await servicio.GuardarTextoAsync("T01", "7", "es", "Salida", "Texto común nuevo.", "Ronald");
+        e = await servicio.LeerAsync("T01");
+        Assert.Equal(EstadoPegadoMensaje.AlDia, e.Estado("7", a, "es"));
+        Assert.Equal(EstadoPegadoMensaje.Cambiado, e.Estado("7", b, "es"));
+
+        // Vacío borra el propio: el piso A vuelve al común.
+        await servicio.GuardarTextoPisoAsync("T01", a, "7", "es", "", "", "Ronald");
+        e = await servicio.LeerAsync("T01");
+        Assert.Null(e.TextoPropio("7", a, "es"));
+        Assert.Equal("Texto común nuevo.", e.Texto("7", "es", a)!.Cuerpo);
+    }
 }
