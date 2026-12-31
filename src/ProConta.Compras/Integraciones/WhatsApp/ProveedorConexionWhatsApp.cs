@@ -448,7 +448,7 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             [
                 $"URL de devolución de llamada: {i.UrlWebhook}", $"Token de verificación: {datos.TokenVerificacion}",
                 i.AvisoLlegadas
-                    ? "Aviso de llegadas instalado: cada 2 minutos mira el registro de Nuki y avisa por WhatsApp (plantilla aviso_llegada) a los terceros de Integraciones › «Nuki · Avisos por WhatsApp»."
+                    ? "Aviso de llegadas instalado: cada 2 minutos mira el registro de Nuki y avisa por WhatsApp (plantilla aviso_llegada) a los terceros de Integraciones › Nuki › «Avisos por WhatsApp»."
                     : "Sin aviso de llegadas: hace falta la conexión de Nuki activa (Integraciones › «Nuki · Conexión»); después vuelve a pulsar «Instalar o actualizar en AWS».",
             ]));
     }

@@ -8,12 +8,18 @@ using ProConta.Facturacion.Ventas;
 namespace ProConta.Facturacion.UI.Vistas;
 
 /// <summary>
-/// Pestaña «Mensajes» de Ventas por facturar (facturacion/reservas/mensajes-a-huespedes). Aquí solo está lo que necesita la caja de texto: los botones
+/// Pestaña «Mensajes a huéspedes» de la ficha de Avaibook en Parámetros y tablas (facturacion/reservas/mensajes-a-huespedes). Aquí solo está lo que necesita la caja de texto: los botones
 /// que rodean la selección con marcas o insertan un parámetro de Avaibook o un dato del piso donde está el cursor.
 /// </summary>
 public partial class VistaMensajesHuespedes : UserControl
 {
-    public VistaMensajesHuespedes() => InitializeComponent();
+    public VistaMensajesHuespedes()
+    {
+        InitializeComponent();
+        // Al dejar de verse (otra pestaña de la ficha, otro mantenimiento o cierre de la pantalla) se guarda el texto que se estuviera escribiendo.
+        IsVisibleChanged += (_, e) => { if (e.NewValue is false) (DataContext as MensajesHuespedesVM)?.AlOcultar(); };
+        Unloaded += (_, _) => (DataContext as MensajesHuespedesVM)?.AlOcultar();
+    }
 
     private void Negrita_Click(object sender, RoutedEventArgs e)
     {

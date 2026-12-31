@@ -99,7 +99,7 @@ public static class CatalogoPlantillasWhatsApp
                 ["es"] = "Buenos días, {{1}}, te adjunto {{2}}. Un cordial saludo, {{3}}.",
                 ["en"] = "Good morning, {{1}}, please find attached {{2}}. Kind regards, {{3}}.",
             }) { Propuesta = true },
-        new("aviso_llegada", GrupoInternos, "El huésped ha entrado por primera vez", "Intermediario en AWS, cada 2 minutos (lista «Nuki · Avisos por WhatsApp»)", Interno, false,
+        new("aviso_llegada", GrupoInternos, "El huésped ha entrado por primera vez", "Intermediario en AWS, cada 2 minutos (lista de Nuki › «Avisos por WhatsApp»)", Interno, false,
             H(("Quien recibe", "Marta"), ("Huésped", "Eda Muñoz"), ("Piso", "Apartamento Playa"), ("Hora", "16:42"), ("Reserva y plataforma", "HM0102 · Airbnb"),
               ("Entrada", "02/01/2027"), ("Salida", "05/01/2027")),
             new Dictionary<string, string> { ["es"] = "Hola, {{1}}. {{2}} acaba de entrar por primera vez en {{3}} a las {{4}}. Reserva {{5}}, del {{6}} al {{7}}." }),

@@ -139,7 +139,8 @@ public sealed record CeldaPegadoVM(string Tono, string Ayuda);
 public sealed record FilaPegadoVM(string Titulo, IReadOnlyList<CeldaPegadoVM> Celdas);
 
 /// <summary>
-/// Pestaña «Mensajes» de Ventas por facturar (facturacion/reservas/mensajes-a-huespedes, maqueta v2): la secuencia de mensajes que recibe el huésped, con
+/// Pestaña «Mensajes a huéspedes» de la ficha de Avaibook en Parámetros y tablas (facturacion/reservas/mensajes-a-huespedes, maqueta v2; hasta el
+/// 2026-12-31 estuvo en Ventas por facturar): la secuencia de mensajes que recibe el huésped, con
 /// quién envía cada uno. Los de Avaibook se escriben aquí, por idioma, y se pegan a mano en sus plantillas automáticas («Copiar el asunto», «Copiar el
 /// cuerpo» y «Marcar como pegado en Avaibook»), una por piso e idioma; los datos fijos de cada piso se insertan solos. El punto de cada idioma dice si lo
 /// pegado sigue al día. Los que envía ProContaVF (1b, 3b y 4) enseñan su texto y se cambian aquí mismo (propietario 2026-12-30): el del 3b y el del 4 es
@@ -461,14 +462,14 @@ public sealed class MensajesHuespedesVM : ModeloVista
         }
     }
 
-    public string AyudaGuardar => !PuedeEditar ? "Tu grupo no puede cambiar las ventas por facturar"
+    public string AyudaGuardar => !PuedeEditar ? "Tu grupo no puede cambiar Parámetros y tablas"
         : DeAvaibook && Cambiado ? (_propio ? $"Guarda el asunto y el cuerpo solo para {_piso?.Nombre}, en este idioma" : "Guarda el asunto y el cuerpo en este idioma para todos los pisos que usan el texto común")
         : DeProConta ? (AvisoProConta ?? (Cambiado ? "Guarda el texto: es el que enviará el programa a partir de ahora" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje o de pestaña"))
         : Cambiado ? "Guarda el asunto y el cuerpo de este mensaje en este idioma" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje, de idioma o de pestaña";
     public string AyudaCopiarAsunto => HayTexto ? "Copia el asunto para pegarlo en «Asunto del email» de la plantilla de Avaibook" : "Aún no hay texto en este idioma";
     public string AyudaCopiarCuerpo => !HayTexto ? "Aún no hay texto en este idioma"
         : MotivoNoPegar ?? "Copia el cuerpo con su formato y los datos del piso para pegarlo en «Descripción» de la plantilla de Avaibook, con el editor en modo código";
-    public string AyudaMarcar => !PuedeEditar ? "Tu grupo no puede cambiar las ventas por facturar" : !HayTexto ? "Aún no hay texto en este idioma"
+    public string AyudaMarcar => !PuedeEditar ? "Tu grupo no puede cambiar Parámetros y tablas" : !HayTexto ? "Aún no hay texto en este idioma"
         : MotivoNoPegar ?? "Apunta que este mensaje, piso e idioma ya está pegado en Avaibook con el texto de ahora";
     public string AyudaDesmarcar => Pegado is null ? "Este mensaje, piso e idioma no está marcado como pegado" : "Quita la marca de pegado, si se marcó por error o se ha borrado la plantilla en Avaibook";
 

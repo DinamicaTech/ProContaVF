@@ -12,7 +12,7 @@ Integración con Nuki, la cerradura de los pisos turísticos (entrega 3 de factu
 - Si Nuki falla, el mensaje dice qué ha pasado, por qué y qué hacer, y el código se puede seguir escribiendo a mano en la columna «Código» del planning. El envío automático antes de la entrada es el borrador integraciones/nuki/envio-automatico.
 Esquema 139 (tablas ConexionesNuki y CerradurasNuki, VentasPorFacturar.IdAutorizacionNuki).
 **Aceptación:** con la conexión guardada y la cerradura de cada piso vinculada, «Crear el código de acceso» de una reserva futura crea en Nuki un código válido solo durante la estancia y lo deja en la reserva; «Enviar el código al huésped…» enseña el mensaje, pide confirmación y lo deja en el chat de Avaibook; anular la reserva o cambiar sus fechas actualiza o borra el código; si Nuki no responde, el programa dice por qué y el código se puede seguir apuntando a mano.
-En «Nuki · Avisos por WhatsApp» también se eligen quién recibe el aviso del cierre de las reservas del día y quién puede mandar el comando «bloquea» (integraciones/avaibook).
+En la pestaña «Avisos por WhatsApp» de la ficha de Nuki (hasta el 2026-12-31, entrada «Nuki · Avisos por WhatsApp») también se eligen quién recibe el aviso del cierre de las reservas del día y quién puede mandar el comando «bloquea» (integraciones/avaibook).
 
 ## Decisions
 - 2026-12-26 13:45 · Creado como borrador (propietario 13:40: «Si podemos integrarnos con Nuki ya sería perfecto»), al repartir en entregas la planilla de reservas. Antes de programar: comprobar en la documentación de Nuki qué permite su API con las cerraduras y el teclado del propietario, y qué cuenta y permisos hacen falta.
@@ -36,6 +36,7 @@ En «Nuki · Avisos por WhatsApp» también se eligen quién recibe el aviso del
 
 - 2026-12-28 10:26 · Validado por el propietario («Validado»), tras probarlo en pantalla. Lo pendiente sigue en sus borradores hijos: integraciones/nuki/envio-automatico e integraciones/nuki/gestion-cerraduras.
 - 2026-12-28 12:00 · «Nuki · Avisos por WhatsApp» tiene dos funciones más, de integraciones/avaibook: AVISO_CIERRE («Aviso del cierre de reservas») y COMANDOS («Comandos por WhatsApp («bloquea»)»), en FuncionesTercerosNuki, sin otra tabla ni otra pantalla.
+- 2026-12-31 12:55 · «Nuki · Avisos por WhatsApp» deja de ser una entrada de Integraciones y pasa a ser la pestaña «Avisos por WhatsApp» de la ficha de Nuki (petición del propietario del 2026-12-31 trasladada por el coordinador; pieza de pestañas de plataforma/mantenimiento). Misma tabla y mismas funciones; se guarda con el «Guardar» de la ficha. Los avisos del programa la nombran «Integraciones › Nuki › «Avisos por WhatsApp»».
 
 ## Requirements
 - 2026-12-26 13:40 · Si podemos integrarnos con Nuki ya sería perfecto.
@@ -47,3 +48,4 @@ En «Nuki · Avisos por WhatsApp» también se eligen quién recibe el aviso del
 - 2026-12-26 17:05 · Derived from integraciones/nuki/gestion-cerraduras: leer de Nuki el estado de cada cerradura (cerrada o abierta, puerta, conexión, batería de la cerradura y del teclado, ajustes) y su registro de accesos, y activar o desactivar un código sin borrarlo.
 - 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): «Enviar el código de acceso al huésped…» manda también por WhatsApp (plantilla codigo_acceso, en el idioma del móvil) si la reserva tiene móvil de WhatsApp, a la vez que por Avaibook; si un canal falla el otro sigue y queda enviado si ha salido por alguno.
 - 2026-12-28 10:20 · Derived from integraciones/avaibook: en «Nuki · Avisos por WhatsApp», las funciones AVISO_CIERRE (aviso del cierre de reservas) y COMANDOS (quién puede mandar comandos por WhatsApp).
+- 2026-12-31 12:55 · Derived from plataforma/mantenimiento: «Nuki · Avisos por WhatsApp» como pestaña de la ficha de configuración de Nuki.

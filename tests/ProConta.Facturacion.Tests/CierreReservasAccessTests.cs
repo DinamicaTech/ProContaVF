@@ -261,7 +261,7 @@ public sealed class CierreReservasAccessTests : IDisposable
         var casa = new CasaFalsa();
         var cierre = (await Servicio().CerrarNocheAsync("T01", Hoy, ServicioCierreReservas.OrigenAutomatico, "Agente")).Valor;
         var lineas = await new AvisoCierreWhatsApp(Bd, casa).AvisarAsync("T01", cierre);
-        Assert.Contains("Nuki · Avisos por WhatsApp", Assert.Single(lineas));
+        Assert.Contains("Nuki › «Avisos por WhatsApp»", Assert.Single(lineas));
         Assert.Empty(casa.Avisos);
     }
 

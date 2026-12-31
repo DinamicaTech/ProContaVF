@@ -4,7 +4,7 @@
              xmlns:pc="urn:proconta-ui"
              xmlns:local="clr-namespace:ProConta.Facturacion.UI.Vistas"
              Background="White">
-  <!-- Pestaña «Mensajes» de Ventas por facturar (facturacion/reservas/mensajes-a-huespedes; maqueta v2 del 28/12/2026).
+  <!-- Pestaña «Mensajes a huéspedes» de la ficha de Avaibook en Parámetros y tablas (facturacion/reservas/mensajes-a-huespedes; maqueta v2 del 28/12/2026).
        No envía nada: los mensajes de Avaibook se escriben aquí y se pegan a mano en sus plantillas. -->
   <UserControl.Resources>
     <ResourceDictionary>
@@ -84,17 +84,14 @@
   </UserControl.Resources>
 
   <DockPanel>
-    <!-- Cabecera -->
-    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,8">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button Content="Abrir Avaibook" Command="{Binding AbrirPlantillasCommand}" Margin="0,0,8,0"
-                  ToolTip="Abre Avaibook en el navegador; las plantillas están en Conversaciones › Mensajes automáticos, donde se pega cada mensaje" />
-          <Button Content="Cómo se pega en Avaibook" Command="{Binding ComoSePegaCommand}"
-                  ToolTip="Recuerda paso a paso cómo se crea una plantilla en Avaibook y qué elegir en cada mensaje" />
-        </StackPanel>
-        <TextBlock Text="Avaibook" Style="{StaticResource Texto.TituloPantalla}" VerticalAlignment="Center" />
-      </DockPanel>
+    <!-- Botones de Avaibook: la cabecera de la pantalla ya la pone Parámetros y tablas -->
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Pincel.Linea}" BorderThickness="0,0,0,1" Padding="14,6">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="Abrir Avaibook" Command="{Binding AbrirPlantillasCommand}" Margin="0,0,8,0"
+                ToolTip="Abre Avaibook en el navegador; las plantillas están en Conversaciones › Mensajes automáticos, donde se pega cada mensaje" />
+        <Button Content="Cómo se pega en Avaibook" Command="{Binding ComoSePegaCommand}"
+                ToolTip="Recuerda paso a paso cómo se crea una plantilla en Avaibook y qué elegir en cada mensaje" />
+      </StackPanel>
     </Border>
 
     <!-- Pie -->

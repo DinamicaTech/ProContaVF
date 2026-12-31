@@ -38,7 +38,7 @@ public sealed class AvisoCierreWhatsApp(IBaseDatos bd, IWhatsAppCasa whatsApp) :
     {
         var destinatarios = await TercerosWhatsAppCasa.ConFuncionAsync(bd, idSociedad, FuncionesTercerosNuki.AvisoCierre);
         if (destinatarios.Count == 0)
-            return ["Sin aviso por WhatsApp: nadie tiene la función «Aviso del cierre de reservas» en Parámetros y tablas › Integraciones › «Nuki · Avisos por WhatsApp»."];
+            return ["Sin aviso por WhatsApp: nadie tiene la función «Aviso del cierre de reservas» en Parámetros y tablas › Integraciones › Nuki › «Avisos por WhatsApp»."];
         if (!await whatsApp.DisponibleAsync(idSociedad))
             return ["Sin aviso por WhatsApp: la conexión de WhatsApp de la sociedad no está activa (Parámetros y tablas › Integraciones › «WhatsApp»)."];
         var lineas = new List<string>();
@@ -180,7 +180,7 @@ public sealed class AccionComandosWhatsApp(ComandosWhatsAppReservas comandos, IW
 
     public string Codigo => CodigoAccion;
     public string Nombre => "Atender los comandos de WhatsApp";
-    public string Descripcion => "Recoge los WhatsApp recibidos y atiende «bloquea» de quien tiene la función «Comandos por WhatsApp» en Integraciones › «Nuki · Avisos por WhatsApp»: cierra la noche de hoy en todos los pisos y le contesta.";
+    public string Descripcion => "Recoge los WhatsApp recibidos y atiende «bloquea» de quien tiene la función «Comandos por WhatsApp» en Integraciones › Nuki › «Avisos por WhatsApp»: cierra la noche de hoy en todos los pisos y le contesta.";
     public bool EmiteOEnvia(string? parametros) => false;
     public ConfiguracionAccion PorDefecto { get; } = new(NivelAutomatizacion.Automatica, Horario.CadaLatido, false);
 

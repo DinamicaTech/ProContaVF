@@ -72,6 +72,33 @@ public sealed class NavegacionMantenimientoTests
         Assert.Equal("Contabilidad e IVA › Actividades (IVA)", r.Ruta);
     }
 
+    // Pestañas de la ficha (propietario 2026-12-31): un mantenimiento se ve como pestaña de la ficha de otro y deja de tener entrada.
+    [Fact]
+    public void Las_pestanas_de_una_ficha_no_tienen_entrada_propia()
+    {
+        var s = Servicio(new ProveedorFalso("conexionavaibook", "Integraciones"), new ProveedorFalso("alojamientosavaibook", "Integraciones"),
+            new ProveedorFalso("mensajeshuespedes", "Integraciones"), new ProveedorFalso("conexionnuki", "Integraciones"), new ProveedorFalso("tercerosnukiwhatsapp", "Integraciones"));
+        var entradas = Claves(s, "Integraciones");
+        Assert.Contains("conexionavaibook", entradas);
+        Assert.Contains("conexionnuki", entradas);
+        Assert.DoesNotContain("mensajeshuespedes", entradas);
+        Assert.DoesNotContain("tercerosnukiwhatsapp", entradas);
+        Assert.Equal("conexionavaibook", s.PadreDe(s.Proveedor("mensajeshuespedes")!)!.Clave);
+        Assert.Equal("mensajeshuespedes", Assert.Single(s.PestanasDe(s.Proveedor("conexionavaibook")!)).Pestana.Clave);
+    }
+
+    [Fact]
+    public void Una_pestana_que_es_tabla_se_carga_y_se_guarda_con_las_hijas_de_la_ficha()
+    {
+        var s = Servicio(new ProveedorFalso("conexionavaibook", "Integraciones"), new ProveedorFalso("alojamientosavaibook", "Integraciones"),
+            new ProveedorFalso("mensajeshuespedes", "Integraciones"), new ProveedorFalso("conexionnuki", "Integraciones"), new ProveedorFalso("cerradurasnuki", "Integraciones"),
+            new ProveedorFalso("tercerosnukiwhatsapp", "Integraciones"));
+        // La de Nuki es una tabla: va con las hijas. La de Avaibook tiene vista propia: no.
+        Assert.Equal(new[] { "cerradurasnuki", "tercerosnukiwhatsapp" }, s.HijasDe(s.Proveedor("conexionnuki")!).Select(h => h.Proveedor.Clave));
+        Assert.Equal(new[] { "alojamientosavaibook" }, s.HijasDe(s.Proveedor("conexionavaibook")!).Select(h => h.Proveedor.Clave));
+        Assert.True(Assert.Single(s.PestanasDe(s.Proveedor("conexionnuki")!)).Pestana.Tabla);
+    }
+
     [Fact]
     public void Las_categorias_salen_en_el_orden_de_la_lista()
     {
