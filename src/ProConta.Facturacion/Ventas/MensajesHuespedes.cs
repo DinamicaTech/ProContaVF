@@ -417,9 +417,20 @@ public sealed record EstadoMensajesHuespedes(
         return string.IsNullOrWhiteSpace(t) ? null : t.Replace("\r\n", "\n").Trim();
     }
 
-    /// <summary>El texto de un mensaje en un idioma: el guardado o, si no hay, el de fábrica; nada si está sin traducir.</summary>
-    public TextoMensajeHuesped? Texto(string codigo, string idioma) =>
-        Textos.FirstOrDefault(t => t.Codigo == codigo && t.Idioma == idioma) ?? CatalogoMensajesHuespedes.DeFabrica(codigo, idioma);
+    /// <summary>Textos propios de un piso (propietario 2026-12-31): mandan sobre el común para ese piso, mensaje e idioma.</summary>
+    public IReadOnlyList<(int IdActivo, TextoMensajeHuesped Texto)> TextosPiso { get; init; } = [];
+
+    /// <summary>El texto propio de un piso para un mensaje e idioma; nada si usa el común.</summary>
+    public TextoMensajeHuesped? TextoPropio(string codigo, int idActivo, string idioma) =>
+        TextosPiso.FirstOrDefault(t => t.IdActivo == idActivo && t.Texto.Codigo == codigo && t.Texto.Idioma == idioma).Texto;
+
+    /// <summary>
+    /// El texto de un mensaje en un idioma: con piso, el propio del piso si lo tiene; si no, el común guardado o, si no hay, el de fábrica; nada si está
+    /// sin traducir.
+    /// </summary>
+    public TextoMensajeHuesped? Texto(string codigo, string idioma, int? idActivo = null) =>
+        (idActivo is int piso ? TextoPropio(codigo, piso, idioma) : null)
+        ?? Textos.FirstOrDefault(t => t.Codigo == codigo && t.Idioma == idioma) ?? CatalogoMensajesHuespedes.DeFabrica(codigo, idioma);
 
     public IReadOnlyDictionary<string, string> Datos(int idActivo) => DatosPiso.GetValueOrDefault(idActivo, SinDatos);
 
@@ -429,7 +440,7 @@ public sealed record EstadoMensajesHuespedes(
     /// <summary>Cómo está un mensaje, piso e idioma: sin traducir, sin pegar, cambiado desde que se pegó o al día.</summary>
     public EstadoPegadoMensaje Estado(string codigo, int idActivo, string idioma)
     {
-        if (Texto(codigo, idioma) is not { } t || string.IsNullOrWhiteSpace(t.Cuerpo)) return EstadoPegadoMensaje.SinTraducir;
+        if (Texto(codigo, idioma, idActivo) is not { } t || string.IsNullOrWhiteSpace(t.Cuerpo)) return EstadoPegadoMensaje.SinTraducir;
         if (Pegado(codigo, idActivo, idioma) is not { } p) return EstadoPegadoMensaje.SinPegar;
         return p.Huella == FormatoMensajeHuesped.Huella(t.Asunto, t.Cuerpo, Datos(idActivo)) ? EstadoPegadoMensaje.AlDia : EstadoPegadoMensaje.Cambiado;
     }
@@ -451,6 +462,9 @@ public sealed class ServicioMensajesHuespedes(IBaseDatos bd, IReloj? reloj = nul
         var textos = await s.ConsultarAsync(
             "SELECT Codigo, Idioma, Asunto, Cuerpo, FechaCambio FROM TextosMensajesHuespedes WHERE IdSociedad = ?",
             f => new TextoMensajeHuesped((f.Texto("Codigo") ?? "").Trim(), (f.Texto("Idioma") ?? "").Trim(), f.Texto("Asunto") ?? "", f.Texto("Cuerpo") ?? "", f.FechaNula("FechaCambio")), idSociedad);
+        var textosPiso = await s.ConsultarAsync(
+            "SELECT IdActivo, Codigo, Idioma, Asunto, Cuerpo, FechaCambio FROM TextosMensajesHuespedesPiso WHERE IdSociedad = ?",
+            f => (f.Entero("IdActivo"), new TextoMensajeHuesped((f.Texto("Codigo") ?? "").Trim(), (f.Texto("Idioma") ?? "").Trim(), f.Texto("Asunto") ?? "", f.Texto("Cuerpo") ?? "", f.FechaNula("FechaCambio"))), idSociedad);
         var datos = await s.ConsultarAsync(
             "SELECT IdActivo, Clave, Valor FROM DatosPisoMensajes WHERE IdSociedad = ?",
             f => (IdActivo: f.Entero("IdActivo"), Clave: (f.Texto("Clave") ?? "").Trim(), Valor: f.Texto("Valor") ?? ""), idSociedad);
@@ -463,7 +477,7 @@ public sealed class ServicioMensajesHuespedes(IBaseDatos bd, IReloj? reloj = nul
                 conexiones[codigo] = filas[0];
         return new EstadoMensajesHuespedes(textos,
             datos.GroupBy(d => d.IdActivo).ToDictionary(g => g.Key, g => (IReadOnlyDictionary<string, string>)g.ToDictionary(d => d.Clave, d => d.Valor)),
-            pegados) { TextosConexion = conexiones };
+            pegados) { TextosConexion = conexiones, TextosPiso = textosPiso };
     });
 
     /// <summary>El texto propio del mensaje 1b (confirmar las personas); nada si vale el de fábrica.</summary>
@@ -505,6 +519,20 @@ public sealed class ServicioMensajesHuespedes(IBaseDatos bd, IReloj? reloj = nul
             await s.EjecutarAsync(
                 "INSERT INTO TextosMensajesHuespedes (IdSociedad, Codigo, Idioma, Asunto, Cuerpo, FechaCambio, Operador) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 idSociedad, codigo, idioma, asunto, cuerpo, SinMilisegundos(_reloj.Ahora), operador);
+        return true;
+    });
+
+    /// <summary>Guarda el texto propio de un piso para un mensaje e idioma. Con el cuerpo vacío lo borra y el piso vuelve al texto común.</summary>
+    public Task GuardarTextoPisoAsync(string idSociedad, int idActivo, string codigo, string idioma, string? asunto, string? cuerpo, string? operador) => bd.EnTransaccionAsync(async s =>
+    {
+        asunto = (asunto ?? "").Trim();
+        if (asunto.Length > LongitudAsunto) asunto = asunto[..LongitudAsunto];
+        cuerpo = (cuerpo ?? "").Replace("\r\n", "\n").Trim();
+        await s.EjecutarAsync("DELETE FROM TextosMensajesHuespedesPiso WHERE IdActivo = ? AND Codigo = ? AND Idioma = ?", idActivo, codigo, idioma);
+        if (cuerpo.Length > 0)
+            await s.EjecutarAsync(
+                "INSERT INTO TextosMensajesHuespedesPiso (IdSociedad, IdActivo, Codigo, Idioma, Asunto, Cuerpo, FechaCambio, Operador) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                idSociedad, idActivo, codigo, idioma, asunto, cuerpo, SinMilisegundos(_reloj.Ahora), operador);
         return true;
     });
 

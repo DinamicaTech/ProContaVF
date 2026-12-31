@@ -635,4 +635,32 @@ public static class MigracionesVentas
             new("MensajesHuespedesPegados", "Operador", "Operador que lo marcó."),
         ],
     };
+
+    /// <summary>Texto propio de un piso en los mensajes a huéspedes (facturacion/reservas/mensajes-a-huespedes, propietario 2026-12-31). Solo añade.</summary>
+    public static readonly Migracion TextosMensajesPiso = new(
+        "20261231_1100_TEXTOS_MENSAJES_PISO", 261231110,
+        "Mensajes a huéspedes: texto propio de un piso para un mensaje e idioma, cuando el piso no encaja en el texto común (parking, piscina, caja de llaves…).",
+        "facturacion/reservas/mensajes-a-huespedes",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como TextosMensajesHuespedes).
+        new CrearTabla("TextosMensajesHuespedesPiso",
+            "CREATE TABLE TextosMensajesHuespedesPiso (IdTextoMensajeHuespedPiso COUNTER CONSTRAINT PK_TextosMensajesHuespedesPiso PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "IdActivo LONG NOT NULL CONSTRAINT FK_TextosMensajesHuespedesPiso_Activo REFERENCES Activos (IdActivo), Codigo TEXT(5) NOT NULL, Idioma TEXT(2) NOT NULL, " +
+            "Asunto TEXT(200), Cuerpo MEMO, FechaCambio DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("TextosMensajesHuespedesPiso", "UX_TextosMensajesHuespedesPiso",
+            "CREATE UNIQUE INDEX UX_TextosMensajesHuespedesPiso ON TextosMensajesHuespedesPiso (IdActivo, Codigo, Idioma)"))
+    {
+        Descripciones =
+        [
+            new("TextosMensajesHuespedesPiso", null, "Texto propio de un piso para un mensaje a los huéspedes en un idioma. Si un piso no tiene fila, vale el texto común de TextosMensajesHuespedes o el de fábrica."),
+            new("TextosMensajesHuespedesPiso", "IdTextoMensajeHuespedPiso", "Número interno del texto."),
+            new("TextosMensajesHuespedesPiso", "IdSociedad", "Sociedad del piso (sin relación: Sociedades está en el máximo de Access)."),
+            new("TextosMensajesHuespedesPiso", "IdActivo", "Piso al que pertenece el texto."),
+            new("TextosMensajesHuespedesPiso", "Codigo", "Mensaje de la secuencia: 1, 2, 3, 5, 6 o 7 (los de Avaibook)."),
+            new("TextosMensajesHuespedesPiso", "Idioma", "Idioma del texto: es, en, de, fr o it."),
+            new("TextosMensajesHuespedesPiso", "Asunto", "Asunto del correo que envía Avaibook; no admite parámetros."),
+            new("TextosMensajesHuespedesPiso", "Cuerpo", "Cuerpo con marcas sencillas: **negrita**, líneas con «- » para listas, #parametro# de Avaibook y {Dato del piso}."),
+            new("TextosMensajesHuespedesPiso", "FechaCambio", "Cuándo se cambió el texto por última vez."),
+            new("TextosMensajesHuespedesPiso", "Operador", "Operador que lo cambió."),
+        ],
+    };
 }

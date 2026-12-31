@@ -30,7 +30,11 @@ public sealed record ContextoMensajesHuespedes(
     Action<string> Avisar,
     Func<string, bool> Copiar,
     Action<string> AbrirWeb,
-    Action<string, string, IReadOnlyList<string>> Informar);
+    Action<string, string, IReadOnlyList<string>> Informar)
+{
+    /// <summary>Pregunta antes de algo que se pierde (título, mensaje, texto del botón); sin ella, se hace sin preguntar.</summary>
+    public Func<string, string, string, bool> Confirmar { get; init; } = (_, _, _) => true;
+}
 
 /// <summary>Textos y tono de cada estado de pegado («ok» verde, «av» ámbar, «ro» rojo, «gr» gris).</summary>
 internal static class EstadosMensaje
@@ -156,6 +160,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
     private string _cuerpo = "";
     private string _asuntoGuardado = "";
     private string _cuerpoGuardado = "";
+    private bool _propio;
     private string _textoProConta = "";
     private string _textoProContaGuardado = "";
     private string? _error;
@@ -177,10 +182,69 @@ public sealed class MensajesHuespedesVM : ModeloVista
         ElegirIdiomaCommand = new ComandoDelegado(p => { if (p is IdiomaMensajeVM i) Idioma = i; });
         AbrirPlantillasCommand = new ComandoDelegado(() => _c.AbrirWeb(WebPlantillas));
         ComoSePegaCommand = new ComandoDelegado(ComoSePega);
+        TextoPropioCommand = new ComandoDelegado(() => _ = TextoPropioAsync(), () => PuedeEditar && DeAvaibook && _piso is not null && !_propio && HayTexto);
+        TextoComunCommand = new ComandoDelegado(() => _ = TextoComunAsync(), () => PuedeEditar && DeAvaibook && _piso is not null && _propio);
         TextoDeFabricaCommand = new ComandoDelegado(() => TextoProConta = DefectoProConta, () => PuedeEditar && DeProConta && Normal(_textoProConta) != DefectoProConta);
     }
 
     public ICommand TextoDeFabricaCommand { get; }
+    public ICommand TextoPropioCommand { get; }
+    public ICommand TextoComunCommand { get; }
+
+    // ---------- texto propio del piso (propietario 2026-12-31) ----------
+
+    /// <summary>Si lo que se ve y se guarda es el texto propio del piso elegido, y no el común a todos.</summary>
+    public bool Propio => _propio;
+    public bool Comun => !_propio;
+    public string OrigenTexto => _propio ? $"Texto propio de {_piso?.Nombre}" : "Texto común a todos los pisos";
+    public string TonoOrigen => _propio ? "av" : "gr";
+    public string AyudaOrigen => _propio
+        ? "Este piso tiene su propia versión de este mensaje en este idioma: lo que cambies aquí no toca a los demás pisos"
+        : "Este texto lo comparten todos los pisos que no tienen uno propio: lo que cambies aquí vale para todos ellos";
+    public string AyudaTextoPropio => _propio ? "Este piso ya tiene su texto propio"
+        : "Da a este piso su propia versión de este mensaje en este idioma, partiendo del texto común, para adaptarla sin tocar a los demás pisos";
+    public string AyudaTextoComun => _propio ? "Descarta el texto propio de este piso: volverá a usar el texto común" : "Este piso ya usa el texto común";
+
+    private async Task TextoPropioAsync()
+    {
+        if (Servicio is not { } servicio || _piso is not { } piso || _propio) return;
+        // Lo que hubiera sin guardar pasa a ser del piso: el común queda como estaba.
+        var (codigo, idioma, asunto, cuerpo) = (_seleccionado.Numero, _idioma.Codigo, _asunto.Trim(), Normal(_cuerpo));
+        try
+        {
+            await servicio.GuardarTextoPisoAsync(_c.IdSociedad, piso.IdActivo, codigo, idioma, asunto, cuerpo, _c.Operador);
+            _estado = await servicio.LeerAsync(_c.IdSociedad);
+            Error = null;
+            _c.Avisar($"{piso.Nombre} tiene ahora su propio texto de «{TituloMensaje}» en {_idioma.Nombre.ToLower(Formatos.Cultura)}. El texto común no ha cambiado.");
+        }
+        catch (Exception ex)
+        {
+            Error = "No he podido crear el texto propio: " + TextoError(ex);
+            return;
+        }
+        CargarTexto();
+    }
+
+    private async Task TextoComunAsync()
+    {
+        if (Servicio is not { } servicio || _piso is not { } piso || !_propio) return;
+        if (!_c.Confirmar($"Volver al texto común en {piso.Nombre}",
+                $"Se borra el texto propio de {piso.Nombre} para «{TituloMensaje}» en {_idioma.Nombre.ToLower(Formatos.Cultura)} y el piso vuelve a usar el texto común. No se puede deshacer.",
+                "Borrar el texto propio")) return;
+        try
+        {
+            await servicio.GuardarTextoPisoAsync(_c.IdSociedad, piso.IdActivo, _seleccionado.Numero, _idioma.Codigo, "", "", _c.Operador);
+            _estado = await servicio.LeerAsync(_c.IdSociedad);
+            Error = null;
+            _c.Avisar($"{piso.Nombre} vuelve a usar el texto común de «{TituloMensaje}».");
+        }
+        catch (Exception ex)
+        {
+            Error = "No he podido borrar el texto propio: " + TextoError(ex);
+            return;
+        }
+        CargarTexto();
+    }
 
     private ServicioMensajesHuespedes? Servicio => _c.Servicio();
     public bool PuedeEditar => Servicio is not null && _c.PuedeEditar();
@@ -230,7 +294,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
             _piso = value;
             Avisar();
             CargarDatosPiso();
-            Refrescar();
+            CargarTexto();
         }
     }
 
@@ -354,8 +418,8 @@ public sealed class MensajesHuespedesVM : ModeloVista
     private IReadOnlyDictionary<string, string> DatosDelPiso => _piso is null ? new Dictionary<string, string>() : _estado.Datos(_piso.IdActivo);
 
     public VistaPreviaMensaje VistaPrevia => new(_cuerpo, DatosDelPiso);
-    public VistaPreviaMensaje VistaPreviaBase => new(_estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol)?.Cuerpo ?? "", DatosDelPiso);
-    public string AsuntoBase => _estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol)?.Asunto ?? "";
+    public VistaPreviaMensaje VistaPreviaBase => new(_estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol, _piso?.IdActivo)?.Cuerpo ?? "", DatosDelPiso);
+    public string AsuntoBase => _estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol, _piso?.IdActivo)?.Asunto ?? "";
 
     /// <summary>Lo que falta para poder pegar el mensaje: datos del piso sin rellenar o marcas «{…}» que no son ningún dato.</summary>
     public string? MotivoNoPegar
@@ -387,7 +451,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
         get
         {
             if (!DeAvaibook) return "";
-            var cambio = _estado.Texto(_seleccionado.Numero, _idioma.Codigo)?.FechaCambio;
+            var cambio = _estado.Texto(_seleccionado.Numero, _idioma.Codigo, _piso?.IdActivo)?.FechaCambio;
             var partes = new List<string>();
             if (Pegado is { } p) partes.Add($"Pegado el {Formatos.Fecha(p.FechaPegado)}");
             if (Cambiado) partes.Add("texto sin guardar");
@@ -398,6 +462,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
     }
 
     public string AyudaGuardar => !PuedeEditar ? "Tu grupo no puede cambiar las ventas por facturar"
+        : DeAvaibook && Cambiado ? (_propio ? $"Guarda el asunto y el cuerpo solo para {_piso?.Nombre}, en este idioma" : "Guarda el asunto y el cuerpo en este idioma para todos los pisos que usan el texto común")
         : DeProConta ? (AvisoProConta ?? (Cambiado ? "Guarda el texto: es el que enviará el programa a partir de ahora" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje o de pestaña"))
         : Cambiado ? "Guarda el asunto y el cuerpo de este mensaje en este idioma" : "No hay cambios que guardar; el texto también se guarda solo al cambiar de mensaje, de idioma o de pestaña";
     public string AyudaCopiarAsunto => HayTexto ? "Copia el asunto para pegarlo en «Asunto del email» de la plantilla de Avaibook" : "Aún no hay texto en este idioma";
@@ -455,7 +520,11 @@ public sealed class MensajesHuespedesVM : ModeloVista
 
     private void CargarTexto()
     {
-        var t = DeAvaibook ? _estado.Texto(_seleccionado.Numero, _idioma.Codigo) : null;
+        var t = DeAvaibook ? _estado.Texto(_seleccionado.Numero, _idioma.Codigo, _piso?.IdActivo) : null;
+        // Propio si el piso tiene su versión en este idioma; un idioma aún sin traducir nace propio si el español del piso lo es, para no pisar el común.
+        _propio = DeAvaibook && _piso is { } p && (_estado.TextoPropio(_seleccionado.Numero, p.IdActivo, _idioma.Codigo) is not null
+            || (t is null && _estado.TextoPropio(_seleccionado.Numero, p.IdActivo, CatalogoMensajesHuespedes.Espanol) is not null));
+        Avisar(nameof(Propio), nameof(Comun), nameof(OrigenTexto), nameof(TonoOrigen), nameof(AyudaOrigen), nameof(AyudaTextoPropio), nameof(AyudaTextoComun));
         _asunto = _asuntoGuardado = (t?.Asunto ?? "").Trim();
         _cuerpo = _cuerpoGuardado = Normal(t?.Cuerpo);
         _textoProConta = _textoProContaGuardado = DeProConta ? _estado.TextoProConta(_seleccionado.Numero) ?? DefectoProConta : "";
@@ -555,10 +624,12 @@ public sealed class MensajesHuespedesVM : ModeloVista
         if (Servicio is not { } servicio || !Cambiado) return true;
         if (DeProConta) return await GuardarProContaAsync(servicio);
         var (codigo, idioma, asunto, cuerpo) = (_seleccionado.Numero, _idioma.Codigo, _asunto.Trim(), Normal(_cuerpo));
+        var (propio, piso) = (_propio, _piso);
         // El texto de fábrica sin tocar no se guarda: así un cambio futuro del de fábrica no queda tapado.
         try
         {
-            await servicio.GuardarTextoAsync(_c.IdSociedad, codigo, idioma, asunto, cuerpo, _c.Operador);
+            if (propio && piso is not null) await servicio.GuardarTextoPisoAsync(_c.IdSociedad, piso.IdActivo, codigo, idioma, asunto, cuerpo, _c.Operador);
+            else await servicio.GuardarTextoAsync(_c.IdSociedad, codigo, idioma, asunto, cuerpo, _c.Operador);
             _estado = await servicio.LeerAsync(_c.IdSociedad);
             Error = null;
         }
@@ -567,7 +638,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
             Error = "No he podido guardar el texto: " + TextoError(ex);
             return false;
         }
-        if (_seleccionado.Numero == codigo && _idioma.Codigo == idioma && _asunto.Trim() == asunto && Normal(_cuerpo) == cuerpo)
+        if (_seleccionado.Numero == codigo && _idioma.Codigo == idioma && _piso == piso && _propio == propio && _asunto.Trim() == asunto && Normal(_cuerpo) == cuerpo)
         {
             _asuntoGuardado = asunto;
             _cuerpoGuardado = cuerpo;
@@ -647,7 +718,7 @@ public sealed class MensajesHuespedesVM : ModeloVista
 
     private void EmpezarDesdeEspanol()
     {
-        if (_estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol) is not { } t) return;
+        if (_estado.Texto(_seleccionado.Numero, CatalogoMensajesHuespedes.Espanol, _piso?.IdActivo) is not { } t) return;
         Asunto = t.Asunto;
         Cuerpo = Normal(t.Cuerpo);
     }
