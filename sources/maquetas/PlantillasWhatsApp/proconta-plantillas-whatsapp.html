@@ -118,11 +118,11 @@ table{border-collapse:collapse;width:100%}
 .leyenda{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);align-items:center}
 .leyenda span{display:inline-flex;gap:5px;align-items:center}
 .btn[disabled]{opacity:.5;cursor:default}
-.ed2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.ed2{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:stretch}
 @media (max-width:1250px){.ed2{grid-template-columns:1fr}}
 textarea.cuerpoE{width:100%;min-height:150px;border:0;padding:10px 12px;background:var(--card);font-size:13.5px;line-height:1.55;resize:vertical;display:block}
 .ej input{width:100%;border:1px solid var(--inb);border-radius:5px;padding:2px 6px;background:var(--inbg);font-size:12.5px}
-.wa{background:#EFE7DD;border-radius:10px;padding:14px 12px 18px;border:1px solid var(--ln3)}
+.wa{background:#EFE7DD;border-radius:10px;padding:14px 12px 18px;border:1px solid var(--ln3);min-height:100%}
 .wa .cab{font-size:12px;color:#54656F;text-align:center;margin-bottom:10px}
 .wa .cab span{background:#FFFFFFCC;border-radius:6px;padding:2px 8px}
 .burb{background:#FFFFFF;border-radius:0 8px 8px 8px;padding:6px 9px 4px;max-width:92%;box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:13.5px;line-height:1.45;color:#111B21;white-space:pre-wrap;position:relative}
@@ -138,7 +138,7 @@ textarea.cuerpoE{width:100%;min-height:150px;border:0;padding:10px 12px;backgrou
 </style>
 </head>
 <body>
-<div class="demo pad"><b>MAQUETA</b><span>Pestaña «Plantillas» de la ficha de WhatsApp · datos y estados ficticios · pulsa una celda de la matriz, cambia el texto o crea una plantilla nueva; los botones de copiar funcionan</span><span class="ver">v2 · 2026-12-31</span></div>
+<div class="demo pad"><b>MAQUETA</b><span>Pestaña «Plantillas» de la ficha de WhatsApp · datos y estados ficticios · pulsa una celda de la matriz, cambia el texto o crea una plantilla nueva; los botones de copiar funcionan</span><span class="ver">v3 · 2026-12-31</span></div>
 <div class="top pad"><span class="logo">ProContaVF</span><span class="ctx">Sociedad de ejemplo, S.L.</span><span class="ctx">Ejercicio 2026</span><span class="op">Operador</span></div>
 <div class="dtabs pad"><span>Inicio</span><span class="on">Parámetros y tablas</span><span>Correo</span></div>
 
@@ -181,7 +181,7 @@ textarea.cuerpoE{width:100%;min-height:150px;border:0;padding:10px 12px;backgrou
   <div class="card">
     <div class="pad" style="padding-block:10px"><h2>Cómo elige el idioma el programa</h2></div>
     <div class="reglas" id="reglas"></div>
-    <div class="pad lbl" style="padding-bottom:12px">Primero el idioma del huésped que da Avaibook (si lo trae); si no, el prefijo del móvil. Si la plantilla no está aprobada en ese idioma, se envía en inglés y, si tampoco, en español. Los avisos internos (a Marta, cierres, cerraduras) van siempre en español y los de inquilinos en español o inglés.</div>
+    <div class="pad lbl" style="padding-bottom:12px">Por el prefijo del móvil (Avaibook no da el idioma del huésped). Si la plantilla no está aprobada en ese idioma, se envía en inglés y, si tampoco, en español. Los avisos internos (a Marta, cierres, cerraduras) van siempre en español y los de inquilinos en español o inglés.</div>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -247,7 +247,7 @@ P.push({g:'Plantillas propias (envío manual)', n:'recordatorio_pago', propia:tr
   est:{es:'ok',en:'gr',fr:'na',de:'na',it:'na'}, t:{es:'Buenos días, {{1}}, te recuerdo que tenemos pendiente el recibo de la factura {{2}} por {{3}}. Cuando puedas, dime si lo pasamos de nuevo o si prefieres transferencia. Gracias, {{4}}.', en:'Good morning, {{1}}, just a reminder that the payment for invoice {{2}} for {{3}} is still pending. Please let me know whether we should collect it again or you would rather pay by transfer. Thank you, {{4}}.'}});
 P.forEach(p => { p.base = {...p.t}; p.mod = {}; });
 
-const REGLAS = [['Idioma del huésped en Avaibook','El que diga la reserva, si lo trae'],['+34','Español'],['+44, +1, +353, +61','Inglés'],['+33, +32 fr, +41 fr','Francés'],['+49, +43, +41 de','Alemán'],['+39','Italiano'],['Resto de prefijos','Inglés']];
+const REGLAS = [['+34','Español'],['+44, +1, +353, +61','Inglés'],['+33, +32 fr, +41 fr','Francés'],['+49, +43, +41 de','Alemán'],['+39','Italiano'],['Resto de prefijos','Inglés']];
 
 let sel = {i:0, l:'es'}, filtro = 'todas';
 const celda = (p,l) => p.est[l] || 'na';
