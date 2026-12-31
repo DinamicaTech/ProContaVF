@@ -1,4 +1,4 @@
-namespace ProConta.WhatsApp;
+﻿namespace ProConta.WhatsApp;
 
 /// <summary>Un hueco {{n}} de una plantilla: qué pone el programa y el ejemplo que pide Meta para revisarla.</summary>
 public sealed record HuecoCatalogo(string Descripcion, string Ejemplo);
@@ -17,7 +17,7 @@ public sealed record PlantillaCatalogo(string Nombre, string Grupo, string Uso, 
 /// <summary>
 /// Las plantillas de WhatsApp de los procesos del programa, con sus textos base. Los textos en español e inglés son los acordados con el propietario
 /// en cada entrega (docs/integraciones/whatsapp.md); los de alemán, francés e italiano y los de los cierres de reservas son propuestas que el
-/// propietario revisa en Integraciones › «WhatsApp · Plantillas» antes de crearlas en Meta (2026-12-31 10:22).
+/// propietario revisa en Integraciones › WhatsApp › pestaña «Plantillas» antes de crearlas en Meta (2026-12-31 10:22).
 /// </summary>
 public static class CatalogoPlantillasWhatsApp
 {

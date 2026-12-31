@@ -1,4 +1,4 @@
-using ProConta.Nucleo.Contexto;
+﻿using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.Mantenimiento;
@@ -154,6 +154,12 @@ public static class OrganizacionParametros
             // «Nuki · Avisos por WhatsApp» deja de ser una entrada y pasa a pestaña de esta ficha (propietario 2026-12-31).
             TituloPestanaPrincipal = "Conexión y cerraduras",
             Pestanas = [new("tercerosnukiwhatsapp", "Avisos por WhatsApp", "Quién recibe por WhatsApp los avisos de Nuki y del cierre de reservas y quién puede mandar comandos, por su primer móvil activo.") { Tabla = true }],
+        },
+        // «WhatsApp · Plantillas» deja de ser una entrada y pasa a pestaña de la ficha de WhatsApp (propietario 2026-12-31 12:45).
+        new("conexionwhatsapp", "Integraciones", "WhatsApp")
+        {
+            TituloPestanaPrincipal = "Conexión",
+            Pestanas = [new("plantillaswhatsapp", "Plantillas", "Las plantillas que WhatsApp exige para escribir primero a un cliente: sus textos por idioma, su estado en Meta y las propias para enviar a mano.")],
         },
         new("conexionaws", "Integraciones", "AWS"),
         new("conexioncotizaciones", "Integraciones", "Cotizaciones · EODHD"),

@@ -1,4 +1,4 @@
-using ProConta.Compras.Mantenimiento;
+﻿using ProConta.Compras.Mantenimiento;
 using ProConta.Mantenimiento;
 using ProConta.Nucleo.Resultados;
 
@@ -85,6 +85,20 @@ public sealed class NavegacionMantenimientoTests
         Assert.DoesNotContain("tercerosnukiwhatsapp", entradas);
         Assert.Equal("conexionavaibook", s.PadreDe(s.Proveedor("mensajeshuespedes")!)!.Clave);
         Assert.Equal("mensajeshuespedes", Assert.Single(s.PestanasDe(s.Proveedor("conexionavaibook")!)).Pestana.Clave);
+    }
+
+    // «WhatsApp · Plantillas» pasa a pestaña «Plantillas» de la ficha de WhatsApp (propietario 2026-12-31 12:45).
+    [Fact]
+    public void Las_plantillas_de_WhatsApp_son_una_pestana_de_su_ficha()
+    {
+        var s = Servicio(new ProveedorFalso("conexionwhatsapp", "Integraciones"), new ProveedorFalso("plantillaswhatsapp", "Integraciones"));
+        var entradas = Claves(s, "Integraciones");
+        Assert.Contains("conexionwhatsapp", entradas);
+        Assert.DoesNotContain("plantillaswhatsapp", entradas);
+        var p = Assert.Single(s.PestanasDe(s.Proveedor("conexionwhatsapp")!));
+        Assert.Equal(("plantillaswhatsapp", "Plantillas", false), (p.Pestana.Clave, p.Pestana.Titulo, p.Pestana.Tabla));
+        Assert.Equal("Conexión", OrganizacionParametros.Sitio("conexionwhatsapp")!.TituloPestanaPrincipal);
+        Assert.Empty(s.HijasDe(s.Proveedor("conexionwhatsapp")!));
     }
 
     [Fact]

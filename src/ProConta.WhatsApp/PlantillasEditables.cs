@@ -32,7 +32,7 @@ public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnl
 }
 
 /// <summary>
-/// Una fila de la pestaña «WhatsApp · Plantillas» (integraciones/whatsapp E7a): una plantilla del programa o una propia, con sus idiomas, sus huecos
+/// Una fila de la pestaña «Plantillas» de la ficha de WhatsApp (integraciones/whatsapp E7a): una plantilla del programa o una propia, con sus idiomas, sus huecos
 /// y el texto de cada idioma.
 /// </summary>
 public sealed record FilaPlantillaWhatsApp(string Nombre, string Grupo, string Uso, string Desde, bool CabeceraDocumento, bool Propia, bool Propuesta,
