@@ -20,6 +20,21 @@ public sealed record TablaHija(string Clave, string Titulo, string? CampoPadre, 
     public bool Vincular { get; init; }
 }
 
+/// <summary>
+/// Mantenimiento que se ve como una pestaña más de la ficha de otro, en vez de tener entrada propia en la navegación (propietario 2026-12-31:
+/// «una pestaña dentro de la pantalla de configuración de Avaibook para no sobrecargar con más submenús»). Hay dos clases: el que tiene vista
+/// propia (un editor completo, con sus cambios y su guardar: su vista ocupa la pestaña entera) y, con <see cref="Tabla"/>, la tabla que se
+/// escribe en la propia tabla y se guarda con el «Guardar» de la ficha, como una tabla hija pero en su pestaña.
+/// </summary>
+/// <param name="Clave">Clave del mantenimiento.</param>
+/// <param name="Titulo">Rótulo de la pestaña.</param>
+/// <param name="Ayuda">Una frase para la ayuda de la pestaña (y, en una tabla, bajo su título).</param>
+public sealed record PestanaFicha(string Clave, string Titulo, string Ayuda)
+{
+    /// <summary>Es una tabla editable (mantenimiento 1:N sin vista propia), no un editor con vista propia.</summary>
+    public bool Tabla { get; init; }
+}
+
 /// <summary>Sitio de un mantenimiento en la navegación de Parámetros y tablas y su patrón de edición.</summary>
 /// <param name="Clave">Clave del mantenimiento.</param>
 /// <param name="Area">Área plegable en la que sale.</param>
@@ -28,6 +43,12 @@ public sealed record TablaHija(string Clave, string Titulo, string? CampoPadre, 
 public sealed record SitioMantenimiento(string Clave, string Area, string? Titulo = null, bool EnTabla = false)
 {
     public IReadOnlyList<TablaHija> Hijas { get; init; } = [];
+
+    /// <summary>Mantenimientos con vista propia que se ven como pestañas de esta ficha, después de la suya.</summary>
+    public IReadOnlyList<PestanaFicha> Pestanas { get; init; } = [];
+
+    /// <summary>Rótulo de la pestaña con la ficha de siempre, cuando hay <see cref="Pestanas"/>.</summary>
+    public string TituloPestanaPrincipal { get; init; } = "Datos";
 }
 
 /// <summary>
@@ -122,11 +143,17 @@ public static class OrganizacionParametros
         new("conexionavaibook", "Integraciones", "Avaibook")
         {
             Hijas = [new("alojamientosavaibook", "Alojamientos", null, "Cada alojamiento de Avaibook con el activo de la empresa al que corresponden sus reservas.")],
+            // Mensajes a huéspedes (facturacion/reservas/mensajes-a-huespedes 2026-12-31): es parametrización, no uso diario; pestaña de esta ficha.
+            TituloPestanaPrincipal = "Conexión y alojamientos",
+            Pestanas = [new("mensajeshuespedes", "Mensajes a huéspedes", "Los mensajes que recibe el huésped: los de Avaibook se escriben aquí y se pegan en sus plantillas; los de ProContaVF se cambian aquí.")],
         },
         // Nuki (integraciones/nuki): token y horas del código, con las cerraduras de cada piso dentro.
         new("conexionnuki", "Integraciones", "Nuki")
         {
             Hijas = [new("cerradurasnuki", "Cerraduras", null, "Cada cerradura de la cuenta de Nuki con el piso donde está: sus reservas reciben el código en ella.")],
+            // «Nuki · Avisos por WhatsApp» deja de ser una entrada y pasa a pestaña de esta ficha (propietario 2026-12-31).
+            TituloPestanaPrincipal = "Conexión y cerraduras",
+            Pestanas = [new("tercerosnukiwhatsapp", "Avisos por WhatsApp", "Quién recibe por WhatsApp los avisos de Nuki y del cierre de reservas y quién puede mandar comandos, por su primer móvil activo.") { Tabla = true }],
         },
         new("conexionaws", "Integraciones", "AWS"),
         new("conexioncotizaciones", "Integraciones", "Cotizaciones · EODHD"),

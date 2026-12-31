@@ -305,7 +305,7 @@ public sealed class ModuloFacturacion
     public Action<string>? AbrirParametros { get; set; }
 
     internal ServiciosFacturacion Servicios => _s;
-    internal IDialogosFacturacion Dialogos => _dialogos;
+    public IDialogosFacturacion Dialogos => _dialogos;
     internal void Avisar(string texto) => _anfitrion.Avisar(texto);
 
     /// <summary>Abre (o activa) la pestaña Facturas.</summary>

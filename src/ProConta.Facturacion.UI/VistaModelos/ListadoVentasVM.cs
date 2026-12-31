@@ -159,15 +159,6 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
         Calendario = new CalendarioVentasVM(this, _s.Trabajo.Ejercicio);
         Planning = new PlanningVentasVM(this, _s.Trabajo.Ejercicio);
         Cerraduras = new CerradurasVentasVM(this);
-        Mensajes = new MensajesHuespedesVM(new ContextoMensajesHuespedes(() => _modulo.MensajesHuespedes, () => _puedeEditar, _s.Trabajo.IdSociedad,
-            () => _alojamientos.Where(a => a.Activo && a.IdActivo is not null).Select(a => a.IdActivo!.Value).Distinct()
-                .Select(id => new PisoMensajeVM(id, _activos.FirstOrDefault(a => a.IdActivo == id)?.Nombre ?? $"Activo {id}")).ToList(),
-            _s.Actor.Nombre, AvisarEstado, t => _modulo.Dialogos.CopiarTexto(t), d => _modulo.Dialogos.AbrirWeb(d),
-            (titulo, mensaje, pasos) => _modulo.Dialogos.Preguntar(titulo, mensaje, pasos, AvisoErrores.Entendido))
-        {
-            Confirmar = (titulo, mensaje, accion) => _modulo.Dialogos.Preguntar(titulo, mensaje, null,
-                new OpcionMensaje("Cancelar", "Lo deja como está", Cancelar: true), new OpcionMensaje(accion, mensaje, Principal: true)) == 1,
-        });
     }
 
     // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------
@@ -181,16 +172,10 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     /// <summary>Pestaña «Cerraduras» (integraciones/nuki/gestion-cerraduras): las cerraduras Nuki, sus códigos y su registro. Solo se ve con Nuki.</summary>
     public CerradurasVentasVM Cerraduras { get; }
 
-    /// <summary>Pestaña «Mensajes» (facturacion/reservas/mensajes-a-huespedes): los mensajes que recibe el huésped y lo pegado en las plantillas de Avaibook.</summary>
-    public MensajesHuespedesVM Mensajes { get; }
-
-    /// <summary>Número de la pestaña «Mensajes».</summary>
-    public const int PestanaMensajes = 4;
-
     /// <summary>Número de la pestaña «Cerraduras».</summary>
     public const int PestanaCerraduras = 3;
 
-    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning»; 3, «Cerraduras»; 4, «Mensajes».</summary>
+    /// <summary>Pestaña interior elegida: 0, «Listado»; 1, «Calendario»; 2, «Planning»; 3, «Cerraduras».</summary>
     public int Pestana
     {
         get => _pestana;
@@ -209,12 +194,6 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
                 Cerraduras.AlMostrar();
             }
             else Cerraduras.AlOcultar();
-            if (EnMensajes)
-            {
-                SeleccionarDesdeCalendario(null);
-                _ = Mensajes.AlMostrar();
-            }
-            else Mensajes.AlOcultar();
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -222,10 +201,9 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     internal bool EnCalendario => _pestana == 1;
     internal bool EnPlanning => _pestana == 2;
     internal bool EnCerraduras => _pestana == PestanaCerraduras;
-    internal bool EnMensajes => _pestana == PestanaMensajes;
 
     /// <summary>En «Calendario» o «Planning»: las acciones del menú contextual van sobre la reserva elegida allí.</summary>
-    internal bool EnVistaReservas => EnCalendario || EnPlanning || EnCerraduras || EnMensajes;
+    internal bool EnVistaReservas => EnCalendario || EnPlanning || EnCerraduras;
 
     // ---------- tasas pagadas en la web (planilla-de-reservas/planning) ----------
 
@@ -377,7 +355,6 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
     public void Descartar() => CancelarFicha();
     public void AlCerrar()
     {
-        Mensajes.AlOcultar();
         _modulo.VentasCerrado();
     }
 

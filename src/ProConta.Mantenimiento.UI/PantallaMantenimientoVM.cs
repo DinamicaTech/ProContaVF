@@ -311,6 +311,9 @@ public sealed class CampoEdicionVM : ModeloVista, INotifyDataErrorInfo
     }
 }
 
+/// <summary>Rótulo de una pestaña de la ficha (la suya o la de un mantenimiento con vista propia).</summary>
+public sealed record PestanaFichaVM(string Titulo, string Ayuda);
+
 /// <summary>
 /// Pantalla genérica de mantenimiento (plataforma/mantenimiento, prototipo validado el 31/10): navegación por
 /// categorías, búsqueda (Ctrl+F), lista y editor con divisor, editores por tipo, Guardar y Descartar, solo lectura por
@@ -444,7 +447,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
 
     public IReadOnlyList<string> DescribirCambios()
     {
-        if (_editorPropio is { TieneCambios: true } ep && _proveedor is not null) return ep.DescribirCambios().Select(c => $"{TituloProveedor}: {c}").ToList();
+        if (EditorActivo is { TieneCambios: true } ep && _proveedor is not null) return ep.DescribirCambios().Select(c => $"{TituloProveedor}: {c}").ToList();
         if (!TieneCambios || _proveedor is null) return [];
         var r = new List<string>();
         if (_edicion is not null && TieneCambiosFicha) r.Add($"{TituloProveedor}: {_proveedor.TituloRegistro(_edicion)} ({CamposCambiados().Count} cambios)");
@@ -461,6 +464,91 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     /// <summary>Vista del proveedor con vista propia, que ocupa el sitio de la lista y el editor.</summary>
     public object? VistaPropia => _editorPropio?.Vista;
     public bool HayVistaPropia => _editorPropio is not null;
+
+    // ---------- pestañas de la ficha con vista propia (propietario 2026-12-31) ----------
+    private readonly Dictionary<IProveedorMantenimiento, IEditorMantenimiento> _editoresPestana = [];
+    private IReadOnlyList<(PestanaFicha Pestana, IProveedorMantenimiento Proveedor)> _pestanasFicha = [];
+    private int _pestanaFicha;
+    private object? _vistaPestana;
+
+    /// <summary>Rótulos de las pestañas de la ficha: la suya de siempre y las de los mantenimientos con vista propia que se ven en ella. Vacío si no tiene.</summary>
+    public ObservableCollection<PestanaFichaVM> PestanasFicha { get; } = [];
+    public bool HayPestanasFicha => PestanasFicha.Count > 0;
+
+    /// <summary>Pestaña elegida: 0, la ficha de siempre; las demás, la vista propia o la tabla de su mantenimiento.</summary>
+    public int PestanaFicha
+    {
+        get => _pestanaFicha;
+        set
+        {
+            if (value == _pestanaFicha || value < 0 || value > _pestanasFicha.Count) return;
+            _ = CambiarPestanaFichaAsync(value);
+        }
+    }
+
+    /// <summary>En una pestaña con vista propia: su vista ocupa el sitio de la lista, la ficha y el pie, y sus cambios son los de la pantalla.</summary>
+    public bool EnPestanaPropia => _editorPestana is not null;
+    public object? VistaPestana => _editorPestana?.Vista;
+
+    /// <summary>Clave de la tabla de la pestaña elegida, si la pestaña es una tabla; null en la ficha de siempre y en las de vista propia.</summary>
+    public string? TablaDePestana => _pestanaFicha > 0 && _pestanasFicha[_pestanaFicha - 1].Pestana is { Tabla: true } p ? p.Clave : null;
+
+    /// <summary>Si la tabla hija se pinta en una pestaña propia y no en la ficha de siempre.</summary>
+    public bool EsTablaDePestana(TablaEditableVM tabla) => _pestanasFicha.Any(x => x.Pestana.Tabla && x.Pestana.Clave == tabla.Proveedor.Clave);
+
+    private IEditorMantenimiento? _editorPestana;
+
+    /// <summary>El editor con vista propia que manda ahora: el de la pestaña elegida o el del propio mantenimiento.</summary>
+    private IEditorMantenimiento? EditorActivo => _editorPestana ?? _editorPropio;
+
+    private void PrepararPestanasFicha(IProveedorMantenimiento proveedor)
+    {
+        _pestanasFicha = _servicio.PestanasDe(proveedor);
+        PestanasFicha.Clear();
+        if (_pestanasFicha.Count > 0)
+        {
+            PestanasFicha.Add(new(OrganizacionParametros.Sitio(proveedor.Clave)?.TituloPestanaPrincipal ?? "Datos", "Los datos de esta ficha"));
+            foreach (var (p, _) in _pestanasFicha) PestanasFicha.Add(new(p.Titulo, p.Ayuda));
+        }
+        _pestanaFicha = 0;
+        _editorPestana = null;
+        Avisar(nameof(HayPestanasFicha), nameof(PestanaFicha), nameof(EnPestanaPropia), nameof(VistaPestana), nameof(TablaDePestana), nameof(TieneCambios), nameof(TextoCambios));
+    }
+
+    private async Task CambiarPestanaFichaAsync(int indice)
+    {
+        var proveedor = _proveedor;
+        var destino = indice > 0 ? _pestanasFicha[indice - 1] : default;
+        // De una vista propia a otra pestaña (o al revés) no se arrastran cambios: se guardan o se descartan antes. Entre la ficha y sus tablas no
+        // hace falta, porque se guardan juntas.
+        var conVista = destino.Proveedor as IProveedorConVistaPropia;
+        if ((conVista is not null || _editorPestana is not null) && !await ResolverCambiosAsync($"Abrir {(indice > 0 ? destino.Pestana.Titulo : PestanasFicha[0].Titulo)}"))
+        {
+            Avisar(nameof(PestanaFicha));
+            return;
+        }
+        if (proveedor != _proveedor) return;
+        IEditorMantenimiento? editor = null;
+        if (conVista is not null && !_editoresPestana.TryGetValue(destino.Proveedor, out editor))
+        {
+            _editoresPestana[destino.Proveedor] = editor = conVista.CrearEditor(_contexto, _avisar, _preguntar);
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IEditorMantenimiento.TieneCambios)) { Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Ayuda)); CommandManager.InvalidateRequerySuggested(); }
+            };
+        }
+        _pestanaFicha = indice;
+        _editorPestana = editor;
+        Avisar(nameof(PestanaFicha), nameof(EnPestanaPropia), nameof(VistaPestana), nameof(TablaDePestana), nameof(TieneCambios), nameof(TextoCambios));
+        if (editor is null) return;
+        try { await editor.CargarAsync(SoloLectura); }
+        catch (Exception ex) when (ex is Datos.Persistencia.ExcepcionDatos or InvalidOperationException)
+        {
+            _avisar(Datos.Persistencia.ErrorDeExcepcion.Texto(ex, $"No he podido leer «{destino.Pestana.Titulo}».",
+                "Es posible que la base de datos no esté disponible (red o disco) o que otro programa la tenga bloqueada.", "Vuelve a abrir la pestaña; si sigue, cierra y abre el programa."));
+        }
+        Avisar(nameof(TieneCambios), nameof(TextoCambios));
+    }
 
     private async Task<bool> CargarVistaPropiaAsync(IProveedorMantenimiento proveedor)
     {
@@ -659,7 +747,9 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     private async Task CargarAsync(IProveedorMantenimiento proveedor, object? claveActiva)
     {
         if (proveedor != _proveedor) _pestana = 0;
+        var otro = proveedor != _proveedor;
         _proveedor = proveedor;
+        if (otro) PrepararPestanasFicha(proveedor);
         _entrada = Navegacion.FirstOrDefault(e => e.Proveedor == proveedor);
         Estado = EstadoVista.Cargando;
         TablaPrincipal = null;
@@ -945,13 +1035,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     /// <summary>Cambios en los campos de la ficha (un registro nuevo siempre los tiene).</summary>
     private bool TieneCambiosFicha => _edicion is not null && (_edicion.EsNuevo || CamposCambiados().Count > 0);
 
-    public bool TieneCambios => _editorPropio?.TieneCambios ?? (TieneCambiosFicha || TablasEnEdicion.Any(t => t.TieneCambios));
+    public bool TieneCambios => EditorActivo?.TieneCambios ?? (TieneCambiosFicha || TablasEnEdicion.Any(t => t.TieneCambios));
 
     public string TextoCambios
     {
         get
         {
-            if (_editorPropio is { } ep) return ep.TextoCambios;
+            if (EditorActivo is { } ep) return ep.TextoCambios;
             if (!TieneCambios)
                 return _proveedor is not null && _original is { EsNuevo: false } o && _editorPropio is null && _proveedor.TextoPie(o) is { Length: > 0 } pie
                     ? $"Sin cambios · {pie}" : "Sin cambios";
@@ -994,7 +1084,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
 
     public async Task<bool> GuardarAsync()
     {
-        if (_editorPropio is { } ep)
+        if (EditorActivo is { } ep)
         {
             if (SoloLectura) return false;
             var ok = await ep.GuardarAsync();
@@ -1138,7 +1228,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
 
     public void Descartar()
     {
-        if (_editorPropio is { } ep) { ep.Descartar(); GuardadoFallido = false; return; }
+        if (EditorActivo is { } ep) { ep.Descartar(); GuardadoFallido = false; return; }
         if (TablaPrincipal is { } tabla) { tabla.Descartar(); _errorGeneral = null; GuardadoFallido = false; AlCambiarTabla(); AlCambiarErroresTabla(); return; }
         if (_edicion is { EsNuevo: true })
         {
@@ -1241,8 +1331,8 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
     private async Task<bool> ResolverCambiosAsync(string queHara)
     {
         if (!TieneCambios || _proveedor is null) return true;
-        var titulo = _editorPropio is not null || TablaPrincipal is not null ? TituloProveedor : TituloRegistro;
-        var detalle = _editorPropio is { } ep ? ep.DescribirCambios().ToList() : [.. (TieneCambiosFicha ? CamposCambiados() : []), .. TablasEnEdicion.SelectMany(t => t.DescribirCambios())];
+        var titulo = EditorActivo is not null || TablaPrincipal is not null ? TituloProveedor : TituloRegistro;
+        var detalle = EditorActivo is { } ep ? ep.DescribirCambios().ToList() : [.. (TieneCambiosFicha ? CamposCambiados() : []), .. TablasEnEdicion.SelectMany(t => t.DescribirCambios())];
         var opcion = _preguntar("Cambios sin guardar", $"«{titulo}» tiene {TextoCambios.ToLowerInvariant()}. ¿Qué hago antes de: {queHara.ToLowerInvariant()}?", detalle,
             [new OpcionMensaje("Guardar", "Guarda los cambios y sigue", Principal: true), new OpcionMensaje("Descartar", "Pierde los cambios y sigue", Peligro: true),
              new OpcionMensaje("Seguir editando", "Vuelve al registro sin hacer nada", Cancelar: true)]);
@@ -1251,7 +1341,7 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
             case 0:
                 return await GuardarAsync();
             case 1:
-                if (_editorPropio is { } epd) epd.Descartar();
+                if (EditorActivo is { } epd) epd.Descartar();
                 else if (TablaPrincipal is { } tabla) tabla.Descartar();
                 else Editar(_original is { EsNuevo: true } ? null : _original);
                 return true;

@@ -42,6 +42,7 @@ public sealed class VistaMantenimiento : UserControl
     private FrameworkElement _cuerpo = null!;
     private FrameworkElement _zonaTabla = null!;
     private FrameworkElement _pie = null!;
+    private StackPanel _pestanasFicha = null!;
     private bool _reconstruirPendiente;
     private ScrollViewer? _desplazamientoFicha;
 
@@ -306,10 +307,24 @@ public sealed class VistaMantenimiento : UserControl
         var propia = new ContentControl { Focusable = false };
         propia.SetBinding(ContentProperty, nameof(_vm.VistaPropia));
         propia.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayVistaPropia)) { Converter = new VisibleSiConverterLocal() });
+        // Pestañas de la ficha (propietario 2026-12-31): la ficha de siempre y, detrás, los mantenimientos con vista propia que se ven en ella.
+        var pestanasFicha = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 4, 12, 0) };
+        AutomationPropertiesNombre(pestanasFicha, "Pestañas de la ficha");
+        _pestanasFicha = pestanasFicha;
+        _vm.PestanasFicha.CollectionChanged += (_, _) => PintarPestanasFicha();
+        var bordePestanas = new Border { BorderBrush = (Brush)FindResource("Pincel.Linea"), BorderThickness = new Thickness(0, 0, 0, 1), Child = pestanasFicha };
+        bordePestanas.SetBinding(VisibilityProperty, new Binding(nameof(_vm.HayPestanasFicha)) { Converter = new VisibleSiConverterLocal() });
+        DockPanel.SetDock(bordePestanas, Dock.Top);
+        raiz.Children.Add(bordePestanas);
+        var propiaPestana = new ContentControl { Focusable = false };
+        propiaPestana.SetBinding(ContentProperty, nameof(_vm.VistaPestana));
+        propiaPestana.SetBinding(VisibilityProperty, new Binding(nameof(_vm.EnPestanaPropia)) { Converter = new VisibleSiConverterLocal() });
+
         var zona = new Grid();
         zona.Children.Add(cuerpo);
         zona.Children.Add(zonaTabla);
         zona.Children.Add(propia);
+        zona.Children.Add(propiaPestana);
         raiz.Children.Add(zona);
         return raiz;
     }
@@ -393,6 +408,29 @@ public sealed class VistaMantenimiento : UserControl
 
     private static DataTemplate Plantilla(Func<object?, FrameworkElement> crear) => PlantillaCodigo.Crear(crear);
 
+    /// <summary>
+    /// Fila de pestañas de la ficha: una tecla por pestaña; la elegida va en negrita y subrayada, tenga o no el foco (una lista dejaba de marcarla al
+    /// cambiar de mantenimiento).
+    /// </summary>
+    private void PintarPestanasFicha()
+    {
+        _pestanasFicha.Children.Clear();
+        for (var i = 0; i < _vm.PestanasFicha.Count; i++)
+        {
+            var (indice, pestana, elegida) = (i, _vm.PestanasFicha[i], i == _vm.PestanaFicha);
+            var rotulo = new TextBlock { Text = pestana.Titulo, FontWeight = elegida ? FontWeights.Bold : FontWeights.Normal, Foreground = (Brush)FindResource(elegida ? "Pincel.Tinta" : "Pincel.Apagado") };
+            var borde = new Border
+            {
+                Child = rotulo, Padding = new Thickness(8, 6, 8, 5), Margin = new Thickness(0, 0, 6, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand, Focusable = true,
+                BorderThickness = new Thickness(0, 0, 0, 3), BorderBrush = elegida ? (Brush)FindResource("Pincel.Marino") : Brushes.Transparent, ToolTip = pestana.Ayuda,
+            };
+            AutomationPropertiesNombre(borde, pestana.Titulo);
+            borde.MouseLeftButtonUp += (_, _) => _vm.PestanaFicha = indice;
+            borde.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { _vm.PestanaFicha = indice; e.Handled = true; } };
+            _pestanasFicha.Children.Add(borde);
+        }
+    }
+
     private void AlCambiar(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -422,6 +460,7 @@ public sealed class VistaMantenimiento : UserControl
                 break;
             case nameof(PantallaMantenimientoVM.EsTablaEditable):
             case nameof(PantallaMantenimientoVM.HayVistaPropia):
+            case nameof(PantallaMantenimientoVM.EnPestanaPropia):
                 ActualizarZonas();
                 break;
             case nameof(PantallaMantenimientoVM.TablaPrincipal):
@@ -432,7 +471,12 @@ public sealed class VistaMantenimiento : UserControl
                 if (_vm.CampoEnfocado is string c) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (_controles.TryGetValue(c, out var ctl)) ctl.Focus(); });
                 break;
             case nameof(PantallaMantenimientoVM.SoloLectura):
+            case nameof(PantallaMantenimientoVM.TablaDePestana):
                 ProgramarReconstruccion();
+                break;
+            case nameof(PantallaMantenimientoVM.PestanaFicha):
+            case nameof(PantallaMantenimientoVM.HayPestanasFicha):
+                PintarPestanasFicha();
                 break;
             case nameof(PantallaMantenimientoVM.CuentasSinAsignar):
                 RefrescarRotulosPestana();
@@ -449,7 +493,7 @@ public sealed class VistaMantenimiento : UserControl
     /// <summary>Qué se ve: la lista con la ficha, la tabla editable o la vista propia; el pie, si hay algo que guardar.</summary>
     private void ActualizarZonas()
     {
-        var propia = _vm.HayVistaPropia;
+        var propia = _vm.HayVistaPropia || _vm.EnPestanaPropia;
         var tabla = !propia && _vm.EsTablaEditable;
         var cuerpoVisible = !propia && !tabla;
         // Una DataGrid que estuvo oculta reparte mal las columnas en estrella al volver (quedaban de 10 px en Tipos de activo): se rehacen.
@@ -598,7 +642,14 @@ public sealed class VistaMantenimiento : UserControl
             pestanas.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedIndexProperty, new Binding(nameof(_vm.Pestana)) { Mode = BindingMode.TwoWay });
             if (pestanas.SelectedIndex < 0) pestanas.SelectedIndex = 0;
         }
-        foreach (var hija in _vm.Hijas) _editor.Children.Add(SeccionHija(hija));
+        // Con pestañas en la ficha: la de siempre lleva el formulario y sus tablas hijas; la de una tabla, solo esa tabla.
+        if (_vm.TablaDePestana is { } clavePestana)
+        {
+            _editor.Children.Clear();
+            foreach (var hija in _vm.Hijas.Where(h => h.Proveedor.Clave == clavePestana)) _editor.Children.Add(SeccionHija(hija));
+        }
+        else
+            foreach (var hija in _vm.Hijas.Where(h => !_vm.EsTablaDePestana(h))) _editor.Children.Add(SeccionHija(hija));
         if (_vm.CampoEnfocado is string enfocar && _controles.TryGetValue(enfocar, out var ctl)) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => ctl.Focus());
     }
 

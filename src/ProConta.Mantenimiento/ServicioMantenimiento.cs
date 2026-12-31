@@ -44,7 +44,14 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
 
     /// <summary>Las tablas hijas que se editan dentro de la ficha del mantenimiento, con su proveedor (solo las que existen).</summary>
     public IReadOnlyList<(TablaHija Hija, IProveedorMantenimiento Proveedor)> HijasDe(IProveedorMantenimiento p) =>
-        (OrganizacionParametros.Sitio(p.Clave)?.Hijas ?? []).Select(h => (h, Proveedor(h.Clave))).Where(x => x.Item2 is not null).Select(x => (x.h, x.Item2!)).ToList();
+        (OrganizacionParametros.Sitio(p.Clave)?.Hijas ?? [])
+            // Las pestañas que son tablas se cargan y se guardan como una hija más; la pantalla las pinta en su pestaña.
+            .Concat((OrganizacionParametros.Sitio(p.Clave)?.Pestanas ?? []).Where(x => x.Tabla).Select(x => new TablaHija(x.Clave, x.Titulo, null, x.Ayuda)))
+            .Select(h => (h, Proveedor(h.Clave))).Where(x => x.Item2 is not null).Select(x => (x.h, x.Item2!)).ToList();
+
+    /// <summary>Los mantenimientos con vista propia que se ven como pestañas de la ficha de este, con su proveedor (solo los que existen).</summary>
+    public IReadOnlyList<(PestanaFicha Pestana, IProveedorMantenimiento Proveedor)> PestanasDe(IProveedorMantenimiento p) =>
+        (OrganizacionParametros.Sitio(p.Clave)?.Pestanas ?? []).Select(x => (x, Proveedor(x.Clave))).Where(x => x.Item2 is not null).Select(x => (x.x, x.Item2!)).ToList();
 
     /// <summary>
     /// Mantenimiento en cuya ficha se ve este (si es una tabla hija o un uno a uno) o desde cuyo campo se llega a él (si solo se llega por
@@ -53,7 +60,7 @@ public sealed class ServicioMantenimiento(IEnumerable<IProveedorMantenimiento> p
     public IProveedorMantenimiento? PadreDe(IProveedorMantenimiento p)
     {
         foreach (var s in OrganizacionParametros.Sitios)
-            if (s.Hijas.Any(h => h.Clave == p.Clave) && Proveedor(s.Clave) is { } padre) return padre;
+            if ((s.Hijas.Any(h => h.Clave == p.Clave) || s.Pestanas.Any(h => h.Clave == p.Clave)) && Proveedor(s.Clave) is { } padre) return padre;
         foreach (var (extra, principal, _) in OrganizacionParametros.UnoAUno)
             if (extra == p.Clave && Proveedor(principal) is ProveedorConComplemento { } fundido) return fundido;
         if (OrganizacionParametros.SoloPorReferencia.Contains(p.Clave))
