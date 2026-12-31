@@ -36,6 +36,8 @@ Gestor documental de cada sociedad: un catálogo único de documentos en la BD (
 - 2026-12-28 20:05 · Derived from facturacion/contratos/generacion/generar-contratos-a-partir-de-pdf: el panel Documentos de una ficha admite un segundo registro (el activo del contrato): junta los documentos de los dos, enseña la columna «De» y vincula a los dos lo que se añade.
 
 - 2026-12-30 18:25 · Vista previa de PDF: la dirección que se da al visor (WebView2) se forma con la ruta ya escapada y las opciones del visor detrás (`RutasDocumentos.UriVistaPdf`). Concatenar «#toolbar=…» a la ruta antes de convertirla lo escapaba como parte del nombre (%23) y el visor decía «No se encuentra el archivo» con cualquier PDF.
+- 2026-12-31 12:20 · Derived from integraciones/whatsapp (E7c): «Enviar por correo…» y «Enviar por WhatsApp…» en el menú de la pantalla Documentos y del panel Documentos de las fichas, siempre activos; solo se envían documentos archivados (en «Por clasificar» el mensaje dice que hay que vincularlo y archivarlo primero). El destinatario sale de la ficha o de los vínculos del documento (terceros y arrendatarios de sus contratos) o del buscador de terceros. Lo hace el contenedor con `ModuloDocumentos.EnviarPorCorreo` y `EnviarPorWhatsApp`; los destinatarios, `DestinatariosDocumentos`.
+
 ## Requirements
 - 2026-10-28 12:28 · From sources/01_ESPECIFICACION_FUNCIONAL.docx § 21 RF-DOC-01..07: tabla base, rutas relativas, vínculos, versiones, almacén
 - 2026-10-28 12:28 · From sources/traspaso-2026-10-03/referencias/Facturacion/docs/contratos/DOC-GESTOR.md: contrato inicial

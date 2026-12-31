@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net;
 using ProConta.Datos.Esquema.Migraciones;
 using ProConta.Nucleo.Seguridad;
@@ -290,6 +290,46 @@ public sealed class ServicioWhatsAppAccessTests : IDisposable
         Assert.True(conversacion.UltimoEnviado);
         Assert.Equal(0, conversacion.NoVistos - 1);
     }
+
+    [Fact]
+    public async Task El_documento_sin_plantilla_solo_sale_dentro_de_las_24_horas_y_queda_en_el_historial()
+    {
+        var (bd, id) = await PrepararAsync();
+        var t = new DateTime(2026, 12, 27, 9, 0, 0);
+        var (servicio, almacen, _) = Servicio(bd, t.AddHours(25));
+        almacen.Ficheros["entrantes/1000001/2026/12/wamid.A.json"] = Entrante("wamid.A", "34600000001", new DateTimeOffset(t).ToUnixTimeSeconds(),
+            "'type':'text','text':{'body':'¿Me mandas la cédula?'}");
+        Assert.True((await servicio.RecogerAsync(Sociedad)).EsCorrecto);
+        var doc = new DocumentoWhatsApp("%PDF-1.4"u8.ToArray(), "cedula.pdf", "«Cédula de habitabilidad»", "Documento", 7, null);
+
+        var meta = new MetaFalsa((p, _) => p.RequestUri!.AbsolutePath.EndsWith("/media")
+            ? (HttpStatusCode.OK, """{"id":"MEDIA1"}""") : (HttpStatusCode.OK, """{"messages":[{"id":"wamid.DOC"}]}"""));
+        ServicioWhatsApp Con(DateTime ahora) => new(bd, new ClienteWhatsApp(new HttpClient(meta)),
+            _ => Task.FromResult<CredencialesAwsWhatsApp?>(new CredencialesAwsWhatsApp("eu-west-1", "clave-de-prueba", "secreto-de-prueba")), (_, _) => almacen, () => ahora);
+
+        var tarde = await Con(t.AddHours(25)).EnviarDocumentoLibreAsync(Sociedad, id, "34600000001", doc, null, "Pruebas");
+        Assert.Equal("WhatsApp.VentanaCerrada", tarde.Errores[0].Codigo);
+        Assert.Empty(meta.Peticiones);
+
+        var r = await Con(t.AddHours(2)).EnviarDocumentoLibreAsync(Sociedad, id, "34600000001", doc, "Aquí la tienes", "Pruebas");
+        Assert.True(r.EsCorrecto, r.Errores.FirstOrDefault()?.Mensaje);
+        var envio = meta.Peticiones.Single(x => x.Peticion.RequestUri!.AbsolutePath.EndsWith("/messages")).Cuerpo!;
+        Assert.Contains("\"type\":\"document\"", envio);
+        Assert.Contains("MEDIA1", envio);
+        Assert.Contains("cedula.pdf", envio);
+        Assert.Contains("Aquí la tienes", System.Text.RegularExpressions.Regex.Unescape(envio));
+        var enviado = Assert.Single((await servicio.MensajesDeTerceroAsync(Sociedad, id)).Where(m => m.Enviado));
+        Assert.Equal("Documento", enviado.Tipo);
+        Assert.Equal(("Documento", (int?)7), (enviado.TipoOrigen, enviado.IdOrigen));
+        Assert.StartsWith("[Documento] cedula.pdf", enviado.Texto);
+    }
+
+    [Theory]
+    [InlineData("cedula.pdf", "application/pdf")]
+    [InlineData("contrato.DOCX", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+    [InlineData("foto.jpg", null)]
+    public void WhatsApp_solo_admite_como_documento_pdf_office_y_texto(string fichero, string? tipo) =>
+        Assert.Equal(tipo, ServicioWhatsApp.TipoDocumentoAdmitido(fichero));
 
     [Fact]
     public async Task Sin_intermediario_se_explica_que_falta()

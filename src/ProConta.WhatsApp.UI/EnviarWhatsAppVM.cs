@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Modelos;
@@ -46,6 +46,11 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     private IReadOnlyList<OpcionPlantilla> _opciones = [];
     private bool _enviando;
     private string? _error;
+    private bool _ventanaAbierta;
+    private string _textoVentana = "";
+    private bool _sinPlantilla;
+    private string _pie = "";
+    private int _comprobacion;
 
     internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int? idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil,
         DocumentoWhatsApp? documento = null)
@@ -61,6 +66,56 @@ public sealed class EnviarWhatsAppVM : ModeloVista
         EnviarCommand = new ComandoDelegado(() => _ = EnviarAsync(), () => PuedeEnviar);
         LeerPlantillasCommand = new ComandoDelegado(() => _ = LeerPlantillasAsync(), () => !_enviando);
         RehacerOpciones();
+    }
+
+    // ---------- documento sin plantilla dentro de las 24 horas (E7c) ----------
+
+    /// <summary>Con documento y la ventana de 24 horas abierta para el móvil elegido: se puede mandar sin plantilla.</summary>
+    public bool PuedeSinPlantilla => HayDocumento && _ventanaAbierta;
+
+    /// <summary>«Puedes escribirle durante 3 h…» o por qué solo vale una plantilla, para el móvil elegido.</summary>
+    public string TextoVentana { get => _textoVentana; private set => Fijar(ref _textoVentana, value); }
+
+    /// <summary>Manda el documento sin plantilla (solo dentro de las 24 horas), con un texto al pie opcional.</summary>
+    public bool SinPlantilla
+    {
+        get => _sinPlantilla && PuedeSinPlantilla;
+        set { if (Fijar(ref _sinPlantilla, value)) { Avisar(nameof(ConPlantilla)); Refrescar(); } }
+    }
+
+    public bool ConPlantilla => !SinPlantilla;
+
+    /// <summary>Texto al pie del documento cuando va sin plantilla.</summary>
+    public string Pie { get => _pie; set { if (Fijar(ref _pie, value ?? "")) Refrescar(); } }
+
+    /// <summary>
+    /// Con documento, ninguna plantilla aprobada lo admite y la ventana de 24 horas está cerrada: por qué no se puede y cómo arreglarlo.
+    /// </summary>
+    public string? AvisoSinPlantillaDocumento => HayDocumento && !_ventanaAbierta && !_opciones.Any(o => o.Enviable)
+        ? "No hay ninguna plantilla aprobada con cabecera «Documento» y han pasado más de 24 h desde el último mensaje de este móvil (o no ha escrito nunca). " +
+          "Crea la plantilla envio_documento en Configuración › Parámetros y tablas › Integraciones › «WhatsApp · Plantillas» y espera a que Meta la apruebe, " +
+          "o pide al cliente que te escriba: durante 24 horas podrás mandarle el documento sin plantilla."
+        : null;
+
+    private async Task ComprobarVentanaAsync()
+    {
+        var vez = ++_comprobacion;
+        var movil = _movil?.Movil;
+        DateTime? ultimo = null;
+        if (HayDocumento && movil is not null)
+        {
+            try { ultimo = await _modulo.Contexto.Servicio.UltimoRecibidoAsync(_modulo.Contexto.IdSociedad, movil); }
+            catch (Exception) { ultimo = null; } // Solo es una ayuda: si no se puede leer, se ofrece la plantilla como siempre.
+        }
+        if (vez != _comprobacion) return;
+        var ahora = DateTime.Now;
+        var antes = _ventanaAbierta;
+        _ventanaAbierta = movil is not null && Ventana24h.Restante(ultimo, ahora) is not null;
+        TextoVentana = HayDocumento && movil is not null ? Ventana24h.Texto(ultimo, ahora) : "";
+        // Al abrirse la ventana se propone sin plantilla: no hace falta tener envio_documento aprobada.
+        if (_ventanaAbierta && !antes) _sinPlantilla = true;
+        Avisar(nameof(PuedeSinPlantilla), nameof(SinPlantilla), nameof(ConPlantilla), nameof(AvisoSinPlantillaDocumento));
+        Refrescar();
     }
 
     /// <summary>El tercero al que se escribe; null si es un móvil sin tercero (desde la pantalla de WhatsApp).</summary>
@@ -101,23 +156,26 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     public ObservableCollection<HuecoVM> Huecos { get; } = [];
     public bool HayHuecos => Huecos.Count > 0;
     public bool HayPlantillas => _opciones.Count > 0;
-    public string? MotivoNoEnviable => PlantillaElegida?.MotivoNoEnviablePara(HayDocumento);
+    public string? MotivoNoEnviable => SinPlantilla ? null : PlantillaElegida?.MotivoNoEnviablePara(HayDocumento);
     public string Categoria => PlantillaElegida is { } p ? $"Categoría {TextoCategoria(p.Categoria)} · {PlantillaWhatsApp.TextoEstado(p.Estado)}" : "";
 
     public string IdiomaSugerido => PlantillaWhatsApp.IdiomaParaMovil(_movil?.Movil) == "es" ? "español" : "inglés";
     public string AyudaIdioma => $"Para este móvil se proponen primero las plantillas en {IdiomaSugerido} (+34, español; otro prefijo, inglés).";
 
     /// <summary>El mensaje tal como lo verá el cliente, con lo escrito en los huecos.</summary>
-    public string VistaPrevia => PlantillaElegida?.Componer(Valores(), Documento?.NombreFichero) ?? "";
+    public string VistaPrevia => SinPlantilla && Documento is { } doc
+        ? $"📄 {doc.NombreFichero}" + (string.IsNullOrWhiteSpace(_pie) ? "" : "\n" + _pie.Trim())
+        : PlantillaElegida?.Componer(Valores(), Documento?.NombreFichero) ?? "";
 
     public string? Error { get => _error; private set { if (Fijar(ref _error, value)) Avisar(nameof(HayError)); } }
     public bool HayError => !string.IsNullOrWhiteSpace(_error);
 
     public bool Enviando { get => _enviando; private set { if (Fijar(ref _enviando, value)) Avisar(nameof(PuedeEnviar)); } }
 
-    public bool PuedeEnviar => !_enviando && _movil is not null && PlantillaElegida is { } p && p.MotivoNoEnviablePara(HayDocumento) is null && p.HuecosVacios(Valores()).Count == 0;
+    public bool PuedeEnviar => !_enviando && _movil is not null && (SinPlantilla ? _pie.Length <= 1024 : PlantillaElegida is { } p && p.MotivoNoEnviablePara(HayDocumento) is null && p.HuecosVacios(Valores()).Count == 0);
 
     public string AyudaEnviar => _movil is null ? "Elige el móvil"
+        : SinPlantilla ? (_pie.Length > 1024 ? $"El texto al pie tiene {_pie.Length} caracteres y WhatsApp admite 1024" : $"Envía {Documento!.NombreFichero} a {_movil.Valor} por WhatsApp, sin plantilla")
         : PlantillaElegida is null ? "Elige una plantilla"
         : MotivoNoEnviable is { } m ? m
         : PlantillaElegida.HuecosVacios(Valores()) is { Count: > 0 } v ? $"Rellena {(v.Count == 1 ? "el hueco" : "los huecos")}: {string.Join(", ", v.Select(h => h.Rotulo))}"
@@ -131,7 +189,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
 
     internal IReadOnlyDictionary<string, string> Valores() => Huecos.ToDictionary(h => h.Hueco.Clave, h => h.Valor, StringComparer.Ordinal);
 
-    private void Refrescar() => Avisar(nameof(VistaPrevia), nameof(PuedeEnviar), nameof(AyudaEnviar));
+    private void Refrescar() => Avisar(nameof(VistaPrevia), nameof(PuedeEnviar), nameof(AyudaEnviar), nameof(MotivoNoEnviable));
 
     private void RehacerOpciones()
     {
@@ -144,8 +202,9 @@ public sealed class EnviarWhatsAppVM : ModeloVista
             .ToList();
         OpcionElegida = (anterior is null ? null : Plantillas.FirstOrDefault(o => o.Plantilla.Nombre == anterior.Nombre && o.Plantilla.EsDelIdioma(idioma)))
             ?? Plantillas.FirstOrDefault(o => o.Enviable && o.DelIdioma) ?? Plantillas.FirstOrDefault(o => o.Enviable);
-        Avisar(nameof(HayPlantillas), nameof(IdiomaSugerido), nameof(AyudaIdioma));
+        Avisar(nameof(HayPlantillas), nameof(IdiomaSugerido), nameof(AyudaIdioma), nameof(AvisoSinPlantillaDocumento));
         Refrescar();
+        _ = ComprobarVentanaAsync();
     }
 
     private async Task LeerPlantillasAsync()
@@ -164,7 +223,23 @@ public sealed class EnviarWhatsAppVM : ModeloVista
 
     internal async Task EnviarAsync()
     {
-        if (!PuedeEnviar || _movil is null || PlantillaElegida is not { } plantilla) return;
+        if (!PuedeEnviar || _movil is null) return;
+        if (SinPlantilla && Documento is { } doc)
+        {
+            Enviando = true;
+            Error = null;
+            try
+            {
+                var l = await _modulo.Contexto.Servicio.EnviarDocumentoLibreAsync(_modulo.Contexto.IdSociedad, IdTercero, _movil.Movil, doc, _pie, _modulo.Contexto.Operador);
+                if (l.EsCorrecto) { Enviado?.Invoke(this, EventArgs.Empty); return; }
+                var apuntadoLibre = l.Errores[0].Codigo is "WhatsApp.ErrorMeta" or "WhatsApp.SinConexion" or "WhatsApp.SinIdMensaje" or "WhatsApp.SinIdFichero";
+                if (apuntadoLibre) await _modulo.RefrescarAsync(IdTercero);
+                _modulo.Dialogos.MostrarErrores("No se ha enviado el WhatsApp", l.Errores, apuntadoLibre ? "Queda apuntado como fallido en la conversación." : null);
+            }
+            finally { Enviando = false; }
+            return;
+        }
+        if (PlantillaElegida is not { } plantilla) return;
         Enviando = true;
         Error = null;
         try

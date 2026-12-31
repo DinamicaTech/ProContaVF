@@ -1,4 +1,4 @@
-using ProConta.UI.Base.Controles;
+﻿using ProConta.UI.Base.Controles;
 
 namespace ProConta.Documentos.UI;
 
@@ -56,6 +56,50 @@ internal sealed class AccionesDocumentos(ModuloDocumentos modulo)
         }
         Ctx.Avisar($"«{c.Titulo}» clasificado y archivado en {fila.Datos.Vigente?.Ruta}.");
         return true;
+    }
+
+    /// <summary>
+    /// «Enviar por correo…» y «Enviar por WhatsApp…» (integraciones/whatsapp E7c, propietario 2026-12-31 12:13): siempre se puede pulsar; si no se
+    /// puede enviar, un mensaje dice por qué y cómo arreglarlo. Solo se envían documentos archivados (lo enviado queda vinculado y no cambia).
+    /// </summary>
+    public async Task EnviarAsync(IReadOnlyList<FilaDocumentoVM> filas, bool porWhatsApp, Vinculo? ficha)
+    {
+        var titulo = porWhatsApp ? "Enviar por WhatsApp" : "Enviar por correo";
+        if (filas.Count == 0)
+        {
+            Dlg.Error(titulo, "No hay ningún documento elegido.", ["Marca uno o varios documentos archivados (o selecciona uno) y vuelve a pulsar «" + titulo + "…»."]);
+            return;
+        }
+        var pendientes = filas.Where(f => f.Datos.PorClasificar).ToList();
+        if (pendientes.Count > 0)
+        {
+            Dlg.Error(titulo, pendientes.Count == 1 && filas.Count == 1
+                    ? $"«{pendientes[0].Datos.Titulo}» está en «Por clasificar»: solo se envían documentos archivados."
+                    : $"{ModuloDocumentos.Plural(pendientes.Count, "documento está", "documentos están")} en «Por clasificar»: solo se envían documentos archivados.",
+                [.. pendientes.Select(f => f.Datos.Titulo),
+                 "Lo enviado tiene que quedar vinculado a su tercero, activo o contrato y no cambiar después.",
+                 "Qué hacer: vincúlalo con «Vincular a…», archívalo con «Clasificar y archivar…» y envíalo desde «Archivados» o desde el panel Documentos de su ficha."]);
+            return;
+        }
+        var sinFichero = filas.Where(f => f.Ruta is not { } r || !File.Exists(r)).ToList();
+        if (sinFichero.Count > 0)
+        {
+            Dlg.Error(titulo, $"No encuentro el fichero de {ModuloDocumentos.Plural(sinFichero.Count, "documento", "documentos")}.",
+                [.. sinFichero.Select(f => $"{f.Datos.Titulo}: {f.Ruta ?? "sin fichero"}"),
+                 "Qué hacer: puede que alguien lo haya movido o borrado fuera del programa, o que la carpeta de documentos no esté accesible desde este equipo. " +
+                 "Si lo encuentras, guárdalo como versión nueva con «Nueva versión…» y vuelve a enviarlo."]);
+            return;
+        }
+        var envio = porWhatsApp ? modulo.EnviarPorWhatsApp : modulo.EnviarPorCorreo;
+        if (envio is null)
+        {
+            Dlg.Error(titulo, porWhatsApp ? "El envío por WhatsApp no está disponible en esta ventana." : "El envío por correo no está disponible en esta ventana.",
+                [porWhatsApp
+                    ? "Qué hacer: configura la conexión en Configuración › Parámetros y tablas › Integraciones › «WhatsApp» y vuelve a abrir el programa."
+                    : "Qué hacer: configura la cuenta en Configuración › Parámetros y tablas › Correo › Cuenta de correo y vuelve a abrir el programa."]);
+            return;
+        }
+        await envio(new EnvioDocumentos(filas.Select(f => f.Datos).ToList(), ficha));
     }
 
     private void NoEsta(FilaDocumentoVM fila, string ruta) => Dlg.Error("No encuentro el fichero",

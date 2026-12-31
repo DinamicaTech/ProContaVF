@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Amazon;
 using Amazon.Runtime;
@@ -511,6 +511,69 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         var mensaje = new MensajeWhatsApp(0, a.IdTercero, movil, true, "Texto", null, null, texto, envio.EsCorrecto ? envio.Valor : null,
             envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido, envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora,
             envio.EsCorrecto ? null : ahora, operador) { IdReserva = a.IdTercero is null ? a.IdReserva : null };
+        var id = await bd.EnTransaccionAsync(s => RepositorioWhatsApp.InsertarAsync(s, idSociedad, mensaje, null));
+        return envio.EsCorrecto ? Resultado<MensajeWhatsApp>.Correcto(mensaje with { Id = id }) : Resultado<MensajeWhatsApp>.Fallo(envio.Errores);
+    }
+
+    /// <summary>
+    /// Tipo de contenido con que WhatsApp admite un fichero como documento (PDF, Word, Excel, PowerPoint o texto), por su extensión; null si no lo
+    /// admite (imágenes, comprimidos…), y entonces hay que mandarlo por correo o pasarlo a PDF.
+    /// </summary>
+    public static string? TipoDocumentoAdmitido(string nombreFichero) => Path.GetExtension(nombreFichero).ToLowerInvariant() switch
+    {
+        ".pdf" => "application/pdf",
+        ".doc" => "application/msword",
+        ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".xls" => "application/vnd.ms-excel",
+        ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".ppt" => "application/vnd.ms-powerpoint",
+        ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ".txt" => "text/plain",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Envía un documento sin plantilla (integraciones/whatsapp E7c) si está abierta la ventana de 24 horas desde el último mensaje del cliente, con
+    /// un texto al pie opcional, y lo apunta en el historial con su origen y su documento (también si Meta lo rechaza, como fallido).
+    /// </summary>
+    public async Task<Resultado<MensajeWhatsApp>> EnviarDocumentoLibreAsync(string idSociedad, int? idTercero, string movil, DocumentoWhatsApp documento, string? pie,
+        string operador, CancellationToken ct = default)
+    {
+        var c = await ConexionAsync(idSociedad);
+        if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<MensajeWhatsApp>.Fallo(motivo);
+        if (ClienteWhatsApp.NormalizarMovil(movil) is not { } destino)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.MovilNoValido", $"«{movil}» no parece un móvil.", Titulo,
+                "Para WhatsApp hace falta un móvil con su prefijo de país (+34 si es de España).", "Corrige el número en la ficha del tercero."));
+        if (documento.Contenido.Length == 0 || documento.Contenido.Length > TamanoMaximoDocumento)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.DocumentoNoValido",
+                documento.Contenido.Length == 0 ? $"«{documento.NombreFichero}» está vacío." : $"«{documento.NombreFichero}» ocupa más de 100 MB.", Titulo,
+                "WhatsApp admite documentos de hasta 100 MB.", "Si es demasiado grande, mándalo por correo."));
+        pie = string.IsNullOrWhiteSpace(pie) ? null : pie.Trim();
+        if (pie is { Length: > 1024 })
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.TextoLargo", $"El texto tiene {pie.Length} caracteres y WhatsApp admite 1024 al pie de un documento.", Titulo,
+                "Meta rechaza los textos de más de 1024 caracteres junto a un documento.", "Acórtalo o mándalo aparte como texto."));
+        var ultimo = await UltimoRecibidoAsync(idSociedad, destino);
+        if (Ventana24h.Restante(ultimo, Ahora) is null)
+            return Resultado<MensajeWhatsApp>.Fallo(new Error("WhatsApp.VentanaCerrada", Ventana24h.Texto(ultimo, Ahora), Titulo,
+                "WhatsApp solo deja mandar un documento sin plantilla hasta 24 horas después del último mensaje del cliente.",
+                "Desmarca «Sin plantilla» y elige una plantilla aprobada con cabecera «Documento» (envio_documento)."));
+        var subida = await cliente.SubirFicheroAsync(c!.IdNumero!, c.Token!, documento.Contenido, documento.NombreFichero, documento.TipoContenido, ct);
+        var envio = subida.EsCorrecto
+            ? await cliente.EnviarDocumentoAsync(c.IdNumero!, c.Token!, destino, subida.Valor, pie, ct)
+            : Resultado<string>.Fallo(subida.Errores);
+        var ahora = Ahora;
+        var texto = $"[Documento] {documento.NombreFichero}" + (pie is null ? "" : "\n" + pie);
+        var mensaje = new MensajeWhatsApp(0, idTercero, destino, true, "Documento", null, null, texto, envio.EsCorrecto ? envio.Valor : null,
+            envio.EsCorrecto ? EstadoMensajeWhatsApp.Enviado : EstadoMensajeWhatsApp.Fallido, envio.EsCorrecto ? null : envio.Errores[0].Mensaje, ahora,
+            envio.EsCorrecto ? null : ahora, operador)
+        {
+            TipoOrigen = documento.TipoOrigen, IdOrigen = documento.IdOrigen, IdDocumento = documento.IdDocumento,
+        };
+        if (idTercero is null)
+        {
+            var asignaciones = await bd.EjecutarAsync(s => RepositorioRecepcionWhatsApp.AsignacionesAsync(s, idSociedad));
+            if (asignaciones.TryGetValue(destino, out var a)) mensaje = mensaje with { IdTercero = a.IdTercero, IdReserva = a.IdTercero is null ? a.IdReserva : null };
+        }
         var id = await bd.EnTransaccionAsync(s => RepositorioWhatsApp.InsertarAsync(s, idSociedad, mensaje, null));
         return envio.EsCorrecto ? Resultado<MensajeWhatsApp>.Correcto(mensaje with { Id = id }) : Resultado<MensajeWhatsApp>.Fallo(envio.Errores);
     }
