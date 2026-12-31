@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -123,11 +123,18 @@ public sealed partial class PlantillaWhatsApp
     }
 
     /// <summary>
-    /// Idioma que toca a un móvil (integraciones/whatsapp 2026-12-27 09:20): español si es de España (+34) y, si no, inglés. Devuelve la raíz
-    /// (es o en) para compararla con la de la plantilla.
+    /// Idioma que toca a un móvil por su prefijo (integraciones/whatsapp 2026-12-27 09:20, ampliado en la E7b del 2026-12-31: Avaibook no da el
+    /// idioma del huésped): +34 español, +49 y +43 alemán, +33 francés, +39 italiano y el resto inglés. Devuelve la raíz para compararla con la de
+    /// la plantilla; si la plantilla no está en ese idioma, se usa la inglesa y después la española.
     /// </summary>
-    public static string IdiomaParaMovil(string? movil) =>
-        ClienteWhatsApp.NormalizarMovil(movil) is { } m && m.StartsWith("34", StringComparison.Ordinal) ? "es" : "en";
+    public static string IdiomaParaMovil(string? movil) => ClienteWhatsApp.NormalizarMovil(movil) switch
+    {
+        { } m when m.StartsWith("34", StringComparison.Ordinal) => "es",
+        { } m when m.StartsWith("49", StringComparison.Ordinal) || m.StartsWith("43", StringComparison.Ordinal) => "de",
+        { } m when m.StartsWith("33", StringComparison.Ordinal) => "fr",
+        { } m when m.StartsWith("39", StringComparison.Ordinal) => "it",
+        _ => "en",
+    };
 
     /// <summary>La plantilla está en el idioma que toca al móvil.</summary>
     public bool EsDelIdioma(string raiz) => Idioma.Split('_', '-')[0].Equals(raiz, StringComparison.OrdinalIgnoreCase);

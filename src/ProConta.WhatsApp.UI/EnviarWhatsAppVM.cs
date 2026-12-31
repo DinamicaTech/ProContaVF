@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Modelos;
@@ -104,8 +104,8 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     public string? MotivoNoEnviable => PlantillaElegida?.MotivoNoEnviablePara(HayDocumento);
     public string Categoria => PlantillaElegida is { } p ? $"Categoría {TextoCategoria(p.Categoria)} · {PlantillaWhatsApp.TextoEstado(p.Estado)}" : "";
 
-    public string IdiomaSugerido => PlantillaWhatsApp.IdiomaParaMovil(_movil?.Movil) == "es" ? "español" : "inglés";
-    public string AyudaIdioma => $"Para este móvil se proponen primero las plantillas en {IdiomaSugerido} (+34, español; otro prefijo, inglés).";
+    public string IdiomaSugerido => PlantillaWhatsApp.TextoIdioma(PlantillaWhatsApp.IdiomaParaMovil(_movil?.Movil));
+    public string AyudaIdioma => $"Para este móvil se proponen primero las plantillas en {IdiomaSugerido} (+34 español, +49/+43 alemán, +33 francés, +39 italiano; otro prefijo, inglés).";
 
     /// <summary>El mensaje tal como lo verá el cliente, con lo escrito en los huecos.</summary>
     public string VistaPrevia => PlantillaElegida?.Componer(Valores(), Documento?.NombreFichero) ?? "";
