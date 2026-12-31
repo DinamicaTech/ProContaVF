@@ -541,7 +541,7 @@ public static class MigracionesPlataforma
     /// y plantillas propias para enviar a mano. Sin fila, vale el texto que trae el programa. Solo añade.
     /// </summary>
     public static Migracion TextosPlantillasWhatsApp { get; } = new(
-        "20261231_1030_TEXTOS_PLANTILLAS_WHATSAPP", 261231103,
+        "20261231_1120_TEXTOS_PLANTILLAS_WHATSAPP", 261231112,
         "WhatsApp: textos cambiados de las plantillas y plantillas propias para envío manual.",
         "integraciones/whatsapp",
         // Sin relación con Sociedades: Access no admite más índices en esa tabla (como PlantillasWhatsApp).

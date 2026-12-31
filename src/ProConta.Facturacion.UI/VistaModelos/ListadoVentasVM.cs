@@ -163,7 +163,11 @@ public sealed class ListadoVentasVM : ModeloVista, IPestanaTrabajo
             () => _alojamientos.Where(a => a.Activo && a.IdActivo is not null).Select(a => a.IdActivo!.Value).Distinct()
                 .Select(id => new PisoMensajeVM(id, _activos.FirstOrDefault(a => a.IdActivo == id)?.Nombre ?? $"Activo {id}")).ToList(),
             _s.Actor.Nombre, AvisarEstado, t => _modulo.Dialogos.CopiarTexto(t), d => _modulo.Dialogos.AbrirWeb(d),
-            (titulo, mensaje, pasos) => _modulo.Dialogos.Preguntar(titulo, mensaje, pasos, AvisoErrores.Entendido)));
+            (titulo, mensaje, pasos) => _modulo.Dialogos.Preguntar(titulo, mensaje, pasos, AvisoErrores.Entendido))
+        {
+            Confirmar = (titulo, mensaje, accion) => _modulo.Dialogos.Preguntar(titulo, mensaje, null,
+                new OpcionMensaje("Cancelar", "Lo deja como está", Cancelar: true), new OpcionMensaje(accion, mensaje, Principal: true)) == 1,
+        });
     }
 
     // ---------- pestañas interiores (planilla-de-reservas, entrega 1) ----------

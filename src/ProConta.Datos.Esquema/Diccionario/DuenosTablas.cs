@@ -70,7 +70,7 @@ public static class DuenosTablas
         Asignar("facturacion", "facturacion/reservas/impuesto-turistico/enlace-para-el-huesped", "ConexionesWebHuespedes");
         Asignar("facturacion", "integraciones/nuki", "ConexionesNuki", "CerradurasNuki", "NukiTercerosWhatsApp");
         Asignar("facturacion", "integraciones/avaibook", "BloqueosAvaibook");
-        Asignar("facturacion", "facturacion/reservas/mensajes-a-huespedes", "TextosMensajesHuespedes", "DatosPisoMensajes", "MensajesHuespedesPegados");
+        Asignar("facturacion", "facturacion/reservas/mensajes-a-huespedes", "TextosMensajesHuespedes", "TextosMensajesHuespedesPiso", "DatosPisoMensajes", "MensajesHuespedesPegados");
         Asignar("facturacion", "facturacion/verifactu", "VeriFactuConfiguracion", "VeriFactuEnvios", "VeriFactuLotesEnvio", "VeriFactuRespuestas");
         Asignar("compras", "compras/factura-compra", "FacturasCompra", "DesglosesFacturaCompra", "TextosClaveCompra");
         Asignar("compras", "compras/reconocimiento", "ConfiguracionReconocimientoFacturasCompra", "PlantillasReconocimientoCompra");

@@ -357,6 +357,17 @@
               </StackPanel>
             </DockPanel>
 
+            <!-- Texto común o propio del piso (propietario 2026-12-31) -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding HayPisos, Converter={StaticResource Visible}}">
+              <Border Style="{StaticResource Pastilla}" Tag="{Binding TonoOrigen}" ToolTip="{Binding AyudaOrigen}" Margin="0,0,10,0">
+                <TextBlock Text="{Binding OrigenTexto}" />
+              </Border>
+              <Button Content="Texto propio de este piso" Style="{StaticResource Boton.Pequeno}" Command="{Binding TextoPropioCommand}" Margin="0,0,6,0"
+                      Visibility="{Binding Comun, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaTextoPropio}" ToolTipService.ShowOnDisabled="True" />
+              <Button Content="Volver al texto común" Style="{StaticResource Boton.Pequeno}" Command="{Binding TextoComunCommand}"
+                      Visibility="{Binding Propio, Converter={StaticResource Visible}}" ToolTip="{Binding AyudaTextoComun}" ToolTipService.ShowOnDisabled="True" />
+            </StackPanel>
+
             <pc:Nota Tipo="Aviso" Margin="0,0,0,8" Visibility="{Binding MotivoNoPegar, Converter={StaticResource Visible}}">
               <TextBlock Text="{Binding MotivoNoPegar}" TextWrapping="Wrap" />
             </pc:Nota>

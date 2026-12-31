@@ -199,6 +199,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.ConfirmarPersonas,
         MigracionesVentas.MensajesHuespedes,
         MigracionesPlataforma.HuellaMayorWeb,
+        MigracionesVentas.TextosMensajesPiso,
         MigracionesPlataforma.TextosPlantillasWhatsApp,
     ];
 
