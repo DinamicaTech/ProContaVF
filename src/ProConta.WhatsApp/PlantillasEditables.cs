@@ -1,14 +1,17 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Resultados;
 
 namespace ProConta.WhatsApp;
 
+/// <summary>Qué hace «Crear en Meta» con una plantilla en un idioma.</summary>
+public enum AccionMeta { Ninguna, Crear, Cambiar }
+
 /// <summary>Estado de una plantilla en un idioma, comparando su texto con lo leído de Meta.</summary>
 public enum EstadoPlantillaIdioma { NoHaceFalta, Falta, EnRevision, Aprobada, Rechazada, Cambiada }
 
 /// <summary>Texto de una plantilla en un idioma: el que vale ahora (el cambiado o, si no, el del programa), sus ejemplos y lo que hay en Meta.</summary>
-public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta)
+public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta, string? IdMeta = null)
 {
     /// <summary>Aprobada, en revisión, rechazada, que falta en Meta o cambiada aquí y sin enviar.</summary>
     public EstadoPlantillaIdioma Estado
@@ -50,8 +53,11 @@ public sealed record PlantillaPropia(string Nombre, string? Uso, bool CabeceraDo
 /// puede cambiar por idioma y restaurar, y las propias para enviar a mano. El estado de cada idioma sale de la copia de las plantillas de Meta
 /// (PlantillasWhatsApp). Nada va a Meta desde aquí: crearlas allí es la entrega 7b.
 /// </summary>
-public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? reloj = null)
+public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? reloj = null, ServicioWhatsApp? whatsapp = null)
 {
+    /// <summary>Hay conexión con Meta para crear, cambiar y borrar plantillas (entrega 7b).</summary>
+    public bool ConMeta => whatsapp is not null;
+
     /// <summary>Límite de Meta para el cuerpo de una plantilla.</summary>
     public const int LongitudMaxima = 1024;
 
@@ -66,7 +72,7 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
             textos.TryGetValue((nombre.ToLowerInvariant(), idioma), out var guardado);
             var enMeta = meta.FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
             return new TextoPlantillaIdioma(idioma, guardado?.Cuerpo ?? base_ ?? "", guardado?.Ejemplos ?? ejemplosBase,
-                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo);
+                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta);
         }
         var filas = CatalogoPlantillasWhatsApp.Todas.Select(p =>
         {
@@ -146,6 +152,46 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         await s.EjecutarAsync("DELETE FROM PlantillasWhatsAppPropias WHERE IdSociedad = ? AND Nombre = ?", idSociedad, nombre);
         return true;
     });
+
+    /// <summary>Qué haría «Crear en Meta» con esa plantilla en ese idioma: crearla, mandar el cambio o nada (ya está al día).</summary>
+    public static AccionMeta AccionPara(FilaPlantillaWhatsApp fila, string idioma) => fila.EstadoEn(idioma) switch
+    {
+        EstadoPlantillaIdioma.Falta => AccionMeta.Crear,
+        EstadoPlantillaIdioma.Cambiada => AccionMeta.Cambiar,
+        EstadoPlantillaIdioma.Rechazada => fila.Textos.TryGetValue(idioma, out var t) && t.IdMeta is not null ? AccionMeta.Cambiar : AccionMeta.Crear,
+        _ => AccionMeta.Ninguna,
+    };
+
+    /// <summary>
+    /// Manda a Meta la plantilla en ese idioma con el texto guardado (integraciones/whatsapp E7b): la crea si falta, o manda el cambio si está
+    /// cambiada o rechazada. Siempre Utilidad. Después el estado sale de la nueva lectura de Meta.
+    /// </summary>
+    public async Task<Resultado<string>> EnviarAMetaAsync(string idSociedad, string nombre, string idioma, CancellationToken ct = default)
+    {
+        if (whatsapp is null)
+            return Resultado<string>.Fallo(new Error("WhatsApp.SinMeta", "No hay conexión con Meta en esta pantalla.", nombre, null, "Abre la pantalla desde Parámetros y tablas › Integraciones."));
+        var fila = (await CargarAsync(idSociedad)).FirstOrDefault(f => string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+        if (fila is null || !fila.Textos.TryGetValue(idioma, out var texto))
+            return Resultado<string>.Fallo(new Error("WhatsApp.PlantillaDesconocida", $"No encuentro «{nombre}» en {CatalogoPlantillasWhatsApp.NombreIdioma(idioma).ToLowerInvariant()}.", nombre, null, "Vuelve a abrir la pantalla."));
+        if (ValidarTexto(nombre, idioma, texto.Cuerpo, texto.Ejemplos) is { } error) return Resultado<string>.Fallo(error);
+        var p = new PlantillaParaMeta(fila.Nombre, idioma, fila.CabeceraDocumento, texto.Cuerpo, texto.Ejemplos);
+        var registro = $"{fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}";
+        switch (AccionPara(fila, idioma))
+        {
+            case AccionMeta.Crear:
+                var c = await whatsapp.CrearPlantillaEnMetaAsync(idSociedad, p, ct);
+                return c.EsCorrecto ? Resultado<string>.Correcto($"{registro}: creada en Meta ({PlantillaWhatsApp.TextoEstado(c.Valor.Estado)}).") : Resultado<string>.Fallo(c.Errores);
+            case AccionMeta.Cambiar:
+                var r = await whatsapp.CambiarPlantillaEnMetaAsync(idSociedad, texto.IdMeta!, p, ct);
+                return r.EsCorrecto ? Resultado<string>.Correcto($"{registro}: cambio enviado a Meta, vuelve a revisión.") : Resultado<string>.Fallo(r.Errores);
+            default:
+                return Resultado<string>.Correcto($"{registro}: ya está en Meta con este texto.");
+        }
+    }
+
+    /// <summary>Borra en Meta una plantilla propia (todos sus idiomas).</summary>
+    public Task<Resultado> BorrarEnMetaAsync(string idSociedad, string nombre, CancellationToken ct = default) =>
+        whatsapp is null ? Task.FromResult(Resultado.Correcto()) : whatsapp.BorrarPlantillaEnMetaAsync(idSociedad, nombre, ct);
 
     /// <summary>
     /// Lo que Meta exige al cuerpo: que no esté vacío ni pase de 1024 caracteres, que los huecos vayan seguidos desde {{1}}, que no empiece ni acabe

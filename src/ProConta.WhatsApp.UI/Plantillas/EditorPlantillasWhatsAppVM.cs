@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using ProConta.Mantenimiento.UI;
 using ProConta.UI.Base.Comandos;
 using ProConta.UI.Base.Controles;
@@ -106,6 +106,9 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         EditarPropiaCommand = new ComandoDelegado(() => _ = EditarPropiaAsync(), () => PuedeEditar && FilaActual is { Datos.Propia: true });
         BorrarPropiaCommand = new ComandoDelegado(() => _ = BorrarPropiaAsync(), () => PuedeEditar && FilaActual is { Datos.Propia: true });
         AbrirAdministradorCommand = new ComandoDelegado(() => AbrirEnlace(UrlAdministrador));
+        EnviarAMetaCommand = new ComandoDelegado(() => _ = EnviarActualAMetaAsync(), () => PuedeEditar && !Ocupado && _plantillas.ConMeta && AccionActual != AccionMeta.Ninguna);
+        CrearFaltanCommand = new ComandoDelegado(() => _ = CrearFaltanAsync(), () => PuedeEditar && !Ocupado && _plantillas.ConMeta && NumeroFaltan > 0);
+        LeerDeMetaCommand = new ComandoDelegado(() => _ = LeerDeMetaAsync(), () => !Ocupado && _plantillas.ConMeta);
     }
 
     // ---------- IEditorMantenimiento ----------
@@ -149,7 +152,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         }
         _borrador.Clear();
         await RecargarAsync();
-        _avisar($"Guardado: {Formatos.Plural(cambios.Count, "texto", "textos")}. Nada se ha enviado a Meta: cópialo al Administrador de WhatsApp para pedir la aprobación.");
+        _avisar($"Guardado: {Formatos.Plural(cambios.Count, "texto", "textos")}. Para pedir la aprobación, pulsa «Crear en Meta» o «Enviar el cambio a Meta».");
         return true;
     }
 
@@ -193,7 +196,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
             if (Pasa(fila)) Filas.Add(fila);
         }
         MarcarSeleccion();
-        Avisar(nameof(Resumen), nameof(Recuento));
+        Avisar(nameof(Resumen), nameof(Recuento), nameof(NumeroFaltan), nameof(TextoCrearFaltan));
     }
 
     private bool Pasa(FilaPlantillaVM f) => Filtro switch
@@ -250,6 +253,50 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     public ComandoDelegado EditarPropiaCommand { get; }
     public ComandoDelegado BorrarPropiaCommand { get; }
     public ComandoDelegado AbrirAdministradorCommand { get; }
+    public ComandoDelegado EnviarAMetaCommand { get; }
+    public ComandoDelegado CrearFaltanCommand { get; }
+    public ComandoDelegado LeerDeMetaCommand { get; }
+
+    /// <summary>Lee las plantillas de Meta (lo pone el contenedor; sin él, el botón no se ve).</summary>
+    public Func<Task<Nucleo.Resultados.Resultado>>? LeerPlantillasMeta { get; set; }
+
+    public bool HayLecturaMeta => LeerPlantillasMeta is not null;
+
+    private bool _ocupado;
+    /// <summary>Hay una llamada a Meta en curso: los botones de Meta esperan.</summary>
+    public bool Ocupado { get => _ocupado; private set { if (Fijar(ref _ocupado, value)) Avisar(nameof(TextoBotonMeta)); } }
+
+    public bool ConMeta => _plantillas.ConMeta;
+
+    /// <summary>Qué haría el botón de Meta del detalle con la plantilla elegida.</summary>
+    public AccionMeta AccionActual => FilaActual is null ? AccionMeta.Ninguna : AccionConBorrador(FilaActual.Datos, IdiomaActual);
+
+    private AccionMeta AccionConBorrador(FilaPlantillaWhatsApp d, string idioma) => EstadoDe(d, idioma) switch
+    {
+        EstadoPlantillaIdioma.Falta => AccionMeta.Crear,
+        EstadoPlantillaIdioma.Cambiada => AccionMeta.Cambiar,
+        EstadoPlantillaIdioma.Rechazada => PlantillasEditables.AccionPara(d, idioma) == AccionMeta.Cambiar ? AccionMeta.Cambiar : AccionMeta.Crear,
+        _ => AccionMeta.Ninguna,
+    };
+
+    public string TextoBotonMeta => Ocupado ? "Enviando a Meta…" : AccionActual switch
+    {
+        AccionMeta.Cambiar => "Enviar el cambio a Meta",
+        _ => $"Crear en Meta solo en {CatalogoPlantillasWhatsApp.NombreIdioma(IdiomaActual).ToLowerInvariant()}",
+    };
+
+    public string AyudaBotonMeta => !_plantillas.ConMeta ? "Sin conexión con Meta." : AccionActual switch
+    {
+        AccionMeta.Crear => "Crea en Meta solo esta plantilla en este idioma, con el texto guardado. Meta la revisa en minutos u horas.",
+        AccionMeta.Cambiar => "Manda a Meta el texto guardado. Vuelve a revisión; mientras, se sigue enviando la aprobada (si lo estaba).",
+        _ => "Ya está en Meta con este texto.",
+    };
+
+    private IEnumerable<(FilaPlantillaWhatsApp Fila, string Idioma)> Faltan =>
+        _datos.SelectMany(d => d.Idiomas.Where(i => EstadoDe(d, i) == EstadoPlantillaIdioma.Falta).Select(i => (d, i)));
+
+    public int NumeroFaltan => Faltan.Count();
+    public string TextoCrearFaltan => $"Crear en Meta las que faltan ({NumeroFaltan})";
 
     private FilaPlantillaVM? _filaActual;
     public FilaPlantillaVM? FilaActual { get => _filaActual; private set { if (Fijar(ref _filaActual, value)) Avisar(nameof(HayActual)); } }
@@ -357,7 +404,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     }
 
     private void AvisarDetalle() =>
-        Avisar(nameof(VistaPrevia), nameof(TituloEstado), nameof(EstadoActual), nameof(AvisoTexto), nameof(ErrorTexto), nameof(HayError), nameof(Caracteres), nameof(PuedeRestaurar));
+        Avisar(nameof(AccionActual), nameof(TextoBotonMeta), nameof(AyudaBotonMeta), nameof(NumeroFaltan), nameof(TextoCrearFaltan), nameof(VistaPrevia), nameof(TituloEstado), nameof(EstadoActual), nameof(AvisoTexto), nameof(ErrorTexto), nameof(HayError), nameof(Caracteres), nameof(PuedeRestaurar));
 
     /// <summary>El mensaje como lo verá el cliente, con cada hueco sustituido por su ejemplo.</summary>
     public string VistaPrevia => PlantillasEditables.Rellenar(Cuerpo, Huecos.Select(h => h.Ejemplo).ToList());
@@ -399,6 +446,85 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         _avisar($"Copiado {que} de «{FilaActual?.Nombre}». Pégalo en el Administrador de WhatsApp.");
     }
 
+    // ---------- Meta (entrega 7b) ----------
+    private async Task<bool> GuardarAntesDeMetaAsync()
+    {
+        if (!TieneCambios) return true;
+        if (_preguntar("Guardar antes de enviar", "Hay textos sin guardar. A Meta se manda el texto guardado: ¿guardo ahora?", DescribirCambios(),
+                [new OpcionMensaje("Guardar y enviar", "Guarda los textos y sigue.", Principal: true), new OpcionMensaje("Cancelar", "No envía nada.", Cancelar: true)]) != 0)
+            return false;
+        return await GuardarAsync();
+    }
+
+    private async Task EnviarActualAMetaAsync()
+    {
+        if (FilaActual is null || !await GuardarAntesDeMetaAsync()) return;
+        // Tras guardar, la fila es otra (recargada con el texto guardado).
+        if (FilaActual is not { } f) return;
+        var accion = AccionActual;
+        if (accion == AccionMeta.Ninguna) { _avisar("Ya está en Meta con este texto."); return; }
+        if (accion == AccionMeta.Cambiar && f.Datos.Textos.TryGetValue(IdiomaActual, out var t) && t.Estado is EstadoPlantillaIdioma.Cambiada &&
+            t.EstadoMeta?.Equals("APPROVED", StringComparison.OrdinalIgnoreCase) == true &&
+            _preguntar("Cambiar una plantilla aprobada", $"«{f.Nombre}» en {CatalogoPlantillasWhatsApp.NombreIdioma(IdiomaActual).ToLowerInvariant()} ya está aprobada. Si mando el cambio, vuelve a revisión.",
+                ["Meta deja cambiar una plantilla aprobada una vez al día y 10 veces al mes.", "Mientras Meta lo revisa, se sigue enviando el texto aprobado."],
+                [new OpcionMensaje("Enviar el cambio", "Manda el texto nuevo a Meta.", Principal: true), new OpcionMensaje("Cancelar", "No manda nada.", Cancelar: true)]) != 0)
+            return;
+        Ocupado = true;
+        try
+        {
+            var r = await _plantillas.EnviarAMetaAsync(_idSociedad, f.Nombre, IdiomaActual);
+            await RecargarAsync();
+            _avisar(r.EsCorrecto ? r.Valor : $"{r.Errores[0].Mensaje} {r.Errores[0].Causa} {r.Errores[0].AccionCorrectora}");
+        }
+        finally { Ocupado = false; }
+    }
+
+    private async Task CrearFaltanAsync()
+    {
+        if (!await GuardarAntesDeMetaAsync()) return;
+        var faltan = Faltan.ToList();
+        if (faltan.Count == 0) return;
+        if (_preguntar("Crear en Meta", $"¿Creo en Meta {Formatos.Plural(faltan.Count, "plantilla", "plantillas")} que faltan, con los textos de esta pantalla?",
+                faltan.Select(x => $"{x.Fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(x.Idioma)}").ToList(),
+                [new OpcionMensaje("Crear", "Las manda a Meta para su revisión (minutos u horas).", Principal: true), new OpcionMensaje("Cancelar", "No crea nada.", Cancelar: true)]) != 0)
+            return;
+        Ocupado = true;
+        var bien = 0;
+        var fallos = new List<string>();
+        try
+        {
+            foreach (var (fila, idioma) in faltan)
+            {
+                var r = await _plantillas.EnviarAMetaAsync(_idSociedad, fila.Nombre, idioma);
+                if (r.EsCorrecto) bien++;
+                else
+                {
+                    fallos.Add($"{fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}: {r.Errores[0].Mensaje}");
+                    // Sin permiso o sin conexión no tiene sentido seguir con las demás.
+                    if (r.Errores[0].Codigo is "WhatsApp.SinConexion" or "WhatsApp.SinCuenta" || r.Errores[0].Causa?.Contains("permiso") == true) break;
+                }
+            }
+            await RecargarAsync();
+        }
+        finally { Ocupado = false; }
+        if (fallos.Count == 0) _avisar($"Creadas en Meta: {bien}. Meta las revisa; pulsa «Leer plantillas de Meta» más tarde para ver si están aprobadas.");
+        else _preguntar("Crear en Meta", $"Creadas: {bien}. No he podido crear {fallos.Count}.", fallos,
+            [new OpcionMensaje("Entendido", "Cierra el aviso. Las que faltan se pueden crear a mano copiando nombre, texto y ejemplos.", Principal: true)]);
+    }
+
+    private async Task LeerDeMetaAsync()
+    {
+        if (LeerPlantillasMeta is null) return;
+        Ocupado = true;
+        try
+        {
+            var r = await LeerPlantillasMeta();
+            await RecargarAsync();
+            _avisar(r.EsCorrecto ? "Plantillas leídas de Meta." : $"{r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora}");
+        }
+        finally { Ocupado = false; }
+    }
+
     // ---------- plantillas propias ----------
     private async Task NuevaPlantillaAsync()
     {
@@ -426,9 +552,18 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         if (FilaActual is not { Datos.Propia: true } f) return;
         var enMeta = f.Datos.Textos.Values.Any(t => t.EstadoMeta is not null);
         var opcion = _preguntar("Borrar la plantilla", $"¿Borro la plantilla propia «{f.Nombre}» con sus textos en todos los idiomas?",
-            enMeta ? ["Ya está en Meta: bórrala también en el Administrador de WhatsApp. Meta no deja volver a usar el nombre durante 30 días."] : null,
+            enMeta ? [_plantillas.ConMeta ? "También la borro en Meta, en todos sus idiomas. Meta no deja volver a usar el nombre durante 30 días." : "Ya está en Meta: bórrala también en el Administrador de WhatsApp. Meta no deja volver a usar el nombre durante 30 días."] : null,
             [new OpcionMensaje("Borrar", "Borra la plantilla y sus textos de ProContaVF.", Peligro: true), new OpcionMensaje("Cancelar", "No borra nada.", Cancelar: true)]);
         if (opcion != 0) return;
+        if (enMeta && _plantillas.ConMeta)
+        {
+            var r = await _plantillas.BorrarEnMetaAsync(_idSociedad, f.Nombre);
+            if (!r.EsCorrecto)
+            {
+                _avisar($"No la he borrado: {r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora}");
+                return;
+            }
+        }
         await _plantillas.BorrarPropiaAsync(_idSociedad, f.Nombre);
         foreach (var k in _borrador.Keys.Where(k => k.Nombre == f.Nombre).ToList()) _borrador.Remove(k);
         FilaActual = null;

@@ -1,4 +1,4 @@
-using ProConta.Datos.Persistencia;
+﻿using ProConta.Datos.Persistencia;
 using ProConta.Mantenimiento;
 using ProConta.Mantenimiento.UI;
 using ProConta.Nucleo.Resultados;
@@ -10,7 +10,7 @@ namespace ProConta.WhatsApp.UI.Plantillas;
 /// Parámetros y tablas › Integraciones › «WhatsApp · Plantillas» (integraciones/whatsapp E7a, propietario 2026-12-31): junto a la ficha de WhatsApp,
 /// como «Nuki · Avisos por WhatsApp». Vista propia con la matriz de plantillas por idioma (<see cref="EditorPlantillasWhatsAppVM"/>).
 /// </summary>
-public sealed class ProveedorPlantillasWhatsApp(IBaseDatos bd) : ProveedorBase, IProveedorConVistaPropia
+public sealed class ProveedorPlantillasWhatsApp(IBaseDatos bd, ServicioWhatsApp? whatsapp = null) : ProveedorBase, IProveedorConVistaPropia
 {
     public const string ClaveProveedor = "plantillaswhatsapp";
 
@@ -19,7 +19,7 @@ public sealed class ProveedorPlantillasWhatsApp(IBaseDatos bd) : ProveedorBase, 
     public override string Categoria => "Integraciones";
     public override string Finalidad =>
         "Las plantillas de WhatsApp que usa el programa y las tuyas, en cada idioma, con su estado en Meta. Revisa y cambia aquí sus textos, " +
-        "copia nombre, texto y ejemplos al Administrador de WhatsApp para pedir la aprobación y crea plantillas propias para enviar a mano.";
+        "créalas o manda sus cambios a Meta para que las apruebe y crea plantillas propias para enviar a mano.";
     public override AmbitoMantenimiento Ambito => AmbitoMantenimiento.Sociedad;
     public override Cardinalidad Cardinalidad => Cardinalidad.Unico;
     public override bool PermiteAlta => false;
@@ -36,5 +36,12 @@ public sealed class ProveedorPlantillasWhatsApp(IBaseDatos bd) : ProveedorBase, 
             "Las plantillas de WhatsApp tienen su propia pantalla.", "Cámbialas en Parámetros y tablas › Integraciones › WhatsApp · Plantillas y guarda con Ctrl+G.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento contexto, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
-        new EditorPlantillasWhatsAppVM(new PlantillasEditables(bd), contexto.Trabajo.IdSociedad, contexto.Actor.Nombre, avisar, preguntar);
+        new EditorPlantillasWhatsAppVM(new PlantillasEditables(bd, null, whatsapp), contexto.Trabajo.IdSociedad, contexto.Actor.Nombre, avisar, preguntar)
+        {
+            LeerPlantillasMeta = whatsapp is null ? null : async () =>
+            {
+                var r = await whatsapp.ActualizarPlantillasAsync(contexto.Trabajo.IdSociedad);
+                return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
+            },
+        };
 }

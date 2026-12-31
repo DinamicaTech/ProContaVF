@@ -757,7 +757,7 @@ public partial class VentanaPrincipal : Window
                 .Concat(ProConta.Compras.Mantenimiento.ProveedoresCompras.Todos(bd)).Concat(ProveedoresCorreo.Todos(bd))
                 .Concat(ProConta.Activos.Mantenimiento.ProveedoresActivos.Todos(bd, cuentas, clienteEodhd, Catastro)).Concat(ProConta.Documentos.Mantenimiento.ProveedoresDocumentos.Todos(bd))
                 .Concat(new IProveedorMantenimiento[] { new ProConta.Contabilidad.Asientos.ProveedorCuentasFiscales(bd), centrosCoste, planCuentas, proveedorPlantillas,
-                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.WhatsApp.UI.Plantillas.ProveedorPlantillasWhatsApp(bd), new ProConta.Informes.MayorWeb.ProveedorConexionGitHubPages(bd, _mayorWeb),
+                    new ProConta.Norma43.PayPal.ProveedorConexionPayPal(bd, paypal), new ProConta.WhatsApp.UI.Plantillas.ProveedorPlantillasWhatsApp(bd, servicioWhatsApp), new ProConta.Informes.MayorWeb.ProveedorConexionGitHubPages(bd, _mayorWeb),
                     new ProConta.Norma43.Bancos.ProveedorCuentasBancarias(cuentasBancarias),
                     // Palabras clave bancarias (norma43/asignacion-cuentas/mantenimiento 2026-12-08): con los servicios y diálogos de Líneas N43.
                     new ProConta.Norma43.UI.VistaModelos.ProveedorPalabrasClaveBancarias((m, avisar) => _lineasN43.CrearPalabrasClave(m.Trabajo, m.Actor, avisar)) }),

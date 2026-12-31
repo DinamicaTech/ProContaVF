@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -52,9 +52,13 @@ public sealed class VistaPlantillasWhatsApp : UserControl
     {
         var panel = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var botones = new StackPanel { Orientation = Orientation.Horizontal };
-        var crear = new Button { Content = "Crear en Meta las que faltan", IsEnabled = false, Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "Llega en la siguiente entrega (7b). Mientras, copia el nombre, el texto y los ejemplos y créalas en el Administrador de WhatsApp." };
-        ToolTipService.SetShowOnDisabled(crear, true);
+        var crear = new Button { Margin = new Thickness(8, 0, 0, 0), Command = _vm.CrearFaltanCommand, Style = TryFindResource("Boton.Primario") as Style,
+            ToolTip = "Crea en Meta, con los textos guardados, todas las plantillas e idiomas que faltan. Pide confirmación con la lista." };
+        crear.SetBinding(ContentProperty, nameof(EditorPlantillasWhatsAppVM.TextoCrearFaltan));
+        var leer = new Button { Content = "Leer plantillas de Meta", Margin = new Thickness(8, 0, 0, 0), Command = _vm.LeerDeMetaCommand,
+            ToolTip = "Trae de Meta el estado de todas las plantillas (aprobada, en revisión, rechazada)" };
+        leer.SetBinding(VisibilityProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.HayLecturaMeta)) { Converter = new BooleanToVisibilityConverter() });
+        botones.Children.Add(leer);
         var nueva = new Button { Content = "Nueva plantilla…", Margin = new Thickness(8, 0, 0, 0), Command = _vm.NuevaPlantillaCommand,
             ToolTip = "Crea una plantilla propia para enviar a mano a un cliente desde su ficha, una reserva o el chat" };
         var admin = new Button { Content = "Abrir el Administrador de WhatsApp", Margin = new Thickness(8, 0, 0, 0), Command = _vm.AbrirAdministradorCommand,
@@ -241,8 +245,9 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         copiar.Children.Add(new Button { Content = "Copiar el nombre", Command = _vm.CopiarNombreCommand, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Copia el nombre para pegarlo en Meta" });
         copiar.Children.Add(new Button { Content = "Copiar el texto", Command = _vm.CopiarTextoCommand, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Copia el cuerpo con sus huecos {{1}}, {{2}}…" });
         copiar.Children.Add(new Button { Content = "Copiar los ejemplos", Command = _vm.CopiarEjemplosCommand, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Copia el ejemplo de cada hueco, uno por línea" });
-        var crearIdioma = new Button { Content = "Crear en Meta solo este idioma", IsEnabled = false,
-            ToolTip = "Llega en la siguiente entrega (7b): creará en Meta solo la plantilla de este idioma. Mientras, cópiala al Administrador de WhatsApp." };
+        var crearIdioma = new Button { Command = _vm.EnviarAMetaCommand };
+        crearIdioma.SetBinding(ContentProperty, nameof(EditorPlantillasWhatsAppVM.TextoBotonMeta));
+        crearIdioma.SetBinding(ToolTipProperty, nameof(EditorPlantillasWhatsAppVM.AyudaBotonMeta));
         ToolTipService.SetShowOnDisabled(crearIdioma, true);
         copiar.Children.Add(crearIdioma);
         DockPanel.SetDock(copiar, Dock.Bottom);
