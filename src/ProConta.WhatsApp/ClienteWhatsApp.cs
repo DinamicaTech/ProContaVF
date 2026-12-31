@@ -17,7 +17,7 @@ public sealed record FicheroWhatsApp(string IdMedia, string Nombre);
 /// plantilla de prueba hello_world y comprobar que la URL del intermediario responde a la verificación del webhook. Los errores de Meta salen
 /// explicados con qué hacer (regla «Mensajes de error»).
 /// </summary>
-public sealed class ClienteWhatsApp(HttpClient http)
+public sealed partial class ClienteWhatsApp(HttpClient http)
 {
     /// <summary>Versión de la Graph API de Meta que usan el programa y el intermediario.</summary>
     public const string VersionGraph = "v23.0";

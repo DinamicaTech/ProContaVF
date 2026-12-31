@@ -153,6 +153,50 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         return r;
     }
 
+    /// <summary>La conexión con su cuenta (WABA) lista para gestionar plantillas, o por qué no.</summary>
+    private async Task<Resultado<ConexionWhatsApp>> ConexionConCuentaAsync(string idSociedad)
+    {
+        var c = await ConexionAsync(idSociedad);
+        if (RepositorioWhatsApp.MotivoSinEnvio(c) is { } motivo) return Resultado<ConexionWhatsApp>.Fallo(motivo);
+        if (string.IsNullOrWhiteSpace(c!.IdCuenta))
+            return Resultado<ConexionWhatsApp>.Fallo(new Error("WhatsApp.SinCuenta", "Falta el «Id de la cuenta» de WhatsApp Business: sin él no puedo gestionar las plantillas.", Titulo,
+                "Las plantillas son de la cuenta (WABA), no del número.",
+                "Copia el «Identificador de la cuenta de WhatsApp Business» de developers.facebook.com › tu app › WhatsApp › Configuración de la API en Configuración › Parámetros y tablas › Integraciones › «WhatsApp»."));
+        return Resultado<ConexionWhatsApp>.Correcto(c);
+    }
+
+    /// <summary>
+    /// Crea en Meta una plantilla en un idioma (integraciones/whatsapp E7b) y vuelve a leer las de Meta para que su estado quede al día.
+    /// </summary>
+    public async Task<Resultado<PlantillaCreadaMeta>> CrearPlantillaEnMetaAsync(string idSociedad, PlantillaParaMeta plantilla, CancellationToken ct = default)
+    {
+        var c = await ConexionConCuentaAsync(idSociedad);
+        if (!c.EsCorrecto) return Resultado<PlantillaCreadaMeta>.Fallo(c.Errores);
+        var r = await cliente.CrearPlantillaAsync(c.Valor.IdCuenta!, c.Valor.Token!, plantilla, ct);
+        if (r.EsCorrecto) await ActualizarPlantillasAsync(idSociedad, ct);
+        return r;
+    }
+
+    /// <summary>Cambia en Meta el texto de una plantilla que ya existe (vuelve a revisión) y vuelve a leer las de Meta.</summary>
+    public async Task<Resultado> CambiarPlantillaEnMetaAsync(string idSociedad, string idMeta, PlantillaParaMeta plantilla, CancellationToken ct = default)
+    {
+        var c = await ConexionConCuentaAsync(idSociedad);
+        if (!c.EsCorrecto) return Resultado.Fallo(c.Errores);
+        var r = await cliente.CambiarPlantillaAsync(idMeta, c.Valor.Token!, plantilla, ct);
+        if (r.EsCorrecto) await ActualizarPlantillasAsync(idSociedad, ct);
+        return r;
+    }
+
+    /// <summary>Borra en Meta la plantilla de ese nombre (todos sus idiomas) y vuelve a leer las de Meta.</summary>
+    public async Task<Resultado> BorrarPlantillaEnMetaAsync(string idSociedad, string nombre, CancellationToken ct = default)
+    {
+        var c = await ConexionConCuentaAsync(idSociedad);
+        if (!c.EsCorrecto) return Resultado.Fallo(c.Errores);
+        var r = await cliente.BorrarPlantillaAsync(c.Valor.IdCuenta!, c.Valor.Token!, nombre, ct);
+        if (r.EsCorrecto) await ActualizarPlantillasAsync(idSociedad, ct);
+        return r;
+    }
+
     /// <summary>
     /// Envía una plantilla aprobada a un móvil y la apunta en el historial, también si Meta la rechaza (queda como Fallido con su motivo, para
     /// que se vea qué se intentó). Antes comprueba que estén todos los huecos.
@@ -231,12 +275,13 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         return r;
     }
 
-    /// <summary>La plantilla aprobada de ese nombre en el idioma del móvil (español si es +34; si no, inglés) o, si no la hay, en el otro.</summary>
+    /// <summary>La plantilla aprobada de ese nombre en el idioma del móvil (por su prefijo) o, si no la hay, en inglés y después en español.</summary>
     public async Task<Resultado<PlantillaWhatsApp>> PlantillaParaAsync(string idSociedad, string nombrePlantilla, string movil)
     {
         var idioma = PlantillaWhatsApp.IdiomaParaMovil(movil);
         var candidatas = (await PlantillasAsync(idSociedad)).Where(p => string.Equals(p.Nombre, nombrePlantilla, StringComparison.OrdinalIgnoreCase)).ToList();
-        var plantilla = candidatas.Where(p => p.Aprobada).OrderByDescending(p => p.EsDelIdioma(idioma)).FirstOrDefault();
+        // El idioma del móvil; si no está aprobada en él, inglés y después español (integraciones/whatsapp E7b).
+        var plantilla = candidatas.Where(p => p.Aprobada).OrderBy(p => p.EsDelIdioma(idioma) ? 0 : p.EsDelIdioma("en") ? 1 : p.EsDelIdioma("es") ? 2 : 3).FirstOrDefault();
         return plantilla is not null ? Resultado<PlantillaWhatsApp>.Correcto(plantilla) : Resultado<PlantillaWhatsApp>.Fallo(new Error("WhatsApp.SinPlantilla",
             candidatas.Count == 0 ? $"No está la plantilla «{nombrePlantilla}»." : $"La plantilla «{nombrePlantilla}» no está aprobada por Meta.", Titulo,
             candidatas.Count == 0 ? "Se da de alta en el Administrador de WhatsApp de Meta con ese nombre y el programa la lee con «Leer plantillas de Meta»."

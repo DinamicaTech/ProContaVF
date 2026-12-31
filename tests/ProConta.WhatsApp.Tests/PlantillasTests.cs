@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -167,7 +167,10 @@ public sealed class PlantillasTests
     [InlineData("630 101 125", "es")]
     [InlineData("+34 699 000 000", "es")]
     [InlineData("+44 7700 900123", "en")]
-    [InlineData("0033 612345678", "en")]
+    [InlineData("0033 612345678", "fr")]
+    [InlineData("+49 151 1234567", "de")]
+    [InlineData("+43 664 1234567", "de")]
+    [InlineData("+39 333 1234567", "it")]
     [InlineData(null, "en")]
     public void El_idioma_se_elige_por_el_prefijo(string? movil, string idioma) =>
         Assert.Equal(idioma, PlantillaWhatsApp.IdiomaParaMovil(movil));
