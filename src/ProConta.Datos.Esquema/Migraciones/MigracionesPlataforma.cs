@@ -535,4 +535,48 @@ public static class MigracionesPlataforma
             new("ConexionesGitHubPages", "HuellaPublicada", "Huella (SHA-256) de los datos de la última publicación, sin la hora de generación: la automatización «Publicar el Mayor (web)» solo publica si la de ahora es distinta. Vacía tras «Cambiar la clave», para que se vuelva a publicar."),
         ],
     };
+
+    /// <summary>
+    /// WhatsApp, entrega 7a (integraciones/whatsapp 2026-12-31 10:22): textos de las plantillas cambiados en Integraciones › «WhatsApp · Plantillas»
+    /// y plantillas propias para enviar a mano. Sin fila, vale el texto que trae el programa. Solo añade.
+    /// </summary>
+    public static Migracion TextosPlantillasWhatsApp { get; } = new(
+        "20261231_1120_TEXTOS_PLANTILLAS_WHATSAPP", 261231112,
+        "WhatsApp: textos cambiados de las plantillas y plantillas propias para envío manual.",
+        "integraciones/whatsapp",
+        // Sin relación con Sociedades: Access no admite más índices en esa tabla (como PlantillasWhatsApp).
+        new CrearTabla("PlantillasWhatsAppPropias",
+            "CREATE TABLE PlantillasWhatsAppPropias (IdPlantillaWhatsAppPropia COUNTER CONSTRAINT PK_PlantillasWhatsAppPropias PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Nombre TEXT(255) NOT NULL, Uso TEXT(255), CabeceraDocumento YESNO NOT NULL, Idiomas TEXT(50) NOT NULL, Huecos LONGTEXT, FechaAlta DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("PlantillasWhatsAppPropias", "UX_PlantillasWhatsAppPropias_Nombre",
+            "CREATE UNIQUE INDEX UX_PlantillasWhatsAppPropias_Nombre ON PlantillasWhatsAppPropias (IdSociedad, Nombre)"),
+        new CrearTabla("TextosPlantillasWhatsApp",
+            "CREATE TABLE TextosPlantillasWhatsApp (IdTextoPlantillaWhatsApp COUNTER CONSTRAINT PK_TextosPlantillasWhatsApp PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Nombre TEXT(255) NOT NULL, Idioma TEXT(15) NOT NULL, Cuerpo LONGTEXT NOT NULL, Ejemplos LONGTEXT, FechaCambio DATETIME NOT NULL, Operador TEXT(100))"),
+        new CrearIndice("TextosPlantillasWhatsApp", "UX_TextosPlantillasWhatsApp_Nombre",
+            "CREATE UNIQUE INDEX UX_TextosPlantillasWhatsApp_Nombre ON TextosPlantillasWhatsApp (IdSociedad, Nombre, Idioma)"))
+    {
+        Descripciones =
+        [
+            new("PlantillasWhatsAppPropias", null, "Plantillas de WhatsApp creadas por el operador en Integraciones › «WhatsApp · Plantillas» para enviar a mano (las de los procesos vienen con el programa). Sus textos van en TextosPlantillasWhatsApp."),
+            new("PlantillasWhatsAppPropias", "IdPlantillaWhatsAppPropia", "Identificador de la plantilla propia."),
+            new("PlantillasWhatsAppPropias", "IdSociedad", "Sociedad de la plantilla (cada sociedad tiene su número de WhatsApp)."),
+            new("PlantillasWhatsAppPropias", "Nombre", "Nombre de la plantilla en Meta: minúsculas, números y guion bajo."),
+            new("PlantillasWhatsAppPropias", "Uso", "Para qué sirve, en palabras del operador."),
+            new("PlantillasWhatsAppPropias", "CabeceraDocumento", "Lleva un documento PDF en la cabecera, que se adjunta al enviarla."),
+            new("PlantillasWhatsAppPropias", "Idiomas", "Idiomas en que se quiere la plantilla, separados por comas (es, en, de, fr, it)."),
+            new("PlantillasWhatsAppPropias", "Huecos", "Qué va en cada hueco {{1}}, {{2}}…, uno por línea."),
+            new("PlantillasWhatsAppPropias", "FechaAlta", "Cuándo se creó."),
+            new("PlantillasWhatsAppPropias", "Operador", "Quién la creó."),
+            new("TextosPlantillasWhatsApp", null, "Texto de una plantilla de WhatsApp en un idioma, cuando el operador lo ha cambiado o es una plantilla propia. Sin fila, vale el texto que trae el programa."),
+            new("TextosPlantillasWhatsApp", "IdTextoPlantillaWhatsApp", "Identificador del texto."),
+            new("TextosPlantillasWhatsApp", "IdSociedad", "Sociedad de la plantilla."),
+            new("TextosPlantillasWhatsApp", "Nombre", "Nombre de la plantilla (de las del programa o de las propias)."),
+            new("TextosPlantillasWhatsApp", "Idioma", "Idioma del texto: es, en, de, fr o it."),
+            new("TextosPlantillasWhatsApp", "Cuerpo", "Cuerpo del mensaje con sus huecos {{1}}, {{2}}…"),
+            new("TextosPlantillasWhatsApp", "Ejemplos", "Ejemplo de cada hueco para la revisión de Meta, uno por línea."),
+            new("TextosPlantillasWhatsApp", "FechaCambio", "Cuándo se cambió por última vez."),
+            new("TextosPlantillasWhatsApp", "Operador", "Quién lo cambió."),
+        ],
+    };
 }
