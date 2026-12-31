@@ -93,7 +93,7 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     /// </summary>
     public string? AvisoSinPlantillaDocumento => HayDocumento && !_ventanaAbierta && !_opciones.Any(o => o.Enviable)
         ? "No hay ninguna plantilla aprobada con cabecera «Documento» y han pasado más de 24 h desde el último mensaje de este móvil (o no ha escrito nunca). " +
-          "Crea la plantilla envio_documento en Configuración › Parámetros y tablas › Integraciones › «WhatsApp · Plantillas» y espera a que Meta la apruebe, " +
+          "Crea la plantilla envio_documento en Configuración › Parámetros y tablas › Integraciones › WhatsApp › pestaña «Plantillas» y espera a que Meta la apruebe, " +
           "o pide al cliente que te escriba: durante 24 horas podrás mandarle el documento sin plantilla."
         : null;
 

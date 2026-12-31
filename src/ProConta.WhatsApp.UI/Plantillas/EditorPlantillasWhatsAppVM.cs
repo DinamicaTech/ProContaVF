@@ -57,7 +57,7 @@ public sealed class HuecoPlantillaVM(EditorPlantillasWhatsAppVM editor, int nume
 }
 
 /// <summary>
-/// Parámetros y tablas › Integraciones › «WhatsApp · Plantillas» (integraciones/whatsapp E7a, maqueta v3 en sources/maquetas/PlantillasWhatsApp):
+/// Parámetros y tablas › Integraciones › WhatsApp › pestaña «Plantillas» (integraciones/whatsapp E7a, maqueta v3 en sources/maquetas/PlantillasWhatsApp):
 /// matriz de plantillas por idioma con su estado en Meta, el texto editable de cada una con sus ejemplos y la vista previa con los huecos rellenos,
 /// «Restaurar el texto del programa» y las plantillas propias. Los textos se guardan con Ctrl+G; las propias se dan de alta y se borran al momento.
 /// Crearlas en Meta llega en la entrega 7b: mientras, se copian al Administrador de WhatsApp.

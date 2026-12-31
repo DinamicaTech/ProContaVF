@@ -27,3 +27,6 @@ TokenNuki.txt
 
 # Python (pruebas del intermediario de WhatsApp)
 __pycache__/
+
+# Claves de WhatsApp que el propietario guarda a mano en el clon (no se suben nunca).
+/integracionwhatsapp.txt

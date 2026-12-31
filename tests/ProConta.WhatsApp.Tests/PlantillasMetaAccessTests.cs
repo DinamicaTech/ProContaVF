@@ -8,7 +8,7 @@ using ProConta.WhatsApp.UI.Plantillas;
 
 namespace ProConta.WhatsApp.Tests;
 
-/// <summary>Crear, cambiar y borrar plantillas en Meta desde «WhatsApp · Plantillas» (integraciones/whatsapp E7b), con Meta falsa.</summary>
+/// <summary>Crear, cambiar y borrar plantillas en Meta desde la pestaña «Plantillas» de WhatsApp (integraciones/whatsapp E7b), con Meta falsa.</summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "WhatsApp")]
 public sealed class PlantillasMetaAccessTests : IDisposable

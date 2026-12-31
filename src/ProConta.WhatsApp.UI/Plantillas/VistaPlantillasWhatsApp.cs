@@ -10,7 +10,7 @@ using System.Windows.Shapes;
 namespace ProConta.WhatsApp.UI.Plantillas;
 
 /// <summary>
-/// Vista de «WhatsApp · Plantillas» (maqueta v3 en sources/maquetas/PlantillasWhatsApp): arriba el recuento y el filtro; a la izquierda la matriz
+/// Vista de la pestaña «Plantillas» de WhatsApp (maqueta v3 en sources/maquetas/PlantillasWhatsApp): arriba el recuento y el filtro; a la izquierda la matriz
 /// de plantillas por idioma con un punto de color por estado; a la derecha el detalle con el texto editable, los huecos y la vista previa como
 /// burbuja de WhatsApp. Hecha en código, como el resto de vistas de WhatsApp construidas a mano.
 /// </summary>
