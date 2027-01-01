@@ -15,7 +15,7 @@ namespace ProConta.Facturacion.Tests;
 /// <summary>Programadas y lotes contra una copia de pruebas con datos sintéticos (RF-PRO-01..06).</summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "Facturacion")]
-public sealed class ProgramadasAccessTests : IDisposable
+public sealed partial class ProgramadasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
     private readonly Actor _actor = new("operador.prueba");
@@ -501,9 +501,9 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task UnBorradorDeOtroEjercicioSeValidaEnElDeTrabajoConAviso()
+    public async Task UnBorradorDeOtroEjercicioSeValidaEnElDeTrabajo()
     {
-        // facturacion/factura-venta 2026-12-03 13:51: el borrador de 2026 validado con 2027 activo pasa a 2027 y a su serie, con aviso.
+        // facturacion/factura-venta 2026-12-03 13:51 y 2027-01-01 10:42: el borrador de 2026 validado con 2027 activo pasa a 2027 y a su serie, sin aviso.
         await PrepararAsync();
         await EjercicioAsync(9002, 2027);
         var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
@@ -517,14 +517,7 @@ public sealed class ProgramadasAccessTests : IDisposable
         b.AnadirLinea(l);
         b = (await facturas.GuardarBorradorAsync(b, _actor)).Valor;
 
-        var sinAceptar = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, trabajo: ctx2027);
-        Assert.False(sinAceptar.Validada);
-        var aviso = Assert.Single(sinAceptar.Incidencias);
-        Assert.Equal("Facturas.CambiaDeEjercicio", aviso.Codigo);
-        Assert.True(aviso.EsAviso);
-        Assert.Equal(9001, (await facturas.ObtenerAsync(b.IdFactura))!.IdSociedadEjercicio);
-
-        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, aceptarAvisos: true, trabajo: ctx2027);
+        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, trabajo: ctx2027);
         Assert.True(v.Validada && v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + string.Join(" ", (v.ErrorContabilizacion ?? []).Select(e => e.Mensaje)));
         Assert.Equal(9002, v.Factura!.IdSociedadEjercicio);
         Assert.Equal("F20270001", v.Factura.NumeroFactura);

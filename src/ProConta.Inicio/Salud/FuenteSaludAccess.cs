@@ -191,7 +191,10 @@ public sealed class FuenteSaludAccess(IBaseDatos bd) : IFuenteSalud
 
     public Task<IReadOnlyList<DateTime>> BorradoresVentaAsync(EjercicioSociedad ejercicio, CancellationToken c = default) =>
         bd.EjecutarAsync<IReadOnlyList<DateTime>>(async s => await s.ConsultarAsync(
-            "SELECT FechaCreacion FROM Facturas WHERE IdSociedadEjercicio = ? AND EstadoFactura = 3 AND FechaCreacion IS NOT NULL",
+            // Un borrador sin número no es de ningún ejercicio: cuentan los de toda la sociedad (facturacion/factura-venta 2027-01-01).
+            "SELECT f.FechaCreacion FROM (Facturas AS f INNER JOIN SociedadesEjercicios AS e ON f.IdSociedadEjercicio = e.IdSociedadEjercicio) " +
+            "INNER JOIN SociedadesEjercicios AS t ON e.IdSociedad = t.IdSociedad WHERE t.IdSociedadEjercicio = ? AND f.EstadoFactura = 3 AND f.FechaCreacion IS NOT NULL " +
+            "AND (f.NumeroFactura IS NULL OR f.IdSociedadEjercicio = t.IdSociedadEjercicio)",
             f => f.Fecha("FechaCreacion"), ejercicio.IdSociedadEjercicio), c);
 
     public Task<IReadOnlyDictionary<string, decimal>> SaldosAsync(EjercicioSociedad ejercicio, string prefijoDesde, string prefijoHasta, DateTime hasta, CancellationToken c = default) =>

@@ -109,6 +109,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         ReanudarCommand = new ComandoDelegado(() => _ = CambiarActivasAsync(true), () => _puedeEditar && AReanudar.Count > 0);
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
         CambiarProximaCommand = new ComandoDelegado(() => _ = CambiarProximaAsync(), () => _puedeEditar && ACambiarProxima.Count > 0);
+        DeshacerUltimaCommand = new ComandoDelegado(() => _ = DeshacerUltimaAsync(), () => _puedeEditar && Ambito.Any(f => f.Datos.FacturasGeneradas > 0));
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Count > 0);
         GenerarSeleccionadasCommand = new ComandoDelegado(() => _ = GenerarAsync(AGenerar.Select(f => f.Id).ToList(), seleccionadas: true), () => _puedeEditar && AGenerar.Count > 0);
         GenerarCommand = new ComandoDelegado(() => _ = GenerarAsync(_todas.Where(p => p.Vencida).Select(p => p.Id).ToList(), seleccionadas: false), () => _puedeEditar);
@@ -221,7 +222,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     {
         _seleccion = seleccion;
         SeleccionCambiada?.Invoke(seleccion);
-        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoCambiarProxima), nameof(TextoEliminar), nameof(TextoGenerarSeleccionadas));
+        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoPausar), nameof(TextoReanudar), nameof(TextoDuplicar), nameof(TextoCambiarProxima), nameof(TextoEliminar), nameof(TextoDeshacerUltima), nameof(TextoGenerarSeleccionadas));
         Avisar(nameof(MostrarRevision));
         CommandManager.InvalidateRequerySuggested();
     }
@@ -240,6 +241,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public string TextoReanudar => ConCuenta("Reanudar", AReanudar.Count);
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
     public string TextoCambiarProxima => ConCuenta("Cambiar la próxima emisión…", ACambiarProxima.Count);
+    public string TextoDeshacerUltima => ConCuenta("Deshacer última facturación…", Ambito.Count(f => f.Datos.FacturasGeneradas > 0));
     public string TextoEliminar => ConCuenta("Eliminar", Ambito.Count);
     public string TextoGenerarSeleccionadas => ConCuenta("Generar las seleccionadas", AGenerar.Count);
     /// <summary>Las acciones de revisión salen en el menú si la pantalla las tiene (no en la ficha del tercero).</summary>
@@ -402,6 +404,7 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
     public ICommand DuplicarCommand { get; }
     public ICommand CambiarProximaCommand { get; }
     public ICommand EliminarCommand { get; }
+    public ICommand DeshacerUltimaCommand { get; }
     public ICommand VerFacturasCommand { get; }
     public ICommand GenerarCommand { get; }
     public ICommand GenerarSeleccionadasCommand { get; }
@@ -513,6 +516,21 @@ public sealed class ListadoProgramadasVM : ModeloVista, IPestanaTrabajo
         var siguientes = p.ProximasEmisiones(2);
         var luego = siguientes.Count > 1 ? $", luego {Formatos.Fecha(siguientes[1])}" : "";
         return $"{f.Codigo} · {f.Cliente}: {antes} → {Formatos.Fecha(nueva)}{luego}";
+    }
+
+    /// <summary>
+    /// «Deshacer última facturación…» (propietario 2027-01-01 10:42): quita la última factura de cada seleccionada (la elimina o la rectifica) y la
+    /// programada vuelve a tener pendiente ese vencimiento.
+    /// </summary>
+    private async Task DeshacerUltimaAsync()
+    {
+        var ids = Ambito.Where(f => f.Datos.FacturasGeneradas > 0).Select(f => f.Id).ToList();
+        if (ids.Count == 0) return;
+        var eliminacion = new EliminacionFacturas(_modulo);
+        if (await eliminacion.DeshacerAsync(ids) is not { } resumen) return;
+        await CargarAsync();
+        _modulo.FacturaCambiada();
+        eliminacion.Informar(resumen);
     }
 
     private async Task EliminarAsync()

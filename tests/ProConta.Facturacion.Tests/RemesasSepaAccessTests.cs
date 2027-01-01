@@ -20,7 +20,7 @@ namespace ProConta.Facturacion.Tests;
 /// </summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "Facturacion")]
-public sealed class RemesasSepaAccessTests : IDisposable
+public sealed partial class RemesasSepaAccessTests : IDisposable
 {
     private const string IbanUno = "ES9121000418450200051332";
     private const string IbanDos = "ES7921000813610123456789";

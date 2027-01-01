@@ -780,6 +780,8 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
 
     private async Task MostrarAsync(FacturaVenta f)
     {
+        // Un borrador sin número no es de ningún ejercicio: se trabaja con él en el de trabajo y su serie (facturacion/factura-venta 2027-01-01 10:42).
+        if (_p is null && !f.EsNueva) f = (await _s.Facturas.EnEjercicioDeTrabajoAsync(f, _s.Trabajo)).Factura;
         _pagoPropuesto = (_p?.EsNueva ?? f.EsNueva) && f.IdCliente is null;
         _formaPropuesta = f.FormaDePago;
         _diaPropuesto = f.DiaDePago;

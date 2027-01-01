@@ -140,6 +140,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         DuplicarCommand = new ComandoDelegado(() => _ = DuplicarAsync(), () => _puedeEditar && Ambito.Count > 0);
         RectificarCommand = new ComandoDelegado(() => _ = RectificarAsync(), () => _puedeRectificar && Ambito is [{ Datos: { Estado: EstadoFactura.Validada, EsRectificativa: false } }]);
         EliminarCommand = new ComandoDelegado(() => _ = EliminarAsync(), () => _puedeEditar && Ambito.Any(Eliminable));
+        EliminarValidadaCommand = new ComandoDelegado(() => _ = EliminarValidadaAsync(), () => _puedeEditar && _puedeRectificar && Ambito.Any(EsNumerada));
         VolverABorradorCommand = new ComandoDelegado(() => _ = VolverABorradorAsync(), () => _puedeValidar && Ambito is [{ Datos.Estado: EstadoFactura.PendienteValidar }]);
         PdfCommand = new ComandoDelegado(() => _ = PdfAsync(false), () => Ambito.Count > 0);
         RegenerarPdfCommand = new ComandoDelegado(() => _ = PdfAsync(true), () => _puedeEditar && Ambito.Any(f => !f.Datos.EsBorrador));
@@ -354,7 +355,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public void CambiarSeleccion(IReadOnlyList<FilaFacturaVM> seleccion)
     {
         _seleccion = seleccion;
-        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoValidar), nameof(TextoContabilizar), nameof(TextoDeshacerExportacion),nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoEnviarCorreo), nameof(TextoEnviarVeriFactu), nameof(TextoPdf), nameof(TextoRegenerarPdf));
+        Avisar(nameof(Pie), nameof(AvisoSeleccion), nameof(TextoValidar), nameof(TextoContabilizar), nameof(TextoDeshacerExportacion),nameof(TextoDuplicar), nameof(TextoEliminar), nameof(TextoEliminarValidada), nameof(TextoEnviarCorreo), nameof(TextoEnviarVeriFactu), nameof(TextoPdf), nameof(TextoRegenerarPdf));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -372,6 +373,9 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public bool VeriFactuActivo { get => _veriFactuActivo; private set => Fijar(ref _veriFactuActivo, value); }
     public string TextoDuplicar => ConCuenta("Duplicar", Ambito.Count);
     public string TextoEliminar => ConCuenta("Eliminar borrador", Ambito.Count(Eliminable));
+
+    public string TextoEliminarValidada => ConCuenta("Eliminar factura…", Ambito.Count(EsNumerada));
+    private static bool EsNumerada(FilaFacturaVM f) => !f.Datos.EsBorrador;
 
     /// <summary>Un borrador sin número: el que ya tiene número (pendiente devuelta a borrador) no se borra, dejaría un hueco en la serie.</summary>
     private static bool Eliminable(FilaFacturaVM f) => f.Datos.EsBorrador && f.Datos.NumeroFactura is null;
@@ -496,6 +500,7 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
     public ICommand DuplicarCommand { get; }
     public ICommand RectificarCommand { get; }
     public ICommand EliminarCommand { get; }
+    public ICommand EliminarValidadaCommand { get; }
     public ICommand PdfCommand { get; }
     public ICommand RegenerarPdfCommand { get; }
     public ICommand RefrescarCommand { get; }
@@ -826,6 +831,19 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
         if (!r.EsCorrecto) { Error("No se ha creado la rectificativa", r.Errores); return; }
         await CargarAsync(r.Valor.IdFactura);
         _modulo.AbrirFactura(r.Valor.IdFactura);
+    }
+
+    /// <summary>«Eliminar factura…» de las validadas: la elimina o, si dejaría un hueco, está en VeriFactu o en un trimestre cerrado, propone rectificarla.</summary>
+    private async Task EliminarValidadaAsync()
+    {
+        var ids = Ambito.Where(EsNumerada).Select(f => f.Datos.IdFactura).ToList();
+        if (ids.Count == 0) return;
+        var eliminacion = new EliminacionFacturas(_modulo);
+        if (await eliminacion.EliminarAsync(ids) is not { } resumen) return;
+        await CargarAsync();
+        _modulo.FacturaCambiada();
+        if (resumen.Programadas) _modulo.ProgramadaCambiada();
+        eliminacion.Informar(resumen);
     }
 
     private async Task EliminarAsync()
