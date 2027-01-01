@@ -1303,7 +1303,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
                     [new OpcionMensaje("Confirmar", "Hace lo que dice la propuesta", Principal: true), new OpcionMensaje("Cancelar", "Vuelve sin cambiar nada", Cancelar: true)]) != 0)
                 return;
         }
-        var r = await _servicio.EjecutarAsync(_proveedor, clave, registro, _contexto);
+        // Aviso de espera mientras dura (sale a los 0,5 s): instalar en AWS tarda minutos y sin él la pantalla parece parada (propietario 2027-01-01 12:14).
+        Resultado<ResultadoAccion> r;
+        using (var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso($"{accion.Texto}…", anotacion: accion.Texto))
+        {
+            proceso.Paso(accion.Ayuda);
+            r = await _servicio.EjecutarAsync(_proveedor, clave, registro, _contexto);
+        }
         var esPrueba = _proveedor is IConEstadoConexion conexion && conexion.AccionProbar == clave;
         if (esPrueba) Avisar(nameof(Conexion));
         if (!r.EsCorrecto)

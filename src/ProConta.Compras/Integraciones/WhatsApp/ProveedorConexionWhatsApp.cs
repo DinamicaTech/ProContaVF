@@ -39,7 +39,7 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
     [
         new("probar", "Probar la conexión", "Pregunta a Meta por el número con el token guardado (sin enviar nada) y, si el intermediario está instalado, comprueba que su URL responde a la verificación del webhook. Guarda antes los cambios.", Modifica: false),
         new("enviarprueba", "Enviar mensaje de prueba", "Envía al «Móvil para la prueba» la plantilla hello_world de Meta (en inglés), que toda cuenta tiene aprobada, y dice el id del mensaje o el error de Meta.", Modifica: false),
-        new("instalaraws", "Instalar o actualizar en AWS", "Instala en la cuenta de AWS de Integraciones › «AWS» el intermediario que recibe los mensajes (bucket privado, función y su URL), o lo pone al día con los datos de la ficha. Tarda unos minutos.", ConPropuesta: true),
+        new("instalaraws", "Instalar o actualizar en AWS", "Instala en la cuenta de AWS de Integraciones › «AWS» el intermediario que recibe los mensajes (bucket privado, función y su URL), o lo pone al día con los datos de la ficha. Tarda entre 2 y 5 minutos: no cierres el programa hasta que salga el resultado.", ConPropuesta: true),
         new("desinstalaraws", "Desinstalar de AWS", "Borra de AWS el intermediario con su bucket, incluidos los mensajes y ficheros que no se hayan recogido.", ConPropuesta: true),
     ];
 
