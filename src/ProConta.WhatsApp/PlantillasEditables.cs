@@ -213,14 +213,13 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
             return new Error("WhatsApp.HuecosSaltados", $"Los huecos tienen que ir seguidos desde {{{{1}}}}; hay {string.Join(", ", distintos.Select(n => $"{{{{{n}}}}}"))}.", registro,
                 "Meta rechaza las plantillas con huecos que se saltan un número.", "Renumera los huecos: {{1}}, {{2}}, {{3}}…");
         var limpio = cuerpo.Trim();
-        if (Hueco().Match(limpio) is { Success: true, Index: 0 } || Hueco().Matches(limpio).LastOrDefault() is { } ultimo && ultimo.Index + ultimo.Length == limpio.Length)
-            return new Error("WhatsApp.HuecoEnBorde", "El texto no puede empezar ni acabar en un hueco.", registro, "Meta lo rechaza.", "Añade una palabra antes o un punto después.");
-        // Reglas de Meta descubiertas el 2027-01-01 (integraciones/whatsapp): un hueco justo antes de «!» o «?» cuenta como final de frase
-        // (error 2388299, «¡Hola, {{1}}!»), y cada hueco necesita bastante texto fijo alrededor (error 2388293).
-        if (HuecoFinFrase().Match(limpio) is { Success: true } fin)
-            return new Error("WhatsApp.HuecoFinFrase", $"El hueco {fin.Groups[1].Value} va justo antes de «{fin.Groups[2].Value}».", registro,
-                "Meta lo toma como un hueco al final de una frase y rechaza la plantilla («Las variables no pueden estar al principio ni al final»).",
-                "Pon una coma después del hueco y sigue la frase, como «Hola, {{1}}, te escribimos…».");
+        // Meta (error 2388299, 2027-01-01) no admite un hueco al principio ni al final aunque solo lo rodeen signos o espacios: «…Un saludo, {{5}}.» acaba en hueco.
+        var nucleo = Bordes().Replace(limpio, "");
+        if (Hueco().Match(nucleo) is { Success: true, Index: 0 } || Hueco().Matches(nucleo).LastOrDefault() is { } ultimo && ultimo.Index + ultimo.Length == nucleo.Length)
+            return new Error("WhatsApp.HuecoEnBorde", "El texto no puede empezar ni acabar en un hueco, aunque lleve un signo delante o detrás.", registro,
+                "Meta lo rechaza («Las variables no pueden estar al principio ni al final de la plantilla»); un punto después del hueco no basta.",
+                "Pon palabras fijas antes del primer hueco y después del último, como «Hola, {{1}}, soy {{5}}. … Un saludo.».");
+        // Regla de Meta descubierta el 2027-01-01 (integraciones/whatsapp): cada hueco necesita bastante texto fijo alrededor (error 2388293).
         var palabras = PalabrasFijas(limpio);
         var minimo = PalabrasPorHueco * distintos.Count;
         if (distintos.Count > 0 && palabras < minimo)
@@ -265,8 +264,8 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     [GeneratedRegex(@"\{\{\s*(\d+)\s*\}\}")]
     private static partial Regex Hueco();
 
-    [GeneratedRegex(@"(\{\{\s*\d+\s*\}\})\s*([!?])")]
-    private static partial Regex HuecoFinFrase();
+    [GeneratedRegex(@"^[^\p{L}\p{N}{]+|[^\p{L}\p{N}}]+$")]
+    private static partial Regex Bordes();
 
     [GeneratedRegex(@"[\p{L}\p{N}][\p{L}\p{N}'’\-]*")]
     private static partial Regex Palabra();

@@ -331,8 +331,8 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
 
         var (causa, hacer) = subcodigo switch
         {
-            2388299 => ("Meta no admite huecos al principio ni al final del texto, y toma como final de frase un hueco seguido de «!» o «?» («¡Hola, {{1}}!»).",
-                        "Cambia el texto en la pestaña «Plantillas»: pon una coma tras el hueco («Hola, {{1}}, …») y que el texto acabe en palabras o en un punto."),
+            2388299 => ("Meta no admite huecos al principio ni al final del texto, aunque solo los separe un signo («…Un saludo, {{5}}.»).",
+                        "Cambia el texto en la pestaña «Plantillas» para que empiece y acabe en palabras fijas («Hola, {{1}}, soy {{5}}. … Un saludo.»)."),
             2388293 => ("La plantilla tiene demasiados huecos para su longitud.",
                         "Alarga el texto en la pestaña «Plantillas» con palabras fijas (unas 3 por hueco) o quita algún hueco."),
             >= 2388000 and < 2389000 => ("Meta no acepta el texto o el formato de la plantilla.",

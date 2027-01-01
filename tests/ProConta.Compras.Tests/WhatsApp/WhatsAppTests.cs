@@ -93,7 +93,7 @@ public sealed class WhatsAppTests
         Assert.Contains("error 100/2388299", e.Mensaje);
         Assert.Contains("Los parámetros al principio o al final no están permitidos: Las variables no pueden estar al principio ni al final de la plantilla.", e.Mensaje);
         Assert.DoesNotContain("Invalid parameter", e.Mensaje);
-        Assert.Contains("coma", e.AccionCorrectora);
+        Assert.Contains("palabras fijas", e.AccionCorrectora);
         var p = ClienteWhatsApp.ErrorDeMeta(400, """{"error":{"message":"Invalid parameter","code":100,"error_subcode":2388293,"error_user_title":"La proporción entre parámetros y palabras es superior al límite","error_user_msg":"Esta plantilla tiene demasiadas variables para su longitud."}}""", "crear la plantilla");
         Assert.Contains("demasiados huecos", p.Causa);
         Assert.DoesNotContain("Id del número", p.Causa);

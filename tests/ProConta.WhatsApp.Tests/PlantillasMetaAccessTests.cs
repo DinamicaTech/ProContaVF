@@ -161,7 +161,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         Assert.Equal(0, vm.NumeroFaltan);
 
         Assert.True((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", "Recordar", false, ["es"], ["Nombre", "Empresa"]), "Pruebas")).EsCorrecto);
-        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "es", "Hola {{1}}, te recordamos el pago pendiente de este mes. Un saludo, {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
+        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "es", "Hola {{1}}, te recordamos el pago pendiente de este mes. Un saludo, {{2}}. Gracias.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
         Assert.True((await p.EnviarAMetaAsync(Sociedad, "recordatorio_pago", "es")).EsCorrecto);
         await vm.CargarAsync(false);
         vm.Seleccionar(vm.Filas.Single(f => f.Nombre == "recordatorio_pago").Celdas.Single(c => c.Idioma == "es"));

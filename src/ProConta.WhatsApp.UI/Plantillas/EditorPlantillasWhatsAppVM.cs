@@ -128,6 +128,17 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     {
         SoloLectura = soloLectura;
         await RecargarAsync();
+        // Al abrir, trae de Meta el estado de aprobación sin bloquear la pantalla; si falla, se queda lo último leído sin avisar.
+        if (LeerPlantillasMeta is { } leer && _plantillas.ConMeta) _ = RefrescarDeMetaAsync(leer);
+    }
+
+    private async Task RefrescarDeMetaAsync(Func<Task<Nucleo.Resultados.Resultado>> leer)
+    {
+        try
+        {
+            if ((await leer()).EsCorrecto && !TieneCambios && !Ocupado) await RecargarAsync();
+        }
+        catch (Exception) { /* Sin conexión: vale lo último leído; «Leer plantillas de Meta» da el detalle. */ }
     }
 
     public async Task<bool> GuardarAsync()
@@ -232,6 +243,21 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         if (_borrador.TryGetValue((d.Nombre, idioma), out var b)) t = t with { Cuerpo = b.Cuerpo };
         return t.Estado;
     }
+
+    /// <summary>Estados de la leyenda de colores, en el orden del ciclo de una plantilla.</summary>
+    public static IReadOnlyList<EstadoPlantillaIdioma> EstadosLeyenda { get; } =
+        [EstadoPlantillaIdioma.Falta, EstadoPlantillaIdioma.Cambiada, EstadoPlantillaIdioma.EnRevision, EstadoPlantillaIdioma.Aprobada, EstadoPlantillaIdioma.Rechazada];
+
+    /// <summary>Nombre corto del estado para la leyenda.</summary>
+    public static string NombreEstado(EstadoPlantillaIdioma e) => e switch
+    {
+        EstadoPlantillaIdioma.Aprobada => "Aprobada",
+        EstadoPlantillaIdioma.EnRevision => "En revisión en Meta",
+        EstadoPlantillaIdioma.Rechazada => "Rechazada",
+        EstadoPlantillaIdioma.Cambiada => "Cambiada, sin enviar",
+        EstadoPlantillaIdioma.Falta => "Falta crearla",
+        _ => "No hace falta",
+    };
 
     public static string TextoEstado(EstadoPlantillaIdioma e) => e switch
     {
@@ -491,10 +517,14 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         Ocupado = true;
         var bien = 0;
         var fallos = new List<string>();
+        // Aviso de espera con el progreso (propietario 2027-01-01 21:03: «no hay ningún feedback de lo que está haciendo»).
+        using var proceso = ProConta.UI.Base.Espera.VigilanteEsperas.Proceso("Creando plantillas en Meta…", anotacion: "Crear en Meta");
         try
         {
+            var n = 0;
             foreach (var (fila, idioma) in faltan)
             {
+                proceso.Paso($"Creando {++n} de {faltan.Count}: {fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}…");
                 var r = await _plantillas.EnviarAMetaAsync(_idSociedad, fila.Nombre, idioma);
                 if (r.EsCorrecto) bien++;
                 else

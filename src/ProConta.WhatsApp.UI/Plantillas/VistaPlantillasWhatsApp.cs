@@ -93,6 +93,16 @@ public sealed class VistaPlantillasWhatsApp : UserControl
             _vm.Idiomas.Select(i => (UIElement)new TextBlock { Text = i, FontWeight = FontWeights.SemiBold, Foreground = Apagado, HorizontalAlignment = HorizontalAlignment.Center }));
         cab.Background = FondoGrupo;
         DockPanel.SetDock(cab, Dock.Top);
+        // Leyenda fija de los colores (propietario 2027-01-01 21:03: «Sería útil poder ver el estado de validación de cada mensaje»).
+        var leyenda = new WrapPanel { Margin = new Thickness(10, 6, 10, 6) };
+        foreach (var e in EditorPlantillasWhatsAppVM.EstadosLeyenda)
+        {
+            var punto = new Ellipse { Width = 9, Height = 9, Fill = (Brush)new ColorEstado().Convert(e, typeof(Brush), null!, CultureInfo.CurrentCulture), VerticalAlignment = VerticalAlignment.Center };
+            leyenda.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 0),
+                Children = { punto, new TextBlock { Text = EditorPlantillasWhatsAppVM.NombreEstado(e), Margin = new Thickness(5, 0, 0, 0), Foreground = Apagado, FontSize = 12 } } });
+        }
+        DockPanel.SetDock(leyenda, Dock.Top);
+        dock.Children.Add(leyenda);
         dock.Children.Add(cab);
 
         var vista = new CollectionViewSource { Source = _vm.Filas };
@@ -187,9 +197,12 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         titulo.Children.Add(propias);
         var nombre = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         nombre.SetBinding(TextBlock.TextProperty, nameof(EditorPlantillasWhatsAppVM.Titulo));
-        var estado = new TextBlock { Margin = new Thickness(12, 0, 0, 0), Foreground = Apagado, VerticalAlignment = VerticalAlignment.Center };
+        var estado = new TextBlock { Margin = new Thickness(6, 0, 0, 0), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         estado.SetBinding(TextBlock.TextProperty, nameof(EditorPlantillasWhatsAppVM.TituloEstado));
-        titulo.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { nombre, estado } });
+        estado.SetBinding(TextBlock.ForegroundProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.EstadoActual)) { Converter = new ColorEstado(ParaTexto: true) });
+        var puntoEstado = new Ellipse { Width = 10, Height = 10, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        puntoEstado.SetBinding(Shape.FillProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.EstadoActual)) { Converter = new ColorEstado() });
+        titulo.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { nombre, puntoEstado, estado } });
         DockPanel.SetDock(titulo, Dock.Top);
         panel.Children.Add(titulo);
 
@@ -377,10 +390,11 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         return p;
     }
 
-    private sealed class ColorEstado : IValueConverter
+    private sealed class ColorEstado(bool ParaTexto = false) : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
         {
+            EstadoPlantillaIdioma.Falta or EstadoPlantillaIdioma.NoHaceFalta when ParaTexto => Apagado,
             EstadoPlantillaIdioma.Aprobada => Pincel("#1E7B4F"),
             EstadoPlantillaIdioma.EnRevision => Pincel("#2F5D8C"),
             EstadoPlantillaIdioma.Rechazada => Pincel("#B42318"),
