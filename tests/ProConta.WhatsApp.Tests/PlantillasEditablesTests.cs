@@ -46,11 +46,11 @@ public sealed class CatalogoPlantillasWhatsAppTests
 
     // Reglas de Meta descubiertas el 2027-01-01 con sus respuestas a contacto_reserva (2388299) y cierre_reservas (2388293).
     [Theory]
-    [InlineData("¡Hola, {{1}}! Te escribimos por tu reserva en la casa. Un saludo, {{2}}.", "justo antes de «!»")]
-    [InlineData("Hi {{1}}? We are writing to you about your booking today. Regards, {{2}}.", "justo antes de «?»")]
-    [InlineData("Cierre de reservas del {{1}}: {{2}}.", "faltan 2")]
-    [InlineData("Buenos días, {{1}}, te adjunto {{2}}. Un cordial saludo, {{3}}.", "faltan 2")]
-    public void Rechaza_las_reglas_de_Meta_de_huecos_en_final_de_frase_y_de_proporcion(string cuerpo, string pista)
+    [InlineData("Hola, {{1}}, te escribimos por tu reserva en la casa. Un saludo, {{2}}.", "acabar en un hueco")]
+    [InlineData("¿{{1}}? Te escribimos por tu reserva en la casa de la playa, {{2}}, hoy.", "empezar")]
+    [InlineData("Cierre de reservas del {{1}}: {{2}}. Fin.", "faltan 1")]
+    [InlineData("Hola, {{1}}, adjunto {{2}} de {{3}}, ok.", "faltan 5")]
+    public void Rechaza_las_reglas_de_Meta_de_huecos_en_los_bordes_y_de_proporcion(string cuerpo, string pista)
     {
         var e = PlantillasEditables.ValidarTexto("x", "es", cuerpo, ["a", "b", "c"]);
         Assert.NotNull(e);
@@ -62,6 +62,7 @@ public sealed class CatalogoPlantillasWhatsAppTests
     {
         Assert.Null(PlantillasEditables.ValidarTexto("x", "es", "Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}. Revísala cuando puedas.", ["a", "b", "c"]));
         Assert.Null(PlantillasEditables.ValidarTexto("x", "es", "No he podido cerrar las reservas del {{1}}: {{2}}. Revísalo en ProContaVF.", ["a", "b"]));
+        Assert.Null(PlantillasEditables.ValidarTexto("x", "es", "Hola, {{1}}, soy {{2}}. Te escribimos por tu reserva. ¡Un saludo!", ["a", "b"]));
         Assert.Equal(6, PlantillasEditables.PalabrasFijas("Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}."));
     }
 
@@ -164,7 +165,7 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         Assert.False((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("mandato_sepa", null, false, ["es"], []), "Pruebas")).EsCorrecto);
         Assert.True((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", "Recordar un pago", false, ["es", "en"], ["Nombre", "Empresa"]), "Pruebas")).EsCorrecto);
         Assert.False((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", null, false, ["es"], []), "Pruebas")).EsCorrecto);
-        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "en", "Hi {{1}}, this is a friendly reminder about your payment. Kind regards, {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
+        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "en", "Hi {{1}}, this is a friendly reminder about your payment. Kind regards, {{2}}. Thank you.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
 
         var propia = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "recordatorio_pago");
         Assert.True(propia.Propia);
