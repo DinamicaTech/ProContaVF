@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Resultados;
@@ -46,6 +46,9 @@ public sealed record MovilWhatsApp(string Movil, string Valor, string? Etiqueta)
 /// <summary>La conexión de la sociedad con lo que necesitan el envío y la recogida de estados (token ya descifrado).</summary>
 public sealed record ConexionWhatsApp(string IdSociedad, bool Activa, string? IdNumero, string? IdCuenta, string? Token, string? RegionAws, string? BucketAws)
 {
+    /// <summary>Firma de los mensajes a huéspedes y clientes (hueco «Firma»); null, el nombre de la sociedad que pone cada proceso.</summary>
+    public string? Firma { get; init; }
+
     /// <summary>Lista para enviar: activa, con número y con token legible.</summary>
     public bool PuedeEnviar => Activa && !string.IsNullOrWhiteSpace(IdNumero) && !string.IsNullOrWhiteSpace(Token);
 
@@ -63,9 +66,9 @@ public static class RepositorioWhatsApp
 
     public static async Task<ConexionWhatsApp?> ConexionAsync(ISesionDatos s, string idSociedad) =>
         await s.ConsultarPrimeroAsync(
-            "SELECT IdSociedad, Activa, IdNumeroTelefono, IdCuentaWhatsApp, TokenProtegido, RegionAws, BucketAws FROM ConexionesWhatsApp WHERE IdSociedad = ?",
+            "SELECT IdSociedad, Activa, IdNumeroTelefono, IdCuentaWhatsApp, TokenProtegido, RegionAws, BucketAws, FirmaMensajes FROM ConexionesWhatsApp WHERE IdSociedad = ?",
             f => new ConexionWhatsApp(f.Texto("IdSociedad") ?? idSociedad, f.Logico("Activa"), f.Texto("IdNumeroTelefono"), f.Texto("IdCuentaWhatsApp"),
-                SecretoProtegido.Desproteger(f.Texto("TokenProtegido")), f.Texto("RegionAws"), f.Texto("BucketAws")), idSociedad);
+                SecretoProtegido.Desproteger(f.Texto("TokenProtegido")), f.Texto("RegionAws"), f.Texto("BucketAws")) { Firma = f.Texto("FirmaMensajes")?.Trim() is { Length: > 0 } fm ? fm : null }, idSociedad);
 
     /// <summary>Por qué no se puede enviar con esta conexión, con qué hacer; null si se puede.</summary>
     public static Error? MotivoSinEnvio(ConexionWhatsApp? c) =>

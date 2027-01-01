@@ -13,17 +13,17 @@ public class MigracionTests
     [Fact]
     public void IdentificadorConFechaYHoraObligatorio()
     {
-        Assert.Throws<ArgumentException>(() => new Migracion("20261031_PRUEBA", 261231901, "x", "datos/esquema", new AnadirColumna("T", "C", "LONG")));
-        var m = new Migracion("20261031_1910_PRUEBA", 261231901, "x", "datos/esquema", new AnadirColumna("T", "C", "LONG"));
+        Assert.Throws<ArgumentException>(() => new Migracion("20261031_PRUEBA", 991231901, "x", "datos/esquema", new AnadirColumna("T", "C", "LONG")));
+        var m = new Migracion("20261031_1910_PRUEBA", 991231901, "x", "datos/esquema", new AnadirColumna("T", "C", "LONG"));
         Assert.Equal(64, m.Hash.Length);
     }
 
     [Fact]
     public void ElHashDependeDeLaDefinicionNoDeLaDescripcion()
     {
-        var a = new Migracion("20261031_1910_PRUEBA", 261231901, "uno", "n", new AnadirColumna("T", "C", "LONG"));
-        var b = new Migracion("20261031_1910_PRUEBA", 261231901, "otro texto", "n", new AnadirColumna("T", "C", "LONG"));
-        var c = new Migracion("20261031_1910_PRUEBA", 261231901, "uno", "n", new AnadirColumna("T", "C", "TEXT(5)"));
+        var a = new Migracion("20261031_1910_PRUEBA", 991231901, "uno", "n", new AnadirColumna("T", "C", "LONG"));
+        var b = new Migracion("20261031_1910_PRUEBA", 991231901, "otro texto", "n", new AnadirColumna("T", "C", "LONG"));
+        var c = new Migracion("20261031_1910_PRUEBA", 991231901, "uno", "n", new AnadirColumna("T", "C", "TEXT(5)"));
         Assert.Equal(a.Hash, b.Hash);
         Assert.NotEqual(a.Hash, c.Hash);
     }
@@ -34,8 +34,8 @@ public class MigracionTests
         var actor = new Actor("prueba");
         var vieja = new Migracion("20261031_1910_A", 261001001, "a", "n", new AnadirColumna("T", "C", "LONG"));
         Assert.Throws<InvalidOperationException>(() => new ActualizadorEsquema(actor, [vieja]));
-        var m1 = new Migracion("20261031_1910_A", 261231902, "a", "n", new AnadirColumna("T", "C", "LONG"));
-        var m2 = new Migracion("20261031_1911_B", 261231901, "b", "n", new AnadirColumna("T", "D", "LONG"));
+        var m1 = new Migracion("20261031_1910_A", 991231902, "a", "n", new AnadirColumna("T", "C", "LONG"));
+        var m2 = new Migracion("20261031_1911_B", 991231901, "b", "n", new AnadirColumna("T", "D", "LONG"));
         Assert.Throws<InvalidOperationException>(() => new ActualizadorEsquema(actor, [m1, m2]));
     }
 
@@ -81,19 +81,19 @@ public sealed class EsquemaAccessTests : IDisposable
 
     private static Migracion[] Catalogo(params Migracion[] extra) => [.. CatalogoMigraciones.Todas, .. extra];
 
-    private static Migracion Primera => new("20261031_2320_PRUEBA_TABLA", 261231901, "Tabla de prueba", "datos/esquema",
+    private static Migracion Primera => new("20261031_2320_PRUEBA_TABLA", 991231901, "Tabla de prueba", "datos/esquema",
         new CrearTabla("PruebaEsquema", "CREATE TABLE PruebaEsquema (Id COUNTER CONSTRAINT PK_PruebaEsquema PRIMARY KEY, Nombre TEXT(50) NOT NULL)"),
         new CrearIndice("PruebaEsquema", "UX_PruebaEsquema_Nombre", "CREATE UNIQUE INDEX UX_PruebaEsquema_Nombre ON PruebaEsquema (Nombre)"));
 
-    private static Migracion Segunda => new("20261031_2321_PRUEBA_COLUMNA", 261231902, "Columna de prueba", "datos/esquema",
+    private static Migracion Segunda => new("20261031_2321_PRUEBA_COLUMNA", 991231902, "Columna de prueba", "datos/esquema",
         new AnadirColumna("PruebaEsquema", "Activa", "YESNO"));
 
-    private static Migracion Rota => new("20261031_2322_PRUEBA_ROTA", 261231903, "Falla a mitad", "datos/esquema",
+    private static Migracion Rota => new("20261031_2322_PRUEBA_ROTA", 991231903, "Falla a mitad", "datos/esquema",
         new AnadirColumna("PruebaEsquema", "Antes", "LONG"),
         new PasoPersonalizado("Paso que falla", "SQL INVÁLIDO", (_, _) => Task.FromResult(false),
             (s, _) => s.EjecutarAsync("ALTER TABLE TablaQueNoExiste ADD COLUMN X LONG")));
 
-    private static Migracion SustituyeIndice => new("20261031_2323_PRUEBA_SUSTITUYE", 261231904, "Sustituye un índice", "datos/esquema",
+    private static Migracion SustituyeIndice => new("20261031_2323_PRUEBA_SUSTITUYE", 991231904, "Sustituye un índice", "datos/esquema",
         new PasoPersonalizado("Quitar el índice UX_PruebaEsquema_Nombre", "DROP INDEX UX_PruebaEsquema_Nombre ON PruebaEsquema",
             (_, e) => Task.FromResult(!e.ExisteIndice("PruebaEsquema", "UX_PruebaEsquema_Nombre")),
             (s, _) => s.EjecutarAsync("DROP INDEX UX_PruebaEsquema_Nombre ON PruebaEsquema")),
@@ -114,7 +114,7 @@ public sealed class EsquemaAccessTests : IDisposable
     }
 
     /// <summary>Rellena una fila de datos; su comprobación mira si está (datos/esquema 2026-12-17).</summary>
-    private static Migracion ConDatos => new("20261031_2324_PRUEBA_DATOS", 261231905, "Rellena datos", "datos/esquema",
+    private static Migracion ConDatos => new("20261031_2324_PRUEBA_DATOS", 991231905, "Rellena datos", "datos/esquema",
         new PasoDatos("Dar de alta la fila «Uno»", "INSERT INTO PruebaEsquema (Nombre) VALUES ('Uno')",
             async (s, _) => Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM PruebaEsquema WHERE Nombre = 'Uno'"), System.Globalization.CultureInfo.InvariantCulture) > 0,
             (s, _) => s.EjecutarAsync("INSERT INTO PruebaEsquema (Nombre) VALUES ('Uno')")));

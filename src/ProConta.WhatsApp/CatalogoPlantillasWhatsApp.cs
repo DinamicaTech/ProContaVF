@@ -28,6 +28,25 @@ public static class CatalogoPlantillasWhatsApp
     public static IReadOnlyList<(string Codigo, string Nombre)> Idiomas { get; } =
         [("es", "Español"), ("en", "Inglés"), ("de", "Alemán"), ("fr", "Francés"), ("it", "Italiano")];
 
+    /// <summary>
+    /// Hueco con que acaban las plantillas a huéspedes y clientes: la firma de la ficha de WhatsApp o, si está vacía, el nombre de la sociedad
+    /// (antes «Empresa»; propietario 2027-01-01 13:07).
+    /// </summary>
+    public const string HuecoFirma = "Firma";
+
+    /// <summary>Posición (desde 0) del hueco «Firma» en la plantilla del catálogo de ese nombre; null si no es del catálogo o no firma.</summary>
+    public static int? PosicionFirma(string nombrePlantilla) =>
+        Buscar(nombrePlantilla)?.Huecos.Select((h, i) => (h, i)).Where(x => x.h.Descripcion == HuecoFirma).Select(x => (int?)x.i).FirstOrDefault();
+
+    /// <summary>Los valores con la firma en el hueco «Firma» de la plantilla; sin firma (o si la plantilla no firma), tal cual.</summary>
+    public static IReadOnlyList<string> ConFirma(string nombrePlantilla, IReadOnlyList<string> valores, string? firma)
+    {
+        if (string.IsNullOrWhiteSpace(firma) || PosicionFirma(nombrePlantilla) is not int i || i >= valores.Count) return valores;
+        var r = valores.ToArray();
+        r[i] = firma.Trim();
+        return r;
+    }
+
     public static string NombreIdioma(string codigo) => Idiomas.FirstOrDefault(i => i.Codigo == codigo).Nombre ?? codigo;
 
     private static readonly string[] Huesped = ["es", "en", "de", "fr", "it"], Cliente = ["es", "en"], Interno = ["es"];
@@ -38,7 +57,7 @@ public static class CatalogoPlantillasWhatsApp
     [
         new("contacto_reserva", GrupoHuespedes, "Saludo para abrir WhatsApp con el huésped",
             "«Enviar WhatsApp…» de una reserva (Listado, Calendario y Planning) cuando han pasado más de 24 horas", Huesped, false,
-            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Entrada", "02/01/2027"), ("Salida", "05/01/2027"), ("Empresa", "Sociedad de ejemplo")),
+            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Entrada", "02/01/2027"), ("Salida", "05/01/2027"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "¡Hola, {{1}}! Te escribimos por tu reserva en {{2}} del {{3}} al {{4}}. Si te va bien que nos comuniquemos por Whatsapp, por favor, contesta a este mensaje. Un saludo, {{5}}.",
@@ -49,7 +68,7 @@ public static class CatalogoPlantillasWhatsApp
             }),
         new("enlace_tasa_turistica", GrupoHuespedes, "Enlace para pagar la tasa turística",
             "Automatización del enlace de la tasa y «Enviar el enlace de la tasa…» de la reserva", Huesped, false,
-            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Enlace de pago", "https://huespedes.example.com/t/AB12"), ("Empresa", "Sociedad de ejemplo")),
+            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Enlace de pago", "https://huespedes.example.com/t/AB12"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "¡Hola, {{1}}! Esperamos que disfrutes de tu estancia en {{2}}. La normativa nos exige cobrar una tasa turística por cada huésped adulto y noche. En este enlace puedes pagarla de forma segura y ver cómo se calcula: {{3}}. Un saludo, {{4}}.",
@@ -61,7 +80,7 @@ public static class CatalogoPlantillasWhatsApp
         new("codigo_acceso", GrupoHuespedes, "Código de la puerta (Nuki)",
             "Envío automático del código y «Enviar el código de acceso al huésped…» de la reserva", Huesped, false,
             H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Código", "345678"), ("Día de entrada", "02/01/2027"), ("Hora de entrada", "16:00"),
-              ("Día de salida", "05/01/2027"), ("Hora de salida", "11:00"), ("Empresa", "Sociedad de ejemplo")),
+              ("Día de salida", "05/01/2027"), ("Hora de salida", "11:00"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "¡Hola, {{1}}! Tu código de acceso para {{2}} es {{3}}. Vale desde el {{4}} a las {{5}} hasta el {{6}} a las {{7}}: márcalo en el teclado de la puerta. Un saludo, {{8}}.",
@@ -72,28 +91,28 @@ public static class CatalogoPlantillasWhatsApp
             }),
         new("aviso_revision_renta", GrupoClientes, "Subida de la renta por IPC/IRAV", "Revisión de rentas de las programadas, al aplicar la revisión", Cliente, false,
             H(("Nombre", "Luis"), ("Inmueble", "Mayor 61, 2º"), ("Índice", "IPC"), ("Variación", "2,8 %"), ("Fecha de efecto", "01/02/2027"), ("Importe nuevo", "812,40 €"),
-              ("Importe anterior", "790,27 €"), ("Empresa", "Sociedad de ejemplo")),
+              ("Importe anterior", "790,27 €"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "Buenos días, {{1}}, solo para informarte que a partir del {{5}} el recibo del alquiler de {{2}} vendrá incrementado según el {{3}} ({{4}}) vigente. El importe del nuevo recibo será de {{6}} (antes {{7}}). Un cordial saludo, {{8}}.",
                 ["en"] = "Good morning, {{1}}, just to let you know that from {{5}} the rent payment for {{2}} will be increased according to the current {{3}} ({{4}}). The new payment will be {{6}} (previously {{7}}). Kind regards, {{8}}.",
             }),
         new("aviso_recibo_devuelto", GrupoClientes, "Recibo devuelto por el banco", "Remesas SEPA, al apuntar una devolución", Cliente, false,
-            H(("Nombre", "Luis"), ("Factura", "F2026-0142"), ("Importe", "812,40 €"), ("IBAN para la transferencia", "ES12 0000 0000 0000 0000 0000"), ("Empresa", "Sociedad de ejemplo")),
+            H(("Nombre", "Luis"), ("Factura", "F2026-0142"), ("Importe", "812,40 €"), ("IBAN para la transferencia", "ES12 0000 0000 0000 0000 0000"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "Buenos días, {{1}}, para informarte que nos ha llegado devuelto el recibo de la factura {{2}} por importe de {{3}}. Por favor, confírmame si quieres que volvamos a pasar el recibo o si prefieres hacer una transferencia a {{4}}. Un cordial saludo, {{5}}.",
                 ["en"] = "Good morning, {{1}}, just to let you know that the direct debit for invoice {{2}} for {{3}} has been returned to us. Please let me know whether you would like us to collect it again or would rather make a bank transfer to {{4}}. Kind regards, {{5}}.",
             }),
         new("mandato_sepa", GrupoClientes, "Orden de domiciliación SEPA para firmar", "Ficha del tercero › Contabilidad › «Enviar el mandato SEPA…»", Cliente, true,
-            H(("Nombre", "Luis"), ("Cuenta (IBAN)", "ES12 •••• 0000"), ("Empresa", "Sociedad de ejemplo")),
+            H(("Nombre", "Luis"), ("Cuenta (IBAN)", "ES12 •••• 0000"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "Buenos días, {{1}}, te adjunto la orden de domiciliación SEPA para poder girar los recibos de alquiler en tu cuenta {{2}}. Por favor, envíamela firmada. Gracias de antemano. {{3}}.",
                 ["en"] = "Good morning, {{1}}, please find attached the SEPA direct debit mandate so that we can collect the rent payments from your account {{2}}. Please send it back to me signed. Thank you in advance. {{3}}.",
             }),
         new("envio_documento", GrupoClientes, "Envío de una factura, un contrato o un certificado", "«Enviar por WhatsApp…» de facturas, contratos y certificados", Cliente, true,
-            H(("Nombre", "Luis"), ("Qué documento", "la factura F2026-0142"), ("Empresa", "Sociedad de ejemplo")),
+            H(("Nombre", "Luis"), ("Qué documento", "la factura F2026-0142"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
                 ["es"] = "Buenos días, {{1}}, te adjunto {{2}}. Un cordial saludo, {{3}}.",

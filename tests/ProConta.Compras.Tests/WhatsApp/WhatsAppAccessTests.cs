@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using ProConta.Compras.Integraciones.WhatsApp;
 using ProConta.Compras.Mantenimiento;
 using ProConta.Compras.Reconocimiento;
@@ -76,8 +76,10 @@ public sealed class WhatsAppAccessTests : IDisposable
         r["IdCuentaWhatsApp"] = "9876543210";
         r["Token"] = Token;
         r["MovilPrueba"] = "630 00 00 00";
+        r["FirmaMensajes"] = " Marta ";
         Assert.Empty(p.Validar(r));
         var guardado = (await p.GuardarAsync(r, _c)).Valor!;
+        Assert.Equal("Marta", guardado["FirmaMensajes"]);
         Assert.Equal((null, "Sí", "No"), (guardado["Token"], guardado["EstadoToken"], guardado["EstadoSecretoApp"]));
         Assert.Equal("+34630000000", guardado["MovilPrueba"]);
         var verificacion = guardado.Texto("TokenVerificacion")!;
@@ -91,6 +93,7 @@ public sealed class WhatsAppAccessTests : IDisposable
         // Volver a guardar con los secretos vacíos los conserva, y el token de verificación no cambia.
         guardado["SecretoApp"] = SecretoApp;
         var otra = (await p.GuardarAsync(guardado, _c)).Valor!;
+        Assert.Equal("Marta", otra["FirmaMensajes"]);
         Assert.Equal(("Sí", "Sí", verificacion), (otra.Texto("EstadoToken"), otra.Texto("EstadoSecretoApp"), otra.Texto("TokenVerificacion")));
 
         // Probar sin intermediario: lee el número y lo guarda.

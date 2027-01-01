@@ -51,11 +51,13 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     private bool _sinPlantilla;
     private string _pie = "";
     private int _comprobacion;
+    private readonly string? _firma;
 
     internal EnviarWhatsAppVM(ModuloWhatsApp modulo, int? idTercero, string nombre, IReadOnlyList<MovilWhatsApp> moviles, IReadOnlyList<PlantillaWhatsApp> plantillas, string? movil,
-        DocumentoWhatsApp? documento = null)
+        DocumentoWhatsApp? documento = null, string? firma = null)
     {
         _modulo = modulo;
+        _firma = firma;
         Documento = documento;
         _plantillas = plantillas;
         IdTercero = idTercero;
@@ -257,6 +259,13 @@ public sealed class EnviarWhatsAppVM : ModeloVista
     /// <summary>Valor propuesto para un hueco: lo que da el documento con ese nombre (nombre, numero, importe…) o el nombre del tercero.</summary>
     private string Sugerencia(HuecoPlantilla h)
     {
+        // El hueco «Firma» (o uno llamado firma/empresa) lleva la firma de la ficha de WhatsApp si la hay (propietario 2027-01-01 13:07).
+        var esFirma = h.Nombre.Equals("firma", StringComparison.OrdinalIgnoreCase) || h.Nombre.Equals("empresa", StringComparison.OrdinalIgnoreCase)
+            || _plantilla is { } o && h.Parte == ParteHueco.Cuerpo && CatalogoPlantillasWhatsApp.PosicionFirma(o.Plantilla.Nombre) is int p && h.Nombre == (p + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (esFirma && !string.IsNullOrWhiteSpace(_firma)) return _firma.Trim();
+        if (esFirma && Documento?.Sugerencias is { } sf)
+            foreach (var (clave, valor) in sf)
+                if (clave.Equals("empresa", StringComparison.OrdinalIgnoreCase) || clave.Equals("firma", StringComparison.OrdinalIgnoreCase)) return valor;
         if (Documento?.Sugerencias is { } s)
             foreach (var (clave, valor) in s)
                 if (string.Equals(clave, h.Nombre, StringComparison.OrdinalIgnoreCase)) return valor;

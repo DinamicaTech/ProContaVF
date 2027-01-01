@@ -160,6 +160,9 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
         new("NombreVisible", "Nombre en WhatsApp") { Grupo = "meta", SoloLectura = true, Ancho = "l", Ayuda = "El nombre verificado del número en WhatsApp; lo rellena «Probar la conexión»." },
         new("MovilPrueba", "Móvil para la prueba", TipoCampo.Codigo) { Grupo = "meta", Longitud = 20, Ancho = "m", NuevaFila = true, Sinonimos = ["prueba", "hello world"],
             Ayuda = "Móvil al que «Enviar mensaje de prueba» manda la plantilla hello_world, con prefijo de país (+34 630 000 000). Nueve cifras sin prefijo se toman de España." },
+        // La firma de los WhatsApp a huéspedes y clientes (propietario 2027-01-01 13:07: «querría firmar con 'Marta'»).
+        new("FirmaMensajes", "Firma de los mensajes") { Grupo = "meta", Longitud = 100, Ancho = "l", NuevaFila = true, Sinonimos = ["firma", "empresa", "saludo"],
+            Ayuda = "Cómo acaban los WhatsApp a huéspedes y clientes («Un saludo, Marta.»): va en el hueco «Firma» de las plantillas. Vacía, firman con el nombre de la sociedad." },
         new("UrlWebhook", "URL del webhook") { Grupo = "webhook", SoloLectura = true, Ancho = "f",
             Ayuda = "Dirección pública del intermediario de AWS. Cópiala en Meta: tu app › WhatsApp › Configuración › Webhook › «URL de devolución de llamada». Sale al instalar el intermediario." },
         new("TokenVerificacion", "Token de verificación") { Grupo = "webhook", SoloLectura = true, Ancho = "l", NuevaFila = true,
@@ -200,23 +203,23 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
         Task.FromResult(new RegistroMantenimiento(null, new Dictionary<string, object?>
         {
             ["Activa"] = true, ["IdNumeroTelefono"] = null, ["IdCuentaWhatsApp"] = null, ["Token"] = null, ["EstadoToken"] = "No", ["SecretoApp"] = null,
-            ["EstadoSecretoApp"] = "No", ["NumeroVisible"] = null, ["NombreVisible"] = null, ["MovilPrueba"] = null, ["UrlWebhook"] = null,
+            ["EstadoSecretoApp"] = "No", ["NumeroVisible"] = null, ["NombreVisible"] = null, ["MovilPrueba"] = null, ["FirmaMensajes"] = null, ["UrlWebhook"] = null,
             ["TokenVerificacion"] = "Se genera al guardar", ["RegionAws"] = null, ["NombrePilaAws"] = null, ["BucketAws"] = null, ["FechaInstalacion"] = "Sin instalar",
             ["UltimoCambio"] = "Nunca",
         }));
 
     private sealed record Fila(string IdSociedad, bool Activa, string? IdNumero, string? IdCuenta, string? NumeroVisible, string? NombreVisible, string? Token,
         string? SecretoApp, string? TokenVerificacion, string? MovilPrueba, string? Region, string? Pila, string? Bucket, string? Url, DateTime? FechaInstalacion,
-        DateTime? FechaModificacion, string? Operador);
+        DateTime? FechaModificacion, string? Operador, string? Firma);
 
     private Task<Fila?> LeerFilaAsync(string idSociedad) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
             $"SELECT IdSociedad, Activa, IdNumeroTelefono, IdCuentaWhatsApp, NumeroVisible, NombreVisible, TokenProtegido, SecretoAppProtegido, TokenVerificacionProtegido, " +
-            $"MovilPrueba, RegionAws, NombrePilaAws, BucketAws, UrlWebhook, FechaInstalacion, FechaModificacion, OperadorModificacion FROM {Tabla} WHERE IdSociedad = ?",
+            $"MovilPrueba, RegionAws, NombrePilaAws, BucketAws, UrlWebhook, FechaInstalacion, FechaModificacion, OperadorModificacion, FirmaMensajes FROM {Tabla} WHERE IdSociedad = ?",
             f => new Fila((f.Texto("IdSociedad") ?? "").Trim(), f.Logico("Activa"), f.Texto("IdNumeroTelefono"), f.Texto("IdCuentaWhatsApp"), f.Texto("NumeroVisible"),
                 f.Texto("NombreVisible"), f.Texto("TokenProtegido"), f.Texto("SecretoAppProtegido"), f.Texto("TokenVerificacionProtegido"), f.Texto("MovilPrueba"),
                 f.Texto("RegionAws"), f.Texto("NombrePilaAws"), f.Texto("BucketAws"), f.Texto("UrlWebhook"), f.FechaNula("FechaInstalacion"), f.FechaNula("FechaModificacion"),
-                f.Texto("OperadorModificacion")), idSociedad));
+                f.Texto("OperadorModificacion"), f.Texto("FirmaMensajes")), idSociedad));
 
     private static string EstadoSecreto(string? protegido, string noLegible) =>
         string.IsNullOrWhiteSpace(protegido) ? "No" : SecretoProtegido.Desproteger(protegido) is null ? noLegible : "Sí";
@@ -229,7 +232,7 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             ["Activa"] = f.Activa, ["IdNumeroTelefono"] = f.IdNumero, ["IdCuentaWhatsApp"] = f.IdCuenta, ["Token"] = null,
             ["EstadoToken"] = EstadoSecreto(f.Token, "No se puede leer: escríbelo de nuevo"), ["SecretoApp"] = null,
             ["EstadoSecretoApp"] = EstadoSecreto(f.SecretoApp, "No se puede leer: escríbela de nuevo"),
-            ["NumeroVisible"] = f.NumeroVisible, ["NombreVisible"] = f.NombreVisible, ["MovilPrueba"] = f.MovilPrueba, ["UrlWebhook"] = f.Url,
+            ["NumeroVisible"] = f.NumeroVisible, ["NombreVisible"] = f.NombreVisible, ["MovilPrueba"] = f.MovilPrueba, ["FirmaMensajes"] = f.Firma, ["UrlWebhook"] = f.Url,
             ["TokenVerificacion"] = SecretoProtegido.Desproteger(f.TokenVerificacion) ?? "Se genera al guardar",
             ["RegionAws"] = f.Region, ["NombrePilaAws"] = f.Pila, ["BucketAws"] = f.Bucket,
             ["FechaInstalacion"] = f.FechaInstalacion is { } fi ? Fecha(fi) : "Sin instalar",
@@ -282,8 +285,9 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             var verificacion = await s.ConsultarPrimeroAsync($"SELECT TokenVerificacionProtegido FROM {Tabla} WHERE IdSociedad = ?", f => f.Texto("TokenVerificacionProtegido") ?? "", sociedad);
             if (verificacion is null)
                 await s.EjecutarAsync($"INSERT INTO {Tabla} (IdSociedad, Activa) VALUES (?, ?)", sociedad, r.Logico("Activa"));
-            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, IdNumeroTelefono = ?, IdCuentaWhatsApp = ?, MovilPrueba = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
-                r.Logico("Activa"), r.Texto("IdNumeroTelefono")?.Trim(), r.Texto("IdCuentaWhatsApp")?.Trim(), movil, ahora, c.Actor.Nombre, sociedad);
+            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, IdNumeroTelefono = ?, IdCuentaWhatsApp = ?, MovilPrueba = ?, FirmaMensajes = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
+                r.Logico("Activa"), r.Texto("IdNumeroTelefono")?.Trim(), r.Texto("IdCuentaWhatsApp")?.Trim(), movil, r.Texto("FirmaMensajes")?.Trim() is { Length: > 0 } firma ? firma : null,
+                ahora, c.Actor.Nombre, sociedad);
             // El token de verificación se genera una vez (o si el guardado ya no se puede leer) y se conserva.
             if (SecretoProtegido.Desproteger(verificacion) is null)
                 await s.EjecutarAsync($"UPDATE {Tabla} SET TokenVerificacionProtegido = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(NuevoTokenVerificacion()), sociedad);

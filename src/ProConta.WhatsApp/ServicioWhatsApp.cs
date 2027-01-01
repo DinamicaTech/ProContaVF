@@ -270,7 +270,7 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         var movil = moviles[0].Movil;
         var plantilla = await PlantillaParaAsync(idSociedad, nombrePlantilla, movil);
         if (!plantilla.EsCorrecto) return Resultado<MensajeWhatsApp>.Fallo(plantilla.Errores);
-        var huecos = ValoresAviso(plantilla.Valor, valores);
+        var huecos = ValoresAviso(plantilla.Valor, await ConFirmaAsync(idSociedad, nombrePlantilla, valores));
         var r = await EnviarPlantillaAsync(idSociedad, idTercero, movil, plantilla.Valor, huecos, operador, ct, documento, tipoOrigen, idOrigen);
         return r;
     }
@@ -303,8 +303,19 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
         if (!plantilla.EsCorrecto && plantilla.Errores[0].Codigo == "WhatsApp.SinPlantilla" && (await ActualizarPlantillasAsync(idSociedad, ct)).EsCorrecto)
             plantilla = await PlantillaParaAsync(idSociedad, nombrePlantilla, destino);
         if (!plantilla.EsCorrecto) return Resultado<MensajeWhatsApp>.Fallo(plantilla.Errores);
-        return await EnviarPlantillaAsync(idSociedad, null, destino, plantilla.Valor, ValoresAviso(plantilla.Valor, valores), operador, ct, null, tipoOrigen, idReserva, idReserva);
+        return await EnviarPlantillaAsync(idSociedad, null, destino, plantilla.Valor, ValoresAviso(plantilla.Valor, await ConFirmaAsync(idSociedad, nombrePlantilla, valores)),
+            operador, ct, null, tipoOrigen, idReserva, idReserva);
     }
+
+    /// <summary>La firma de la ficha de WhatsApp; null si está vacía (firma cada proceso con el nombre de la sociedad).</summary>
+    public async Task<string?> FirmaAsync(string idSociedad) => (await ConexionAsync(idSociedad))?.Firma;
+
+    /// <summary>
+    /// Los valores de un proceso con la firma de la ficha en el hueco «Firma» de su plantilla (propietario 2027-01-01 13:07): los procesos siguen
+    /// poniendo ahí el nombre de la sociedad, que vale si la firma está vacía.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ConFirmaAsync(string idSociedad, string nombrePlantilla, IReadOnlyList<string> valores) =>
+        CatalogoPlantillasWhatsApp.PosicionFirma(nombrePlantilla) is null ? valores : CatalogoPlantillasWhatsApp.ConFirma(nombrePlantilla, valores, await FirmaAsync(idSociedad));
 
     /// <summary>
     /// Los mensajes de WhatsApp de una reserva (E5): los asignados a ella y los de su móvil entre un mes antes de la entrada y un mes después de la
