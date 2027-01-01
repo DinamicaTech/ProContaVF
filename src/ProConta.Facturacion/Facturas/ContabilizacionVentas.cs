@@ -497,6 +497,45 @@ public sealed class ContabilizadorVentas(IBaseDatos bd, IMotorAsientos motor, IC
         return Resultado<string>.Correcto(texto + ".");
     }
 
+    /// <summary>
+    /// Si la contabilidad deja borrar la factura con su asiento (facturacion/factura-venta 2027-01-01 10:42): su asiento vigente, si lo tiene, y por
+    /// qué no se puede, o null si se puede.
+    /// </summary>
+    public async Task<(int? IdAsiento, string? Impide)> ComprobarEliminarAsync(FacturaVenta f)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        var estado = await EstadoAsync(f.IdFactura);
+        if (estado.Anulado is int anulado) return (estado.Vigente, $"su asiento {anulado}, de un trimestre cerrado, ya tiene un contra-asiento, así que está en los libros");
+        if (estado.Vigente is not int vigente)
+        {
+            var enLibro = Convert.ToInt32(await bd.EjecutarAsync(s => s.EscalarAsync("SELECT COUNT(*) FROM IVARepercutido WHERE IdFactura = ?", f.IdFactura)), System.Globalization.CultureInfo.InvariantCulture);
+            return (null, enLibro > 0 ? "está en el libro de IVA repercutido sin un asiento de ProContaVF" : null);
+        }
+        var plan = await PlanDeshacerAsync(f);
+        return (vigente, plan.Modo == ModoDeshacerVenta.BorrarAsiento ? null : $"su asiento {vigente} es de un trimestre cerrado, ya declarado, o viene del ERP");
+    }
+
+    /// <summary>
+    /// Borra el asiento vigente de la factura con su registro del libro de IVA, si lo tiene, y en la misma transacción lo que haga
+    /// <paramref name="borrar"/> (la factura). Solo si <see cref="ComprobarEliminarAsync"/> lo permite; el motor vuelve a comprobar el trimestre.
+    /// </summary>
+    public async Task<Resultado> EliminarAsync(FacturaVenta f, Actor actor, Func<ISesionDatos, Task> borrar)
+    {
+        ArgumentNullException.ThrowIfNull(f);
+        ArgumentNullException.ThrowIfNull(borrar);
+        var estado = await EstadoAsync(f.IdFactura);
+        if (estado.Vigente is null)
+        {
+            await bd.EnTransaccionAsync(async s => { await borrar(s); return true; });
+            return Resultado.Correcto();
+        }
+        var ejercicio = await sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
+        if (ejercicio is null) return Resultado.Fallo(new Error("Contabilizacion.SinEjercicio", "No encuentro el ejercicio de la factura.", f.Rotulo, "Se ha borrado de la configuración después de crear la factura.", "Comprueba en Configuración › Parámetros y tablas › Ejercicios que sigue el ejercicio de la factura; si falta, avisa a quien te da soporte con «Copiar»."));
+        var r = await motor.EliminarLoteAsync(ejercicio.Contexto, AsientoVenta.Lote(f.IdFactura, estado.Generacion), actor, $"Eliminar la factura {f.NumeroFactura}",
+            new TrabajoLote(Antes: BorrarLibroAsync, Despues: async (s, _) => { await borrar(s); return Resultado.Correcto(); }));
+        return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
+    }
+
     private sealed record EstadoExportacion(int? Vigente, int? Anulado, int Generacion);
 
     private Task<EstadoExportacion> EstadoAsync(int idFactura) => bd.EjecutarAsync(async s =>

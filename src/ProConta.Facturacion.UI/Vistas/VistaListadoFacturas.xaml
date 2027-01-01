@@ -20,6 +20,7 @@
     <pc:Atajo Id="Facturas.DeshacerExportacion" Command="{Binding DeshacerExportacionCommand}" />
     <pc:Atajo Id="Facturas.Duplicar" Command="{Binding DuplicarCommand}" />
     <pc:Atajo Id="Facturas.Eliminar" Command="{Binding EliminarCommand}" />
+    <pc:Atajo Id="Facturas.EliminarValidada" Command="{Binding EliminarValidadaCommand}" />
     <pc:Atajo Id="Facturas.Pdf" Command="{Binding PdfCommand}" />
     <pc:Atajo Id="Facturas.RegenerarPdf" Command="{Binding RegenerarPdfCommand}" />
     <pc:Atajo Id="Facturas.EnviarCorreo" Command="{Binding EnviarCorreoCommand}" />
@@ -118,6 +119,7 @@
               <MenuItem InputGestureText="{pc:Tecla Facturas.DeshacerExportacion}" Header="{Binding TextoDeshacerExportacion}" Command="{Binding DeshacerExportacionCommand}" ToolTip="Quita el asiento de las facturas seleccionadas: lo borra si es del trimestre activo o posterior y hace un contra-asiento si es de uno cerrado. No se puede con las enviadas a VeriFactu" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.Duplicar}" Header="{Binding TextoDuplicar}" Command="{Binding DuplicarCommand}" ToolTip="Crea un borrador con el cliente y las líneas de cada factura seleccionada" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.Eliminar}" Header="{Binding TextoEliminar}" Command="{Binding EliminarCommand}" ToolTip="Borra los borradores seleccionados; no consumen número" />
+              <MenuItem InputGestureText="{pc:Tecla Facturas.EliminarValidada}" Header="{Binding TextoEliminarValidada}" Command="{Binding EliminarValidadaCommand}" ToolTip="Elimina las facturas numeradas seleccionadas con su asiento si son las últimas de su serie, no se han enviado a VeriFactu y su trimestre está abierto; si no, propone rectificarlas. Antes explica qué pasará con cada una" />
               <Separator />
               <MenuItem InputGestureText="{pc:Tecla Facturas.Pdf}" Header="{Binding TextoPdf}" Command="{Binding PdfCommand}" ToolTip="Abre el PDF de la factura y lo archiva si aún no lo está; con varias, los archiva todos. Un borrador sale como proforma, sin número ni validez fiscal" />
               <MenuItem InputGestureText="{pc:Tecla Facturas.RegenerarPdf}" Header="{Binding TextoRegenerarPdf}" Command="{Binding RegenerarPdfCommand}" ToolTip="Vuelve a crear el PDF de las facturas numeradas con la plantilla actual y sus datos congelados; el número y los importes no cambian" />

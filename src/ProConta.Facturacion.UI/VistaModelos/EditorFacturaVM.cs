@@ -780,6 +780,8 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
 
     private async Task MostrarAsync(FacturaVenta f)
     {
+        // Un borrador sin número no es de ningún ejercicio: se trabaja con él en el de trabajo y su serie (facturacion/factura-venta 2027-01-01 10:42).
+        if (_p is null && !f.EsNueva) f = (await _s.Facturas.EnEjercicioDeTrabajoAsync(f, _s.Trabajo)).Factura;
         _pagoPropuesto = (_p?.EsNueva ?? f.EsNueva) && f.IdCliente is null;
         _formaPropuesta = f.FormaDePago;
         _diaPropuesto = f.DiaDePago;
@@ -1090,7 +1092,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         var previas = await _s.Facturas.ComprobarAsync(_f, _s.Trabajo);
         if (previas.Any(i => !i.EsAviso)) { MostrarIncidencias(previas); return; }
         var serie = Serie?.Prefijo.Trim() ?? "";
-        var fecha = _f.FechaFactura is { } d ? Formatos.Fecha(d) : Formatos.Fecha(DateTime.Today);
+        var fecha = Formatos.Fecha(await _s.Facturas.FechaAlValidarAsync(_f, _s.Trabajo));
         var avisos = previas.Where(i => i.EsAviso).Select(i => i.Mensaje).ToList();
         var mensaje = $"Se asignará el siguiente número de la serie {serie} con fecha {fecha}, se copiarán los datos del cliente y se generará el asiento. El número ya no cambia.";
         var opcion = _modulo.Dialogos.Preguntar("Validar la factura", mensaje, avisos.Count > 0 ? avisos : null,
@@ -1238,15 +1240,17 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         if (_f.EsNueva) { _modulo.CerrarEditor(this); return; }
         var mensaje = EsRectificativa
             ? $"Se borra este borrador y la factura {_f.NumeroFacturaRectificada} vuelve a «Validada», todo a la vez."
-            : "Se borra el borrador y sus líneas. No consume número.";
+            : "Se borra el borrador y sus líneas. No consume número." +
+              (_f.IdFacturaProgramada is int idp ? $" La programada {FacturaProgramada.RotuloDe(idp)} vuelve a tenerla pendiente si es la última que ha generado." : "");
         var opcion = _modulo.Dialogos.Preguntar(TextoEliminar, mensaje, null,
             new OpcionMensaje("Cancelar", "No borra nada", Cancelar: true),
             new OpcionMensaje("Eliminar", "Borra el borrador", Peligro: true));
         if (opcion != 1) return;
         var r = await _s.Facturas.EliminarBorradorAsync(_f.IdFactura, _f.Version, _s.Actor);
         if (!r.EsCorrecto) { MostrarErrores("No se ha eliminado", r.Errores); return; }
-        _modulo.Avisar($"{_f.Rotulo} eliminado.");
+        _modulo.Avisar($"{_f.Rotulo} eliminado." + (r.Valor.Programada is { } gp ? " " + gp.Texto : ""));
         _modulo.FacturaCambiada();
+        if (r.Valor.Programada is not null) _modulo.ProgramadaCambiada();
         _cargando = true; // sin cambios pendientes al cerrar
         _modulo.CerrarEditor(this);
     }

@@ -71,13 +71,25 @@ public sealed class ConsultaFacturas(IBaseDatos bd)
         "LEFT JOIN Facturas AS o ON f.IdFacturaRectificada = o.IdFactura) " +
         "LEFT JOIN Facturas AS r ON r.IdFacturaRectificada = f.IdFactura ";
 
-    /// <summary>Facturas y borradores de un ejercicio, de la más reciente a la más antigua (los borradores primero).</summary>
+    /// <summary>
+    /// Facturas de un ejercicio y borradores de la sociedad, de la más reciente a la más antigua (los borradores primero). Un borrador sin número
+    /// no es de ningún ejercicio: se ve en todos (facturacion/factura-venta 2027-01-01 10:42).
+    /// </summary>
     public async Task<IReadOnlyList<FilaFactura>> ListarAsync(int idSociedadEjercicio, int? idCliente = null)
     {
-        var filas = await bd.EjecutarAsync(s => idCliente is int c
-            ? s.ConsultarAsync(Sql + "WHERE f.IdSociedadEjercicio = ? AND f.IdCliente = ?", Mapear, idSociedadEjercicio, c)
-            : s.ConsultarAsync(Sql + "WHERE f.IdSociedadEjercicio = ?", Mapear, idSociedadEjercicio));
+        var filas = await bd.EjecutarAsync(async s =>
+        {
+            var idSociedad = await s.EscalarAsync("SELECT IdSociedad FROM SociedadesEjercicios WHERE IdSociedadEjercicio = ?", idSociedadEjercicio) as string;
+            var otros = await s.ConsultarAsync("SELECT IdSociedadEjercicio FROM SociedadesEjercicios WHERE IdSociedad = ? AND IdSociedadEjercicio <> ?",
+                f => f.Entero("IdSociedadEjercicio"), idSociedad, idSociedadEjercicio);
+            // La lista de ejercicios va como números: con parámetros en varias condiciones, Access los puede repartir mal.
+            var donde = $"WHERE (f.IdSociedadEjercicio = {Texto(idSociedadEjercicio)}" +
+                        (otros.Count == 0 ? ")" : $" OR (f.EstadoFactura = {(int)EstadoFactura.Borrador} AND f.NumeroFactura IS NULL AND f.IdSociedadEjercicio IN ({string.Join(",", otros.Select(Texto))})))");
+            return idCliente is int c ? await s.ConsultarAsync(Sql + donde + " AND f.IdCliente = ?", Mapear, c) : await s.ConsultarAsync(Sql + donde, Mapear);
+        });
         return Ordenar(filas);
+
+        static string Texto(int id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>Ejercicios de la sociedad (IdSociedadEjercicio y año), del más antiguo al más reciente.</summary>

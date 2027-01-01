@@ -448,7 +448,7 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
         var (acreedor, falta) = await AcreedorAsync(s, idSociedad, cuenta);
         if (acreedor is null || falta is not null || cuenta is null) return null;
         var recibos = await s.ConsultarAsync(
-            "SELECT r.IdentificadorRecibo, r.Importe, r.ReferenciaMandato, r.FechaFirmaMandato, r.Iban, r.IbanAnterior, r.NombreDeudor, sf.Prefijo, f.NumeroFactura, f.RazonSocial, f.Nombre " +
+            "SELECT r.IdFactura, r.IdentificadorRecibo, r.Importe, r.ReferenciaMandato, r.FechaFirmaMandato, r.Iban, r.IbanAnterior, r.NombreDeudor, sf.Prefijo, f.NumeroFactura, f.RazonSocial, f.Nombre " +
             "FROM (RecibosSEPA AS r LEFT JOIN Facturas AS f ON r.IdFactura = f.IdFactura) LEFT JOIN SeriesFacturacion AS sf ON f.IdSerie = sf.IdSerie " +
             "WHERE r.IdRemesaSEPA = ? ORDER BY r.IdentificadorRecibo",
             f => new ReciboFichero(f.Texto("IdentificadorRecibo") ?? "", f.Decimal("Importe"), NumeroFactura(f),
@@ -467,7 +467,9 @@ public sealed partial class ServicioRemesasSepa(IBaseDatos bd, IReloj? reloj = n
 
     private static string IdMensaje(string numero, DateTime ahora) => $"{numero}-{ahora:yyyyMMddHHmmss}";
 
-    private static string NumeroFactura(IFilaDatos f) => ((f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim()) is { Length: > 0 } n ? n : f.Entero("IdFactura").ToString(CultureInfo.InvariantCulture);
+    private static string NumeroFactura(IFilaDatos f) => ((f.Texto("Prefijo") ?? "").Trim() + (f.Texto("NumeroFactura") ?? "").Trim()) is { Length: > 0 } n ? n
+        // Recibo de una factura eliminada después de enviar la remesa (facturacion/factura-venta 2027-01-01).
+        : f.Entero("IdFactura") is var id && id < 0 ? "Factura eliminada" : id.ToString(CultureInfo.InvariantCulture);
 
     private static string Cliente(IFilaDatos f) => (f.Texto("RazonSocial") ?? "").Trim() is { Length: > 0 } r ? r : (f.Texto("Nombre") ?? "").Trim();
 

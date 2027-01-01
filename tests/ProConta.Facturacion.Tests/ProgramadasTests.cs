@@ -121,6 +121,22 @@ public sealed class ProgramadasTests
     }
 
     [Fact]
+    public void SoloSeDeshaceLaUltimaGeneracion()
+    {
+        // Generadas las del 1 de noviembre, diciembre y enero (facturacion/programadas 2027-01-01 10:42).
+        var p = new FacturaProgramada { FechaInicio = D(2026, 11, 1), DiaEmision = 1, Periodicidad = Periodicidad.Mensual, FacturasGeneradas = 3 };
+        Assert.True(p.EsUltimaGeneracion(D(2027, 1, 1), D(2027, 1, 1)));
+        // Hay una factura posterior, o la hubo y la programada ya la cuenta.
+        Assert.False(p.EsUltimaGeneracion(D(2026, 12, 1), D(2027, 1, 1)));
+        Assert.False(p.EsUltimaGeneracion(D(2026, 12, 1), D(2026, 12, 1)));
+        // Movida la próxima emisión después de generar: el vencimiento ya no es una fecha del calendario, pero sigue siendo el último.
+        p.FijarProximaEmision(D(2027, 2, 15));
+        Assert.True(p.EsUltimaGeneracion(D(2027, 1, 1), D(2027, 1, 1)));
+        // Sin ninguna generada no hay nada que deshacer.
+        Assert.False(new FacturaProgramada { FechaInicio = D(2026, 11, 1), DiaEmision = 1 }.EsUltimaGeneracion(D(2026, 11, 1), null));
+    }
+
+    [Fact]
     public void CambiarLaProximaEmisionMueveTambienLasSiguientesSinTocarElPeriodo()
     {
         // Tres facturas generadas los días 5 (oct, nov, dic); la próxima, el 05/01/2027, pasa al 01/01/2027 (facturacion/programadas 2026-12-26 10:50).
