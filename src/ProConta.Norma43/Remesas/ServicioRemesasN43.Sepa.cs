@@ -37,13 +37,16 @@ public sealed partial class ServicioRemesasN43
             var recibos = await s.ConsultarAsync("SELECT IdFactura, Importe, Estado FROM RecibosSEPA WHERE IdRemesaSEPA = ? AND Estado IN ('PENDIENTE', 'DEVUELTO') AND LineaN43 IS NULL",
                 f => (Factura: f.Entero("IdFactura"), Importe: f.Decimal("Importe"), Devuelto: f.Texto("Estado") == "DEVUELTO"), r.Id);
             if (r.Importe == l.Importe)
-                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, r.Importe, recibos.Select(x => x.Factura).ToList());
+                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, r.Importe, ConFactura(recibos.Select(x => x.Factura)));
             var netos = recibos.Where(x => !x.Devuelto).ToList();
             if (netos.Count > 0 && netos.Count < recibos.Count && netos.Sum(x => x.Importe) == l.Importe)
-                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, l.Importe, netos.Select(x => x.Factura).ToList(), Neto: true);
+                return new RemesaSepaEmitida(r.Id, r.Numero, r.Fecha, l.Importe, ConFactura(netos.Select(x => x.Factura)), Neto: true);
         }
         return null;
     }
+
+    /// <summary>Los recibos cuya factura se eliminó después de enviar la remesa llevan su IdFactura en negativo: no hay factura que cobrar (facturacion/factura-venta 2027-01-01).</summary>
+    private static List<int> ConFactura(IEnumerable<int> ids) => ids.Where(id => id > 0).ToList();
 
     /// <summary>
     /// Propuesta con una remesa emitida: sus facturas marcadas (aunque sean de otro mes, como las devueltas que se reintentan) y las demás
@@ -75,6 +78,7 @@ public sealed partial class ServicioRemesasN43
             await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'COBRADO', LineaN43 = ? WHERE IdRemesaSEPA = ? AND IdFactura = ? AND Estado = 'PENDIENTE'", lineaPorFactura[f], r.Id, f);
             await s.EjecutarAsync("UPDATE RecibosSEPA SET LineaN43 = ? WHERE IdRemesaSEPA = ? AND IdFactura = ? AND Estado = 'DEVUELTO' AND LineaN43 IS NULL", lineaPorFactura[f], r.Id, f);
         }
+        await s.EjecutarAsync("UPDATE RecibosSEPA SET Estado = 'COBRADO' WHERE IdRemesaSEPA = ? AND IdFactura < 0 AND Estado = 'PENDIENTE'", r.Id);
         return r.Numero;
     }
 

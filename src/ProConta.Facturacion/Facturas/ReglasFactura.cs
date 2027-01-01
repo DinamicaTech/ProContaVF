@@ -130,6 +130,17 @@ public static class ReglasFactura
         return prefijo + numero.ToString(new string('0', Math.Max(1, cifras)), CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Correlativo de un número fiscal en su serie (lo contrario de <see cref="ComponerNumero"/>); null si no es un número de esa serie.</summary>
+    public static int? Correlativo(Serie serie, string? numero)
+    {
+        ArgumentNullException.ThrowIfNull(serie);
+        var texto = numero?.Trim() ?? "";
+        var prefijo = serie.Prefijo.Trim();
+        if (!texto.StartsWith(prefijo, StringComparison.Ordinal)) return null;
+        var cifras = new string(texto[prefijo.Length..].Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
+        return int.TryParse(cifras, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
     /// <summary>Tipo de la rectificativa (decisión histórica): R5 si la original es simplificada (F2), R4 en el resto.</summary>
     /// <summary>
     /// Avisos del bloque de pago del PDF (facturacion/factura-venta 2026-11-13 11:58): una transferencia sin cuenta de cobro

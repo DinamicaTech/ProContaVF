@@ -287,6 +287,19 @@ public sealed class FacturaProgramada
         FechaInicio = CalendarioProgramacion.Anclar(nueva.AddDays(1 - nueva.Day).AddMonths(-meses), dia);
     }
 
+    /// <summary>
+    /// Si se puede deshacer la generación de la factura del vencimiento <paramref name="vencimiento"/>: tiene que ser la última que ha
+    /// generado (<paramref name="ultimoGenerado"/>, el mayor vencimiento de sus facturas) y el último vencimiento que lleva contado. Si se
+    /// movió la próxima emisión después de generarla, su fecha ya no es la del calendario y basta con que sea la última.
+    /// </summary>
+    public bool EsUltimaGeneracion(DateTime vencimiento, DateTime? ultimoGenerado)
+    {
+        if (FacturasGeneradas <= 0 || (ultimoGenerado is { } u && u.Date > vencimiento.Date)) return false;
+        for (var i = FacturasGeneradas - 2; i >= 0 && Emision(i) is { } e && e >= vencimiento.Date; i--)
+            if (e == vencimiento.Date) return false; // después contó otro vencimiento, aunque su factura ya no exista
+        return true;
+    }
+
     internal void Anotar(DateTime ahora, string operador, string accion)
     {
         var linea = $"{ahora:dd/MM/yyyy HH:mm} · {operador} · {accion}";
@@ -389,6 +402,21 @@ public static class ReglasProgramada
         : p.FechaFin is { } f ? $"Hasta {f:dd/MM/yyyy}"
         : "Sin final";
 }
+
+/// <summary>
+/// Lo que ha pasado con la programada de una factura que se elimina: si ha retrocedido y, si no, el vencimiento posterior que lo impide.
+/// </summary>
+public sealed record GeneracionDeshecha(string Programada, bool Retrocede, DateTime Vencimiento, DateTime? Proxima)
+{
+    public string Texto => Retrocede
+        ? Proxima is { } p
+            ? $"{Programada} vuelve a tener pendiente esa factura: su próxima emisión es el {p.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}."
+            : $"{Programada} ya no cuenta esa factura como generada, pero sigue finalizada: no emitirá otra por ella."
+        : $"{Programada} no retrocede, porque ya ha generado vencimientos posteriores al {Vencimiento.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}. Si necesitas otra vez esa factura, hazla a mano (por ejemplo, duplicando otra del mismo cliente).";
+}
+
+/// <summary>Borrador eliminado y, si venía de una programada, lo que ha pasado con ella.</summary>
+public sealed record BorradorEliminado(GeneracionDeshecha? Programada);
 
 /// <summary>Un vencimiento de una programada: su fecha de emisión y el periodo que factura (sin periodo, null).</summary>
 public sealed record VencimientoProgramada(DateTime Emision, DateTime? Desde, DateTime? Hasta);

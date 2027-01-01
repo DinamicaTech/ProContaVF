@@ -156,7 +156,7 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         return dialogo.ShowDialog() == true ? codigo.Text.Trim() : null;
     }
 
-    public (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos)
+    public (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos, bool validar = false)
     {
         var dialogo = new DialogoProConta { Title = $"Rectificar {numero}", Owner = Propietario, Width = 620 };
         var motivo = new TextBox { Style = (Style)dialogo.FindResource("Campo.Multilinea"), MinHeight = 64, MaxLength = ReglasFactura.LongitudMotivo,
@@ -174,9 +174,9 @@ public sealed partial class DialogosFacturacion(ApoyoEditorFacturas apoyo, ProCo
         panel.Children.Add(motivo);
         panel.Children.Add(aviso);
         dialogo.Content = panel;
-        var aceptar = new Button { Content = "Crear rectificativa", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = "Crea el borrador rectificativo y lo abre" };
-        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = "No crea la rectificativa" };
+        var aceptar = new Button { Content = validar ? "Rectificar" : "Crear rectificativa", Style = (Style)dialogo.FindResource("Boton.Primario"), Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = validar ? "Crea la rectificativa y la valida ahora, con su número y su asiento" : "Crea el borrador rectificativo y lo abre" };
+        var cancelar = new Button { Content = "Cancelar", IsCancel = true, ToolTip = validar ? "No cambia nada, tampoco en las demás facturas" : "No crea la rectificativa" };
         aceptar.Click += (_, _) =>
         {
             if (motivo.Text.Trim().Length == 0) { aviso.Visibility = Visibility.Visible; motivo.Focus(); return; }

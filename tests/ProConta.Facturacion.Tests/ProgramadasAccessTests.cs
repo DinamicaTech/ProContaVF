@@ -15,7 +15,7 @@ namespace ProConta.Facturacion.Tests;
 /// <summary>Programadas y lotes contra una copia de pruebas con datos sintéticos (RF-PRO-01..06).</summary>
 [Trait("Categoria", "Access")]
 [Trait("Area", "Facturacion")]
-public sealed class ProgramadasAccessTests : IDisposable
+public sealed partial class ProgramadasAccessTests : IDisposable
 {
     private readonly BdPruebas _copia = BdPruebas.Nueva();
     private readonly Actor _actor = new("operador.prueba");
@@ -188,6 +188,68 @@ public sealed class ProgramadasAccessTests : IDisposable
         Assert.Single(otra.Valor.Incidencias);
         Assert.Equal(2, await Contar("SELECT COUNT(*) FROM Facturas WHERE IdFacturaProgramada = ?", p.IdFacturaProgramada));
         Assert.Empty(await servicio.PendientesAsync("T01", _reloj.Ahora.Date));
+    }
+
+    [Fact]
+    public async Task EliminarElBorradorHaceRetrocederSuProgramadaYSePuedeVolverAGenerar()
+    {
+        // facturacion/programadas 2027-01-01 10:42. Hoy es 10/03/2026: se generan el 31/01 y el 28/02.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var facturas = Facturas();
+        var p = await ProgramadaAsync(servicio);
+        var lote = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.Equal(2, lote.Facturas.Count);
+
+        async Task<GeneracionDeshecha> EliminarAsync(int id)
+        {
+            var r = await facturas.EliminarBorradorAsync(id, (await facturas.ObtenerAsync(id))!.Version, _actor);
+            Assert.True(r.EsCorrecto, r.Error?.ToString());
+            Assert.Null(await facturas.ObtenerAsync(id));
+            return Assert.IsType<GeneracionDeshecha>(r.Valor.Programada);
+        }
+
+        // La última (febrero): retrocede un vencimiento, con su periodo y anotado.
+        Assert.True((await EliminarAsync(lote.Facturas[1].IdFactura)).Retrocede);
+        var leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(1, leida.FacturasGeneradas);
+        Assert.Equal(new DateTime(2026, 2, 28), leida.ProximaFechaEmision);
+        Assert.Equal((new DateTime(2026, 2, 1), new DateTime(2026, 2, 28)), leida.PeriodoProximo);
+        Assert.Contains(leida.LineasHistorial, h => h.Contains("Se deshace la generación del vencimiento del 28/02/2026"));
+
+        // Se vuelve a generar el mismo vencimiento, con su periodo.
+        var otra = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.True(otra.SinIncidencias, string.Join(" | ", otra.Incidencias));
+        var febrero = Assert.Single(otra.Facturas);
+        Assert.Equal(new DateTime(2026, 2, 28), febrero.Vencimiento);
+        Assert.Equal(new DateTime(2026, 2, 1), (await facturas.ObtenerAsync(febrero.IdFactura))!.FechaInicioValidez);
+
+        // La de enero no es la última: se elimina sin que la programada retroceda (repetiría febrero).
+        var enero = await EliminarAsync(lote.Facturas[0].IdFactura);
+        Assert.False(enero.Retrocede);
+        Assert.Contains("no retrocede", enero.Texto);
+        leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(2, leida.FacturasGeneradas);
+        Assert.Equal(new DateTime(2026, 3, 31), leida.ProximaFechaEmision);
+        Assert.Contains(leida.LineasHistorial, h => h.Contains("no retrocede"));
+    }
+
+    [Fact]
+    public async Task EliminarTodosLosBorradoresDejaLaProgramadaComoAntesDeGenerar()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var facturas = Facturas();
+        // Con dos repeticiones la programada queda finalizada al generarlas y vuelve a tener sus vencimientos al eliminarlas.
+        var p = await ProgramadaAsync(servicio, repeticiones: 2);
+        var lote = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.True((await servicio.ObtenerAsync(p.IdFacturaProgramada))!.Finalizada);
+        foreach (var g in lote.Facturas.Reverse())
+            Assert.True((await facturas.EliminarBorradorAsync(g.IdFactura, (await facturas.ObtenerAsync(g.IdFactura))!.Version, _actor)).Valor.Programada!.Retrocede);
+        var leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(0, leida.FacturasGeneradas);
+        Assert.False(leida.Finalizada);
+        Assert.Equal(new DateTime(2026, 1, 31), leida.ProximaFechaEmision);
     }
 
     [Fact]
@@ -439,9 +501,9 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task UnBorradorDeOtroEjercicioSeValidaEnElDeTrabajoConAviso()
+    public async Task UnBorradorDeOtroEjercicioSeValidaEnElDeTrabajo()
     {
-        // facturacion/factura-venta 2026-12-03 13:51: el borrador de 2026 validado con 2027 activo pasa a 2027 y a su serie, con aviso.
+        // facturacion/factura-venta 2026-12-03 13:51 y 2027-01-01 10:42: el borrador de 2026 validado con 2027 activo pasa a 2027 y a su serie, sin aviso.
         await PrepararAsync();
         await EjercicioAsync(9002, 2027);
         var ctx2027 = new ContextoSociedadEjercicio("T01", 9002, 2027);
@@ -455,14 +517,7 @@ public sealed class ProgramadasAccessTests : IDisposable
         b.AnadirLinea(l);
         b = (await facturas.GuardarBorradorAsync(b, _actor)).Valor;
 
-        var sinAceptar = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, trabajo: ctx2027);
-        Assert.False(sinAceptar.Validada);
-        var aviso = Assert.Single(sinAceptar.Incidencias);
-        Assert.Equal("Facturas.CambiaDeEjercicio", aviso.Codigo);
-        Assert.True(aviso.EsAviso);
-        Assert.Equal(9001, (await facturas.ObtenerAsync(b.IdFactura))!.IdSociedadEjercicio);
-
-        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, aceptarAvisos: true, trabajo: ctx2027);
+        var v = await facturas.ValidarAsync(b.IdFactura, b.Version, _actor, trabajo: ctx2027);
         Assert.True(v.Validada && v.Contabilizada, string.Join(" | ", v.Incidencias.Select(i => i.Mensaje)) + string.Join(" ", (v.ErrorContabilizacion ?? []).Select(e => e.Mensaje)));
         Assert.Equal(9002, v.Factura!.IdSociedadEjercicio);
         Assert.Equal("F20270001", v.Factura.NumeroFactura);

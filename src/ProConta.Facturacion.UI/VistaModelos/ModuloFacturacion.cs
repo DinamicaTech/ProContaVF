@@ -62,8 +62,8 @@ public interface IDialogosFacturacion : IDialogosBase
     /// <summary>Pide la cuenta (existente o nueva) para el rol Cliente; null si se cancela.</summary>
     string? PedirCuenta(ClaseCuentaRol clase, string nombreCliente, string propuesta, string razonSocial);
 
-    /// <summary>Explica la rectificación y pide su tipo y su motivo (obligatorio; el primero de <paramref name="tipos"/> va elegido); null si se cancela.</summary>
-    (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos);
+    /// <summary>Explica la rectificación y pide su tipo y su motivo (obligatorio; el primero de <paramref name="tipos"/> va elegido); null si se cancela. Con <paramref name="validar"/>, la rectificativa se valida al aceptar en vez de quedar en borrador.</summary>
+    (string Motivo, string Tipo)? PedirMotivoRectificacion(string numero, string explicacion, IReadOnlyList<(string Codigo, string Texto)> tipos, bool validar = false);
 
     /// <summary>
     /// «Facturar todo»: enseña las facturas que saldrían (y las ventas que no se pueden facturar, con su motivo) y pide una
@@ -729,6 +729,12 @@ public sealed class ModuloFacturacion
     {
         _editores.Remove(editor);
         _anfitrion.Cerrar(editor);
+    }
+
+    /// <summary>La factura se ha eliminado desde un listado: se cierra su ficha si estaba abierta (salvo que tenga cambios sin guardar).</summary>
+    internal void FacturaEliminada(int idFactura)
+    {
+        foreach (var e in _editores.Where(e => e.IdFactura == idFactura && !e.TieneCambios).ToList()) CerrarEditor(e);
     }
 
     /// <summary>El editor guardó, validó o borró: el listado se refresca si está abierto.</summary>

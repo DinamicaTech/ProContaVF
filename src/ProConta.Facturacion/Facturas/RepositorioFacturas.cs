@@ -333,4 +333,17 @@ internal static class RepositorioFacturas
             : await s.EjecutarAsync("UPDATE SeriesFacturacion SET UltimoNumero = ? WHERE IdSerie = ? AND UltimoNumero IS NULL", serie.Siguiente, serie.IdSerie);
         return filas == 1 ? serie.Siguiente : null;
     }
+
+    /// <summary>
+    /// Devuelve a la serie el número de su última factura, que se elimina: la siguiente volverá a llevarlo. Devuelve false si otra sesión ha
+    /// numerado en la serie desde que se leyó.
+    /// </summary>
+    public static async Task<bool> LiberarNumeroAsync(ISesionDatos s, Serie serie, int correlativo)
+    {
+        int? anterior = correlativo - 1 >= serie.RangoDesde ? correlativo - 1 : null;
+        var filas = serie.UltimoNumero is int ultimo
+            ? await s.EjecutarAsync("UPDATE SeriesFacturacion SET UltimoNumero = ? WHERE IdSerie = ? AND UltimoNumero = ?", anterior, serie.IdSerie, ultimo)
+            : await s.EjecutarAsync("UPDATE SeriesFacturacion SET UltimoNumero = ? WHERE IdSerie = ? AND UltimoNumero IS NULL", anterior, serie.IdSerie);
+        return filas == 1;
+    }
 }

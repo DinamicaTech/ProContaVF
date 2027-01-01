@@ -43,7 +43,7 @@ public sealed record PropuestaCliente(int IdCliente, string Nombre, string? Nif,
 /// servicio, nunca solo en la pantalla (RF-FAC-06, 07). Guardar un borrador no numera; validar numera en una transacción,
 /// congela las instantáneas, pasa por el paso fiscal y después contabiliza.
 /// </summary>
-public sealed class ServicioFacturas
+public sealed partial class ServicioFacturas
 {
     private const int IntentosNumeracion = 5;
 
@@ -209,6 +209,8 @@ public sealed class ServicioFacturas
                 }
                 else
                 {
+                    // Un borrador sin número se guarda en el ejercicio en que se trabaja, que puede no ser en el que se creó (2027-01-01 10:42).
+                    await RepositorioFacturas.CambiarEjercicioBorradorAsync(s, f.IdFactura, f.IdSociedadEjercicio, f.IdSerie);
                     await RepositorioFacturas.ActualizarBorradorAsync(s, f);
                 }
                 return f;
@@ -223,20 +225,21 @@ public sealed class ServicioFacturas
 
     /// <summary>
     /// Borra un borrador (nunca una factura numerada). Si es una rectificativa, su original vuelve a Validada en la misma
-    /// transacción.
+    /// transacción. Si lo generó una programada y es su última factura generada, la programada retrocede también en ella y
+    /// vuelve a tener pendiente ese vencimiento (facturacion/programadas 2027-01-01 10:42); el resultado dice qué ha pasado con ella.
     /// </summary>
-    public async Task<Resultado> EliminarBorradorAsync(int idFactura, int versionLeida, Actor actor)
+    public async Task<Resultado<Programadas.BorradorEliminado>> EliminarBorradorAsync(int idFactura, int versionLeida, Actor actor)
     {
-        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<bool>("eliminar borradores", FacturaVenta.RotuloBorrador(idFactura));
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<Programadas.BorradorEliminado>("eliminar borradores", FacturaVenta.RotuloBorrador(idFactura));
         try
         {
             return await _bd.EnTransaccionAsync(async s =>
             {
                 var f = await RepositorioFacturas.CargarAsync(s, idFactura);
-                if (f is null) return Resultado.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado."));
-                if (!f.EsBorrador || f.NumeroFactura is not null) return Resultado.Fallo(NoEsBorrador(f, "eliminar"));
+                if (f is null) return Resultado<Programadas.BorradorEliminado>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado."));
+                if (!f.EsBorrador || f.NumeroFactura is not null) return Resultado<Programadas.BorradorEliminado>.Fallo(NoEsBorrador(f, "eliminar"));
                 if (f.Version != versionLeida)
-                    return Resultado.Fallo(new Error("Facturas.Conflicto", "Otro operador ha cambiado este borrador después de abrirlo.", f.Rotulo,
+                    return Resultado<Programadas.BorradorEliminado>.Fallo(new Error("Facturas.Conflicto", "Otro operador ha cambiado este borrador después de abrirlo.", f.Rotulo,
                         "Lo que ves no es lo último guardado.", "Vuelve a abrir el borrador y repite la operación."));
                 if (f.IdFacturaRectificada is int idOriginal)
                 {
@@ -247,13 +250,15 @@ public sealed class ServicioFacturas
                         await RepositorioFacturas.CambiarEstadoAsync(s, idOriginal, EstadoFactura.RectificacionPendiente, EstadoFactura.Validada, original.Historial);
                     }
                 }
+                // Antes de borrarla: su vencimiento está en la propia factura.
+                var programada = await Programadas.RepositorioProgramadas.DeshacerGeneracionAsync(s, idFactura, $"se elimina {f.Rotulo}", actor.Nombre, _reloj.Ahora);
                 await RepositorioFacturas.BorrarAsync(s, idFactura);
-                return Resultado.Correcto();
+                return Resultado<Programadas.BorradorEliminado>.Correcto(new Programadas.BorradorEliminado(programada));
             });
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado.Fallo(ex.Error);
+            return Resultado<Programadas.BorradorEliminado>.Fallo(ex.Error);
         }
     }
 
@@ -398,11 +403,10 @@ public sealed class ServicioFacturas
     // ---------- validación ----------
 
     /// <summary>
-    /// La factura se numera en el ejercicio de trabajo, no en el de su fecha (facturacion/factura-venta 2026-12-03 13:51): un borrador sin
-    /// número de otro ejercicio de la misma sociedad se pasa al de trabajo, con la serie del mismo prefijo o la predeterminada. Devuelve la
-    /// factura como quedará y el aviso de que cambia de ejercicio, o un error si el de trabajo no tiene serie para ella.
+    /// Un borrador sin número no es de ningún ejercicio (facturacion/factura-venta 2027-01-01 10:42): se guarda y se valida en el de trabajo, con la
+    /// serie del mismo prefijo o la predeterminada. Devuelve la factura como quedará, o un error si el de trabajo no tiene serie para ella.
     /// </summary>
-    private async Task<(FacturaVenta Factura, Incidencia? Cambio)> EnEjercicioDeTrabajoAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo)
+    public async Task<(FacturaVenta Factura, Incidencia? Error)> EnEjercicioDeTrabajoAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo)
     {
         if (trabajo is null || f.NumeroFactura is not null || !f.EsBorrador || f.IdSociedadEjercicio == trabajo.IdSociedadEjercicio) return (f, null);
         var origen = await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
@@ -414,22 +418,29 @@ public sealed class ServicioFacturas
         var movida = f.Clonar();
         movida.IdSociedadEjercicio = trabajo.IdSociedadEjercicio;
         movida.IdSerie = serie.Valor.IdSerie;
-        return (movida, new("Facturas.CambiaDeEjercicio",
-            $"El borrador es del ejercicio {origen.Ejercicio} y estás trabajando en el {trabajo.Ejercicio}: se validará en el ejercicio {trabajo.Ejercicio}, con su serie {serie.Valor.Prefijo.Trim()}. " +
-            $"Si debe ir a {origen.Ejercicio}, cambia a ese ejercicio y valídala allí.", "IdSerie", EsAviso: true));
+        return (movida, null);
+    }
+
+    /// <summary>La fecha con que se emitirá el borrador si se valida ahora: la que calcula <see cref="FechaEmisionFactura"/> o, si ya tiene número, la suya.</summary>
+    public async Task<DateTime> FechaAlValidarAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo = null)
+    {
+        if (f.NumeroFactura is not null && f.FechaFactura is { } fija) return fija.Date;
+        f = (await EnEjercicioDeTrabajoAsync(f, trabajo)).Factura;
+        var ejercicio = (await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio))?.Ejercicio ?? _reloj.Ahora.Year;
+        var ultima = await _bd.EjecutarAsync(s => RepositorioFacturas.UltimaFechaSerieAsync(s, f.IdSerie, f.IdFactura));
+        return FechaEmisionFactura.Calcular(_reloj.Ahora, ejercicio, f.FechaFactura, ultima, await VeriFactuActivoAsync());
     }
 
     /// <summary>
     /// Todas las incidencias que impedirían validar el borrador, sin cambiar nada: reglas de la factura, ejercicio,
     /// serie, cliente y cuentas del asiento. Con <paramref name="trabajo"/>, un borrador de otro ejercicio se comprueba como
-    /// quedará al validarlo: en el ejercicio de trabajo y su serie, con un aviso (facturacion/factura-venta 2026-12-03 13:51).
+    /// quedará al validarlo: en el ejercicio de trabajo y su serie (facturacion/factura-venta 2026-12-03 13:51).
     /// </summary>
     public async Task<IReadOnlyList<Incidencia>> ComprobarAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo = null)
     {
         var r = new List<Incidencia>();
-        var (movida, cambio) = await EnEjercicioDeTrabajoAsync(f, trabajo);
-        if (cambio is not null) r.Add(cambio);
-        if (cambio is { EsAviso: false }) return r;
+        var (movida, sinSerie) = await EnEjercicioDeTrabajoAsync(f, trabajo);
+        if (sinSerie is not null) return [sinSerie];
         f = movida;
         var ejercicio = await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio);
         if (ejercicio is null)
@@ -539,7 +550,7 @@ public sealed class ServicioFacturas
         var incidencias = await ComprobarAsync(f, trabajo);
         if (incidencias.Any(i => !i.EsAviso) || (incidencias.Count > 0 && !aceptarAvisos))
             return new ResultadoValidacion(null, incidencias);
-        // Un borrador de otro ejercicio se valida en el de trabajo, con su serie (el aviso ya se ha aceptado).
+        // Un borrador de otro ejercicio se valida en el de trabajo, con su serie.
         var origenEjercicio = f.IdSociedadEjercicio;
         f = (await EnEjercicioDeTrabajoAsync(f, trabajo)).Factura;
         var ejercicioOrigen = f.IdSociedadEjercicio != origenEjercicio ? (await _sociedades.ObtenerEjercicioAsync(origenEjercicio))?.Ejercicio : null;
@@ -593,7 +604,7 @@ public sealed class ServicioFacturas
                     actual.FechaFactura = FechaEmisionFactura.Calcular(ahora, ejercicio.Ejercicio, actual.FechaFactura, ultima, paso is PasoFiscalVeriFactu);
                 }
                 if (fechaPrevista is { } fp && fp.Date != actual.FechaFactura)
-                    actual.Anotar(ahora, actor.Nombre, actual.FechaFactura == ahora.Date
+                    actual.Anotar(ahora, actor.Nombre, fp.Date > ahora.Date && actual.FechaFactura == ahora.Date
                         ? $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie"
                         : $"Fecha de factura cambiada del {fp:dd/MM/yyyy} al {actual.FechaFactura:dd/MM/yyyy}: la que le toca en el ejercicio de trabajo {ejercicio.Ejercicio}");
                 actual.FechaHoraEmision = ahora;
