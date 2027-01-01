@@ -1,4 +1,4 @@
-using System.Collections.Specialized;
+﻿using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -1394,6 +1394,17 @@ public sealed class VistaMantenimiento : UserControl
         {
             panel.Children.Add(new TextBlock { Text = a.Titulo.ToUpperInvariant(), FontSize = (double)FindResource("Letra.Pequena"), FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Pincel.Texto2"), Margin = new Thickness(0, 10, 0, 2) });
             panel.Children.Add(new TextBlock { Text = a.Texto, TextWrapping = TextWrapping.Wrap });
+            if (a.Copiable is { } copiable)
+            {
+                var copiar = new Button { Content = a.TextoCopiar, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0),
+                    ToolTip = "Copia el texto al portapapeles para pegarlo tal cual." };
+                copiar.Click += (_, _) =>
+                {
+                    try { Clipboard.SetText(copiable); copiar.Content = "Copiada"; }
+                    catch (System.Runtime.InteropServices.COMException) { copiar.Content = "No se ha podido copiar: vuelve a pulsar"; }
+                };
+                panel.Children.Add(copiar);
+            }
         }
         var popup = new System.Windows.Controls.Primitives.Popup
         {

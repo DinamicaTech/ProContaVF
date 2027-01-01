@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using ProConta.Compras.Mantenimiento;
 using ProConta.Compras.Reconocimiento;
@@ -126,9 +126,14 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             "el App secret y guarda cada mensaje y su fichero en el bucket, y un rol que solo puede escribir en ese bucket y en su registro. Si la conexión de Nuki está " +
             "activa, también el aviso de llegadas: otra función que una regla de EventBridge lanza cada 2 minutos, mira el registro de Nuki y avisa por WhatsApp de la " +
             "primera entrada de cada huésped (también con el programa cerrado). El coste con pocos mensajes al mes es de céntimos (normalmente dentro de la capa gratuita de AWS)."),
-        new("Permisos que hay que añadir", "El usuario de AWS del programa (el de Integraciones › «AWS», que ya puede usar Textract) necesita además esta política. En " +
-            "console.aws.amazon.com › IAM › Usuarios › el usuario › «Agregar permisos» › «Crear política insertada» › pestaña JSON, pega lo siguiente y guárdala como " +
-            "ProContaWhatsApp. Solo deja tocar recursos cuyo nombre empieza por proconta-whatsapp-.\n" + PoliticaIam),
+        // Como política administrada, no insertada: pasa del límite de 2.048 caracteres de las insertadas de un usuario (propietario 2027-01-01 12:10).
+        new("Permisos que hay que añadir", "El usuario de AWS del programa (el de Integraciones › «AWS», que ya puede usar Textract) necesita además esta política. " +
+            "Créala como política administrada, no como «política insertada» (esa no admite más de 2.048 caracteres y esta es más larga):\n" +
+            "1. console.aws.amazon.com › IAM › Políticas › «Crear política» › pestaña JSON: borra lo que haya y pega la política (botón «Copiar la política» de aquí abajo).\n" +
+            "2. «Siguiente», nombre ProContaWhatsApp, «Crear política».\n" +
+            "3. IAM › Usuarios › el usuario del programa › «Agregar permisos» › «Adjuntar políticas directamente», busca ProContaWhatsApp, márcala, «Siguiente» y «Agregar permisos».\n" +
+            "Solo deja tocar recursos cuyo nombre empieza por proconta-whatsapp-.\n" + PoliticaIam)
+        { Copiable = PoliticaIam, TextoCopiar = "Copiar la política" },
         new("Si falta algún permiso", "El aviso de error dice qué acción ha rechazado AWS (por ejemplo «not authorized to perform: iam:CreateRole»). Comprueba que la " +
             "política está entera y vuelve a pulsar «Instalar o actualizar en AWS»: el programa sigue donde se quedó."),
         new("Cuándo actualizar", "Vuelve a pulsar «Instalar o actualizar en AWS» si cambias el token o el App secret, el token de Nuki, o tras instalar una versión " +

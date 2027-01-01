@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ProConta.Nucleo.Auditoria;
 using ProConta.Nucleo.Contexto;
 using ProConta.Nucleo.Resultados;
@@ -115,7 +115,14 @@ public interface IConEstadoConexion
 /// Apartado de la explicación de un campo (plataforma/mantenimiento 2026-11-18): la ventana que se abre al hacer clic en su etiqueta,
 /// más extensa y ordenada que la ayuda del tooltip.
 /// </summary>
-public sealed record ApartadoExplicacion(string Titulo, string Texto);
+public sealed record ApartadoExplicacion(string Titulo, string Texto)
+{
+    /// <summary>Texto que el apartado deja copiar con un botón (por ejemplo una política de AWS para pegarla tal cual); null, sin botón.</summary>
+    public string? Copiable { get; init; }
+
+    /// <summary>Rótulo del botón de copiar.</summary>
+    public string TextoCopiar { get; init; } = "Copiar";
+}
 
 /// <summary>Metadatos de un campo: cómo se edita, se valida y dónde se coloca.</summary>
 public sealed record CampoMantenimiento(string Clave, string Etiqueta, TipoCampo Tipo = TipoCampo.Texto)
