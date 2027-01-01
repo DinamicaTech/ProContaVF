@@ -830,24 +830,36 @@ public sealed class ListadoFacturasVM : ModeloVista, IPestanaTrabajo
 
     private async Task EliminarAsync()
     {
-        var filas = Ambito.Where(Eliminable).ToList();
+        // De la más nueva a la más antigua: si una programada generó varias, retrocede por todas.
+        var filas = Ambito.Where(Eliminable).OrderByDescending(f => f.Datos.IdFactura).ToList();
         if (filas.Count == 0) return;
         var hayRectificativa = filas.Any(f => f.Datos.EsRectificativa);
         var mensaje = filas.Count == 1 && hayRectificativa
             ? $"Se borra este borrador y la factura {filas[0].Datos.NumeroRectificada} vuelve a «Validada», todo a la vez."
-            : "Se borran los borradores y sus líneas. No consumen número." + (hayRectificativa ? " La factura original de una rectificativa vuelve a «Validada»." : "");
+            : "Se borran los borradores y sus líneas. No consumen número." + (hayRectificativa ? " La factura original de una rectificativa vuelve a «Validada»." : "") +
+              (filas.Any(f => f.Datos.EsProgramada) ? " Su programada vuelve a tenerla pendiente si es la última que ha generado." : "");
         if (_modulo.Dialogos.Preguntar(filas.Count == 1 ? $"Eliminar {filas[0].Numero}" : $"Eliminar {filas.Count} borradores", mensaje,
                 filas.Count == 1 ? null : filas.Select(f => $"{f.Numero} · {f.Cliente} · {f.TextoTotal}").ToList(),
                 new OpcionMensaje("Cancelar", "No borra nada", Cancelar: true), new OpcionMensaje("Eliminar", "Borra los borradores", Peligro: true)) != 1) return;
         var hechas = new List<string>();
         var problemas = new List<string>();
+        var programadas = 0;
         foreach (var f in filas)
         {
             var r = await _s.Facturas.EliminarBorradorAsync(f.Datos.IdFactura, f.Datos.Version, _s.Actor);
-            if (r.EsCorrecto) hechas.Add(f.Numero);
+            if (r.EsCorrecto)
+            {
+                hechas.Add(f.Numero);
+                if (r.Valor.Programada is { } gp)
+                {
+                    programadas++;
+                    if (!gp.Retrocede) problemas.Add($"{f.Numero} eliminado. {gp.Texto}");
+                }
+            }
             else problemas.Add($"{f.Numero}: {string.Join(" ", r.Errores.Select(e => e.Mensaje))}");
         }
         await CargarAsync();
+        if (programadas > 0) _modulo.ProgramadaCambiada();
         Informar(hechas.Count == 1 ? $"{hechas[0]} eliminado" : $"{hechas.Count} borradores eliminados", hechas, problemas);
     }
 

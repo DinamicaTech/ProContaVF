@@ -1238,15 +1238,17 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         if (_f.EsNueva) { _modulo.CerrarEditor(this); return; }
         var mensaje = EsRectificativa
             ? $"Se borra este borrador y la factura {_f.NumeroFacturaRectificada} vuelve a «Validada», todo a la vez."
-            : "Se borra el borrador y sus líneas. No consume número.";
+            : "Se borra el borrador y sus líneas. No consume número." +
+              (_f.IdFacturaProgramada is int idp ? $" La programada {FacturaProgramada.RotuloDe(idp)} vuelve a tenerla pendiente si es la última que ha generado." : "");
         var opcion = _modulo.Dialogos.Preguntar(TextoEliminar, mensaje, null,
             new OpcionMensaje("Cancelar", "No borra nada", Cancelar: true),
             new OpcionMensaje("Eliminar", "Borra el borrador", Peligro: true));
         if (opcion != 1) return;
         var r = await _s.Facturas.EliminarBorradorAsync(_f.IdFactura, _f.Version, _s.Actor);
         if (!r.EsCorrecto) { MostrarErrores("No se ha eliminado", r.Errores); return; }
-        _modulo.Avisar($"{_f.Rotulo} eliminado.");
+        _modulo.Avisar($"{_f.Rotulo} eliminado." + (r.Valor.Programada is { } gp ? " " + gp.Texto : ""));
         _modulo.FacturaCambiada();
+        if (r.Valor.Programada is not null) _modulo.ProgramadaCambiada();
         _cargando = true; // sin cambios pendientes al cerrar
         _modulo.CerrarEditor(this);
     }

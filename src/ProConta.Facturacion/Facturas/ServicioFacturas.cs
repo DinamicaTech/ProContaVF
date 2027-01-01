@@ -223,20 +223,21 @@ public sealed class ServicioFacturas
 
     /// <summary>
     /// Borra un borrador (nunca una factura numerada). Si es una rectificativa, su original vuelve a Validada en la misma
-    /// transacción.
+    /// transacción. Si lo generó una programada y es su última factura generada, la programada retrocede también en ella y
+    /// vuelve a tener pendiente ese vencimiento (facturacion/programadas 2027-01-01 10:42); el resultado dice qué ha pasado con ella.
     /// </summary>
-    public async Task<Resultado> EliminarBorradorAsync(int idFactura, int versionLeida, Actor actor)
+    public async Task<Resultado<Programadas.BorradorEliminado>> EliminarBorradorAsync(int idFactura, int versionLeida, Actor actor)
     {
-        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<bool>("eliminar borradores", FacturaVenta.RotuloBorrador(idFactura));
+        if (!await _autorizador.PuedeAsync(Acciones.FacturasEditar)) return SinPermiso<Programadas.BorradorEliminado>("eliminar borradores", FacturaVenta.RotuloBorrador(idFactura));
         try
         {
             return await _bd.EnTransaccionAsync(async s =>
             {
                 var f = await RepositorioFacturas.CargarAsync(s, idFactura);
-                if (f is null) return Resultado.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado."));
-                if (!f.EsBorrador || f.NumeroFactura is not null) return Resultado.Fallo(NoEsBorrador(f, "eliminar"));
+                if (f is null) return Resultado<Programadas.BorradorEliminado>.Fallo(new Error("Facturas.NoExiste", "La factura ya no existe.", FacturaVenta.RotuloBorrador(idFactura), "Otro operador la ha borrado.", "Actualiza el listado."));
+                if (!f.EsBorrador || f.NumeroFactura is not null) return Resultado<Programadas.BorradorEliminado>.Fallo(NoEsBorrador(f, "eliminar"));
                 if (f.Version != versionLeida)
-                    return Resultado.Fallo(new Error("Facturas.Conflicto", "Otro operador ha cambiado este borrador después de abrirlo.", f.Rotulo,
+                    return Resultado<Programadas.BorradorEliminado>.Fallo(new Error("Facturas.Conflicto", "Otro operador ha cambiado este borrador después de abrirlo.", f.Rotulo,
                         "Lo que ves no es lo último guardado.", "Vuelve a abrir el borrador y repite la operación."));
                 if (f.IdFacturaRectificada is int idOriginal)
                 {
@@ -247,13 +248,15 @@ public sealed class ServicioFacturas
                         await RepositorioFacturas.CambiarEstadoAsync(s, idOriginal, EstadoFactura.RectificacionPendiente, EstadoFactura.Validada, original.Historial);
                     }
                 }
+                // Antes de borrarla: su vencimiento está en la propia factura.
+                var programada = await Programadas.RepositorioProgramadas.DeshacerGeneracionAsync(s, idFactura, $"se elimina {f.Rotulo}", actor.Nombre, _reloj.Ahora);
                 await RepositorioFacturas.BorrarAsync(s, idFactura);
-                return Resultado.Correcto();
+                return Resultado<Programadas.BorradorEliminado>.Correcto(new Programadas.BorradorEliminado(programada));
             });
         }
         catch (ExcepcionDatos ex)
         {
-            return Resultado.Fallo(ex.Error);
+            return Resultado<Programadas.BorradorEliminado>.Fallo(ex.Error);
         }
     }
 

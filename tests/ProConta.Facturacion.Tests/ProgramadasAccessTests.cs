@@ -191,6 +191,68 @@ public sealed class ProgramadasAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task EliminarElBorradorHaceRetrocederSuProgramadaYSePuedeVolverAGenerar()
+    {
+        // facturacion/programadas 2027-01-01 10:42. Hoy es 10/03/2026: se generan el 31/01 y el 28/02.
+        await PrepararAsync();
+        var servicio = Servicio();
+        var facturas = Facturas();
+        var p = await ProgramadaAsync(servicio);
+        var lote = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.Equal(2, lote.Facturas.Count);
+
+        async Task<GeneracionDeshecha> EliminarAsync(int id)
+        {
+            var r = await facturas.EliminarBorradorAsync(id, (await facturas.ObtenerAsync(id))!.Version, _actor);
+            Assert.True(r.EsCorrecto, r.Error?.ToString());
+            Assert.Null(await facturas.ObtenerAsync(id));
+            return Assert.IsType<GeneracionDeshecha>(r.Valor.Programada);
+        }
+
+        // La última (febrero): retrocede un vencimiento, con su periodo y anotado.
+        Assert.True((await EliminarAsync(lote.Facturas[1].IdFactura)).Retrocede);
+        var leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(1, leida.FacturasGeneradas);
+        Assert.Equal(new DateTime(2026, 2, 28), leida.ProximaFechaEmision);
+        Assert.Equal((new DateTime(2026, 2, 1), new DateTime(2026, 2, 28)), leida.PeriodoProximo);
+        Assert.Contains(leida.LineasHistorial, h => h.Contains("Se deshace la generación del vencimiento del 28/02/2026"));
+
+        // Se vuelve a generar el mismo vencimiento, con su periodo.
+        var otra = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.True(otra.SinIncidencias, string.Join(" | ", otra.Incidencias));
+        var febrero = Assert.Single(otra.Facturas);
+        Assert.Equal(new DateTime(2026, 2, 28), febrero.Vencimiento);
+        Assert.Equal(new DateTime(2026, 2, 1), (await facturas.ObtenerAsync(febrero.IdFactura))!.FechaInicioValidez);
+
+        // La de enero no es la última: se elimina sin que la programada retroceda (repetiría febrero).
+        var enero = await EliminarAsync(lote.Facturas[0].IdFactura);
+        Assert.False(enero.Retrocede);
+        Assert.Contains("no retrocede", enero.Texto);
+        leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(2, leida.FacturasGeneradas);
+        Assert.Equal(new DateTime(2026, 3, 31), leida.ProximaFechaEmision);
+        Assert.Contains(leida.LineasHistorial, h => h.Contains("no retrocede"));
+    }
+
+    [Fact]
+    public async Task EliminarTodosLosBorradoresDejaLaProgramadaComoAntesDeGenerar()
+    {
+        await PrepararAsync();
+        var servicio = Servicio();
+        var facturas = Facturas();
+        // Con dos repeticiones la programada queda finalizada al generarlas y vuelve a tener sus vencimientos al eliminarlas.
+        var p = await ProgramadaAsync(servicio, repeticiones: 2);
+        var lote = (await servicio.GenerarAsync(_ctx, _reloj.Ahora.Date, [p.IdFacturaProgramada], _actor)).Valor;
+        Assert.True((await servicio.ObtenerAsync(p.IdFacturaProgramada))!.Finalizada);
+        foreach (var g in lote.Facturas.Reverse())
+            Assert.True((await facturas.EliminarBorradorAsync(g.IdFactura, (await facturas.ObtenerAsync(g.IdFactura))!.Version, _actor)).Valor.Programada!.Retrocede);
+        var leida = (await servicio.ObtenerAsync(p.IdFacturaProgramada))!;
+        Assert.Equal(0, leida.FacturasGeneradas);
+        Assert.False(leida.Finalizada);
+        Assert.Equal(new DateTime(2026, 1, 31), leida.ProximaFechaEmision);
+    }
+
+    [Fact]
     public async Task GenerarSeleccionadasEmiteLoVencidoOElProximoYAvisaDeLosLejanos()
     {
         // facturacion/programadas 2026-12-03 19:35: sin diálogo; de cada programada, lo vencido hasta hoy o, si no tiene nada vencido,

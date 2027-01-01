@@ -196,6 +196,33 @@ internal static class RepositorioProgramadas
         p.Version++;
     }
 
+    /// <summary>
+    /// Deshace en la programada la generación de la factura <paramref name="idFactura"/>, que se va a eliminar en esta misma transacción:
+    /// si es la última que generó, cuenta una menos y su próxima emisión vuelve a ser ese vencimiento, con su periodo; si no, no la cambia.
+    /// Queda anotado en su historial. Null si la factura no viene de una programada.
+    /// </summary>
+    public static async Task<GeneracionDeshecha?> DeshacerGeneracionAsync(ISesionDatos s, int idFactura, string motivo, string operador, DateTime ahora)
+    {
+        var origen = await s.ConsultarPrimeroAsync("SELECT IdFacturaProgramada, FechaProgramadaOrigen FROM Facturas WHERE IdFactura = ?",
+            r => Tuple.Create(r.EnteroNulo("IdFacturaProgramada"), r.FechaNula("FechaProgramadaOrigen")), idFactura);
+        if (origen is not { Item1: int id, Item2: DateTime vencimiento } || await CargarAsync(s, id) is not { } p) return null;
+        if (!p.EsUltimaGeneracion(vencimiento, await UltimoVencimientoGeneradoAsync(s, id)))
+        {
+            p.Anotar(ahora, operador, $"Del vencimiento del {vencimiento:dd/MM/yyyy}, {motivo}; la programada no retrocede porque ya ha generado vencimientos posteriores");
+            await s.ActualizarConVersionAsync("UPDATE FacturasProgramadas SET Historial = ?, Version = Version + 1 WHERE IdFacturaProgramada = ? AND Version = ?",
+                p.Rotulo, p.Historial, id, p.Version);
+            return new GeneracionDeshecha(p.Rotulo, false, vencimiento, p.ProximaCalculada);
+        }
+        var generadas = p.FacturasGeneradas;
+        p.FacturasGeneradas = generadas - 1;
+        p.Anotar(ahora, operador, $"Se deshace la generación del vencimiento del {vencimiento:dd/MM/yyyy}: {motivo}");
+        await s.ActualizarConVersionAsync(
+            "UPDATE FacturasProgramadas SET FacturasGeneradas = ?, ProximaFechaEmision = ?, Historial = ?, Version = Version + 1 " +
+            "WHERE IdFacturaProgramada = ? AND Version = ? AND FacturasGeneradas = ?",
+            p.Rotulo, p.FacturasGeneradas, Proxima(p), p.Historial, id, p.Version, generadas);
+        return new GeneracionDeshecha(p.Rotulo, true, vencimiento, p.ProximaCalculada);
+    }
+
     public static async Task<int> FacturasDeAsync(ISesionDatos s, int id) =>
         Convert.ToInt32(await s.EscalarAsync("SELECT COUNT(*) FROM Facturas WHERE IdFacturaProgramada = ?", id));
 
