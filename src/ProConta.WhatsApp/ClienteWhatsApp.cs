@@ -309,8 +309,8 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
     /// <summary>Traduce la respuesta de error de la Graph API ({"error":{"message","code","error_subcode",…}}) a qué ha pasado y qué hacer.</summary>
     internal static Error ErrorDeMeta(int estado, string cuerpo, string que)
     {
-        int? codigo = null;
-        string? mensaje = null, detalle = null;
+        int? codigo = null, subcodigo = null;
+        string? mensaje = null, detalle = null, tituloUsuario = null, mensajeUsuario = null;
         try
         {
             using var json = JsonDocument.Parse(cuerpo);
@@ -319,13 +319,25 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
                 codigo = e.TryGetProperty("code", out var c) && c.TryGetInt32(out var n) ? n : null;
                 mensaje = Texto(e, "message");
                 detalle = e.TryGetProperty("error_data", out var d) ? Texto(d, "details") : null;
+                // La explicación para personas (error_user_title/error_user_msg) y el subcódigo: es donde Meta dice qué regla falla (2027-01-01).
+                subcodigo = e.TryGetProperty("error_subcode", out var sc) && sc.TryGetInt32(out var ns) ? ns : null;
+                tituloUsuario = Texto(e, "error_user_title");
+                mensajeUsuario = Texto(e, "error_user_msg");
             }
         }
         catch (JsonException)
         {
         }
 
-        var (causa, hacer) = codigo switch
+        var (causa, hacer) = subcodigo switch
+        {
+            2388299 => ("Meta no admite huecos al principio ni al final del texto, y toma como final de frase un hueco seguido de «!» o «?» («¡Hola, {{1}}!»).",
+                        "Cambia el texto en la pestaña «Plantillas»: pon una coma tras el hueco («Hola, {{1}}, …») y que el texto acabe en palabras o en un punto."),
+            2388293 => ("La plantilla tiene demasiados huecos para su longitud.",
+                        "Alarga el texto en la pestaña «Plantillas» con palabras fijas (unas 3 por hueco) o quita algún hueco."),
+            >= 2388000 and < 2389000 => ("Meta no acepta el texto o el formato de la plantilla.",
+                        "Corrige la plantilla en la pestaña «Plantillas» según lo que dice Meta y vuelve a crearla."),
+            _ => codigo switch
         {
             190 => ("Meta no acepta el token: ha caducado, se ha revocado o no se ha copiado entero.",
                     $"Genera otra vez el token permanente del usuario del sistema (business.facebook.com › Configuración del negocio › Usuarios del sistema) y pégalo en «Token» de {Donde}."),
@@ -351,9 +363,11 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
             4 or 80007 or 130429 or 131056 => ("Se han hecho demasiadas peticiones seguidas a Meta.", "Espera unos minutos y vuelve a probar."),
             131031 => ("Meta ha bloqueado la cuenta de WhatsApp Business.", "Revisa los avisos de la cuenta en business.facebook.com › WhatsApp Manager."),
             _ => ("Meta ha rechazado la petición.", $"Revisa los datos de {Donde} y vuelve a probar; si sigue, copia este mensaje para consultarlo."),
+        },
         };
-        var texto = $"Meta no ha dejado {que} (HTTP {estado}{(codigo is null ? "" : $", error {codigo}")})" +
-                    (mensaje is null ? "." : $": «{mensaje}{(detalle is null ? "" : $" {detalle}")}».");
+        var explicacion = string.Join(": ", new[] { tituloUsuario, mensajeUsuario }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var texto = $"Meta no ha dejado {que} (HTTP {estado}{(codigo is null ? "" : $", error {codigo}")}{(subcodigo is null ? "" : $"/{subcodigo}")})" +
+                    (explicacion.Length > 0 ? $": «{explicacion}»." : mensaje is null ? "." : $": «{mensaje}{(detalle is null ? "" : $" {detalle}")}».");
         return new Error("WhatsApp.ErrorMeta", texto, Titulo, causa, hacer, cuerpo);
     }
 

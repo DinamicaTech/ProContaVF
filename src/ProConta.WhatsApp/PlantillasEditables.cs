@@ -70,6 +70,9 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         TextoPlantillaIdioma Texto(string nombre, string idioma, string? base_, IReadOnlyList<string> ejemplosBase)
         {
             textos.TryGetValue((nombre.ToLowerInvariant(), idioma), out var guardado);
+            // Un texto cambiado que ya no pasa las reglas de Meta se deja de usar y vale el del programa (propietario 2027-01-01 19:53: «Puedes pisar
+            // textos cambiados por mí si hay que modificarlos para que pasen el filtro»). Los que pasan se respetan. No aplica a las propias, sin texto del programa.
+            if (guardado is not null && base_ is not null && ValidarTexto(nombre, idioma, guardado.Cuerpo, guardado.Ejemplos) is not null) guardado = null;
             var enMeta = meta.FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
             return new TextoPlantillaIdioma(idioma, guardado?.Cuerpo ?? base_ ?? "", guardado?.Ejemplos ?? ejemplosBase,
                 guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta);
@@ -212,11 +215,29 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         var limpio = cuerpo.Trim();
         if (Hueco().Match(limpio) is { Success: true, Index: 0 } || Hueco().Matches(limpio).LastOrDefault() is { } ultimo && ultimo.Index + ultimo.Length == limpio.Length)
             return new Error("WhatsApp.HuecoEnBorde", "El texto no puede empezar ni acabar en un hueco.", registro, "Meta lo rechaza.", "Añade una palabra antes o un punto después.");
+        // Reglas de Meta descubiertas el 2027-01-01 (integraciones/whatsapp): un hueco justo antes de «!» o «?» cuenta como final de frase
+        // (error 2388299, «¡Hola, {{1}}!»), y cada hueco necesita bastante texto fijo alrededor (error 2388293).
+        if (HuecoFinFrase().Match(limpio) is { Success: true } fin)
+            return new Error("WhatsApp.HuecoFinFrase", $"El hueco {fin.Groups[1].Value} va justo antes de «{fin.Groups[2].Value}».", registro,
+                "Meta lo toma como un hueco al final de una frase y rechaza la plantilla («Las variables no pueden estar al principio ni al final»).",
+                "Pon una coma después del hueco y sigue la frase, como «Hola, {{1}}, te escribimos…».");
+        var palabras = PalabrasFijas(limpio);
+        var minimo = PalabrasPorHueco * distintos.Count;
+        if (distintos.Count > 0 && palabras < minimo)
+            return new Error("WhatsApp.PocasPalabras", $"Hay {distintos.Count} huecos y solo {palabras} palabras fijas: faltan {minimo - palabras}.", registro,
+                $"Meta rechaza las plantillas con demasiados huecos para su longitud; hace falta al menos unas {PalabrasPorHueco} palabras fijas por hueco.",
+                "Alarga el texto con palabras fijas o quita algún hueco.");
         for (var i = 0; i < distintos.Count; i++)
             if (i >= ejemplos.Count || string.IsNullOrWhiteSpace(ejemplos[i]))
                 return new Error("WhatsApp.SinEjemplo", $"Falta el ejemplo de {{{{{i + 1}}}}}.", registro, "Meta pide un ejemplo de cada hueco para revisar la plantilla.", "Escribe el ejemplo en la tabla de huecos.");
         return null;
     }
+
+    /// <summary>Palabras fijas por hueco que hacen falta (Meta, error 2388293; pasan las del programa con 3 o más y fallaban las de menos).</summary>
+    public const int PalabrasPorHueco = 3;
+
+    /// <summary>Las palabras del texto sin contar los huecos.</summary>
+    public static int PalabrasFijas(string cuerpo) => Palabra().Matches(Hueco().Replace(cuerpo ?? "", " ")).Count;
 
     /// <summary>Los números de los huecos {{n}} del texto, en orden de aparición.</summary>
     public static IReadOnlyList<int> Huecos(string cuerpo) => Hueco().Matches(cuerpo ?? "").Select(m => int.Parse(m.Groups[1].Value)).ToList();
@@ -243,6 +264,12 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
 
     [GeneratedRegex(@"\{\{\s*(\d+)\s*\}\}")]
     private static partial Regex Hueco();
+
+    [GeneratedRegex(@"(\{\{\s*\d+\s*\}\})\s*([!?])")]
+    private static partial Regex HuecoFinFrase();
+
+    [GeneratedRegex(@"[\p{L}\p{N}][\p{L}\p{N}'’\-]*")]
+    private static partial Regex Palabra();
 
     [GeneratedRegex("^[a-z][a-z0-9_]{0,511}$")]
     private static partial Regex NombreValido();

@@ -126,7 +126,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         var (p, meta) = await PrepararAsync(("aviso_cerradura", "es", "APPROVED", "501", texto));
         Assert.Equal(AccionMeta.Ninguna, PlantillasEditables.AccionPara((await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "aviso_cerradura"), "es"));
 
-        await p.GuardarTextoAsync(Sociedad, "aviso_cerradura", "es", "Hola, {{1}}. Cerradura de {{2}}: {{3}}. Gracias.", ["Marta", "Playa", "batería baja"], "Pruebas");
+        await p.GuardarTextoAsync(Sociedad, "aviso_cerradura", "es", "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}}. Gracias por revisarla.", ["Marta", "Playa", "batería baja"], "Pruebas");
         var fila = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "aviso_cerradura");
         Assert.Equal(AccionMeta.Cambiar, PlantillasEditables.AccionPara(fila, "es"));
         Assert.True((await p.EnviarAMetaAsync(Sociedad, "aviso_cerradura", "es")).EsCorrecto);
@@ -161,7 +161,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         Assert.Equal(0, vm.NumeroFaltan);
 
         Assert.True((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", "Recordar", false, ["es"], ["Nombre", "Empresa"]), "Pruebas")).EsCorrecto);
-        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "es", "Hola {{1}}, te recordamos el pago. {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
+        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "es", "Hola {{1}}, te recordamos el pago pendiente de este mes. Un saludo, {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
         Assert.True((await p.EnviarAMetaAsync(Sociedad, "recordatorio_pago", "es")).EsCorrecto);
         await vm.CargarAsync(false);
         vm.Seleccionar(vm.Filas.Single(f => f.Nombre == "recordatorio_pago").Celdas.Single(c => c.Idioma == "es"));

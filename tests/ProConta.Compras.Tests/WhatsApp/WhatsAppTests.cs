@@ -85,6 +85,20 @@ public sealed class WhatsAppTests
         Assert.Contains(pista, e.Causa + e.AccionCorrectora, StringComparison.OrdinalIgnoreCase);
     }
 
+    // Meta explica la regla en error_user_title/error_user_msg con su subcódigo (respuesta real del 2027-01-01 a contacto_reserva).
+    [Fact]
+    public void Un_rechazo_de_plantilla_ensena_la_explicacion_de_Meta_y_que_corregir()
+    {
+        var e = ClienteWhatsApp.ErrorDeMeta(400, """{"error":{"message":"Invalid parameter","type":"OAuthException","code":100,"error_subcode":2388299,"is_transient":false,"error_user_title":"Los parámetros al principio o al final no están permitidos","error_user_msg":"Las variables no pueden estar al principio ni al final de la plantilla.","fbtrace_id":"x"}}""", "crear la plantilla «contacto_reserva»");
+        Assert.Contains("error 100/2388299", e.Mensaje);
+        Assert.Contains("Los parámetros al principio o al final no están permitidos: Las variables no pueden estar al principio ni al final de la plantilla.", e.Mensaje);
+        Assert.DoesNotContain("Invalid parameter", e.Mensaje);
+        Assert.Contains("coma", e.AccionCorrectora);
+        var p = ClienteWhatsApp.ErrorDeMeta(400, """{"error":{"message":"Invalid parameter","code":100,"error_subcode":2388293,"error_user_title":"La proporción entre parámetros y palabras es superior al límite","error_user_msg":"Esta plantilla tiene demasiadas variables para su longitud."}}""", "crear la plantilla");
+        Assert.Contains("demasiados huecos", p.Causa);
+        Assert.DoesNotContain("Id del número", p.Causa);
+    }
+
     [Fact]
     public void Un_error_que_no_es_JSON_tambien_se_explica()
     {
