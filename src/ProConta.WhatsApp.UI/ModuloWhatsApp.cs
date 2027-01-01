@@ -218,7 +218,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
 
     /// <summary>
     /// «Enviar WhatsApp…» desde una reserva (integraciones/whatsapp E5). Dentro de las 24 horas desde el último mensaje del huésped, asigna su móvil a la
-    /// reserva y abre su conversación para escribir texto libre. Fuera, enseña la plantilla de saludo contacto_reserva con sus datos y la manda si se
+    /// reserva y abre su conversación para escribir texto libre. Fuera, enseña la plantilla de saludo contacto_reserva_llegada con sus datos y la manda si se
     /// confirma; queda en la conversación de la reserva. Devuelve true si se ha enviado o abierto la conversación.
     /// </summary>
     /// <summary>Null si al móvil se le puede escribir texto libre ahora (24 horas desde su último mensaje); si no, el motivo.</summary>
@@ -295,7 +295,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
     }
 
     /// <summary>Plantilla de saludo para escribir a un huésped fuera de las 24 horas (integraciones/whatsapp E5).</summary>
-    public const string PlantillaContacto = "contacto_reserva";
+    public const string PlantillaContacto = "contacto_reserva_llegada";
 
     /// <summary>Los WhatsApp de una reserva, para su historial conjunto con Avaibook (E5).</summary>
     public Task<IReadOnlyList<MensajeWhatsApp>> MensajesDeReservaAsync(int idReserva, string? movil, DateTime entrada, DateTime salida) =>

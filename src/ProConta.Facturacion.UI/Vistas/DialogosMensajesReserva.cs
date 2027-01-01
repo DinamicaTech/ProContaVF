@@ -165,7 +165,7 @@ public sealed partial class DialogosFacturacion
         if (vm.PuedeEnviarWhatsApp)
         {
             var enviar = new Button { Content = "Enviar WhatsApp…", Margin = new Thickness(8, 0, 0, 0), Style = vm.PuedeResponder ? null : (Style)d.FindResource("Boton.Primario"),
-                ToolTip = "Escribe al huésped por WhatsApp: texto libre si ha escrito en las últimas 24 horas; si no, el saludo contacto_reserva" };
+                ToolTip = "Escribe al huésped por WhatsApp: texto libre si ha escrito en las últimas 24 horas; si no, el saludo contacto_reserva_llegada" };
             enviar.Click += (_, _) => d.DialogResult = true;
             botones.Children.Add(enviar);
         }

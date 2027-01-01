@@ -28,7 +28,7 @@ public sealed record AvisoEnvio(int IdTercero, string Plantilla, IReadOnlyList<s
 /// </summary>
 /// <summary>
 /// «Enviar WhatsApp…» desde una reserva (integraciones/whatsapp E5): su móvil de WhatsApp, el nombre del huésped y los valores de la plantilla de
-/// saludo contacto_reserva (huésped, piso, entrada, salida y empresa) por si han pasado más de 24 horas desde su último mensaje.
+/// saludo contacto_reserva_llegada (huésped, piso, entrada, salida y empresa) por si han pasado más de 24 horas desde su último mensaje.
 /// </summary>
 public sealed record ReservaEnvio(int IdReserva, string Nombre, string Movil, IReadOnlyList<string> ValoresContacto);
 

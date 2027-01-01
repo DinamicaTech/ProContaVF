@@ -12,7 +12,7 @@ public sealed class CatalogoPlantillasWhatsAppTests
     public void Trae_las_once_plantillas_de_los_procesos()
     {
         Assert.Equal(
-            ["contacto_reserva", "enlace_tasa_turistica", "codigo_acceso", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
+            ["contacto_reserva_llegada", "enlace_tasa_turistica", "codigo_acceso", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
              "aviso_llegada", "aviso_cerradura", "cierre_reservas", "cierre_reservas_fallo"],
             CatalogoPlantillasWhatsApp.Todas.Select(p => p.Nombre));
     }
@@ -92,7 +92,7 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         await bd.EjecutarAsync(async s =>
         {
             await RepositorioWhatsApp.GuardarPlantillasAsync(s, Sociedad,
-                [new PlantillaWhatsApp("aviso_cerradura", "es", "UTILITY", "APPROVED", "1", componentes), new PlantillaWhatsApp("contacto_reserva", "en", "UTILITY", "REJECTED", "2", "[]")],
+                [new PlantillaWhatsApp("aviso_cerradura", "es", "UTILITY", "APPROVED", "1", componentes), new PlantillaWhatsApp("contacto_reserva_llegada", "en", "UTILITY", "REJECTED", "2", "[]")],
                 new DateTime(2026, 12, 31));
             return true;
         });
@@ -107,10 +107,10 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         var cerradura = filas.Single(f => f.Nombre == "aviso_cerradura");
         Assert.Equal(EstadoPlantillaIdioma.Aprobada, cerradura.EstadoEn("es"));
         Assert.Equal(EstadoPlantillaIdioma.NoHaceFalta, cerradura.EstadoEn("en"));
-        var contacto = filas.Single(f => f.Nombre == "contacto_reserva");
+        var contacto = filas.Single(f => f.Nombre == "contacto_reserva_llegada");
         Assert.Equal(EstadoPlantillaIdioma.Rechazada, contacto.EstadoEn("en"));
         Assert.Equal(EstadoPlantillaIdioma.Falta, contacto.EstadoEn("de"));
-        Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("contacto_reserva")!.Textos["fr"], contacto.Textos["fr"].Cuerpo);
+        Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("contacto_reserva_llegada")!.Textos["fr"], contacto.Textos["fr"].Cuerpo);
     }
 
     // Un texto cambiado que ya no pasa las reglas de Meta se deja de usar y vale el del programa (propietario 2027-01-01 19:53).
@@ -228,7 +228,7 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         await vm.CargarAsync(false);
         Assert.Equal(11, vm.Filas.Count);
         vm.Filtro = EditorPlantillasWhatsAppVM.FiltroRechazadas;
-        Assert.Equal(["contacto_reserva"], vm.Filas.Select(f => f.Nombre));
+        Assert.Equal(["contacto_reserva_llegada"], vm.Filas.Select(f => f.Nombre));
         vm.Filtro = EditorPlantillasWhatsAppVM.FiltroPorHacer;
         Assert.DoesNotContain(vm.Filas, f => f.Nombre == "aviso_cerradura");
         Assert.Contains("1 aprobada", vm.Resumen);

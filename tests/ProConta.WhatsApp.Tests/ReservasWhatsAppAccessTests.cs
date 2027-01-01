@@ -20,9 +20,9 @@ public sealed class ReservasWhatsAppAccessTests : IDisposable
 
     private const string ListaPlantillas = """
         {"data":[
-          {"name":"contacto_reserva","language":"es","status":"APPROVED","category":"UTILITY","id":"301","components":[
+          {"name":"contacto_reserva_llegada","language":"es","status":"APPROVED","category":"UTILITY","id":"301","components":[
             {"type":"BODY","text":"¡Hola, {{1}}! Te escribimos por tu reserva en {{2}} del {{3}} al {{4}}. Si te va bien que nos comuniquemos por Whatsapp, por favor, contesta a este mensaje. Un saludo, {{5}}."}]},
-          {"name":"contacto_reserva","language":"en","status":"APPROVED","category":"UTILITY","id":"302","components":[
+          {"name":"contacto_reserva_llegada","language":"en","status":"APPROVED","category":"UTILITY","id":"302","components":[
             {"type":"BODY","text":"Hi {{1}}! We are writing to you about your booking at {{2}} from {{3}} to {{4}}. If you are happy for us to talk on WhatsApp, please reply to this message. Best regards, {{5}}."}]}
         ]}
         """;
@@ -60,7 +60,7 @@ public sealed class ReservasWhatsAppAccessTests : IDisposable
         var (bd, servicio, meta) = await PrepararAsync();
         var id = await ReservaAsync(bd, "447700900123", "+447700900123");
 
-        var r = await new EnvioWhatsAppReservas(servicio).EnviarPlantillaAsync(Sociedad, id, "+447700900123", "contacto_reserva", Valores, "Reserva", "Pruebas");
+        var r = await new EnvioWhatsAppReservas(servicio).EnviarPlantillaAsync(Sociedad, id, "+447700900123", "contacto_reserva_llegada", Valores, "Reserva", "Pruebas");
 
         Assert.True(r.EsCorrecto, r.EsCorrecto ? "" : r.Errores[0].Mensaje);
         Assert.Equal("WhatsApp a +447700900123", r.Valor);
@@ -78,13 +78,13 @@ public sealed class ReservasWhatsAppAccessTests : IDisposable
         var (bd, servicio, meta) = await PrepararAsync();
         var id = await ReservaAsync(bd, null, "+34600000001");
 
-        var r = await servicio.EnviarPlantillaAReservaAsync(Sociedad, id, "+34600000001", "contacto_reserva", Valores, "Reserva", "Pruebas");
+        var r = await servicio.EnviarPlantillaAReservaAsync(Sociedad, id, "+34600000001", "contacto_reserva_llegada", Valores, "Reserva", "Pruebas");
         Assert.True(r.EsCorrecto);
         Assert.Equal("es", r.Valor.Idioma);
         Assert.StartsWith("¡Hola, Jane Doe! Te escribimos por tu reserva en Piso sintético del 10/01/2027 al 13/01/2027.", r.Valor.Texto);
 
         var peticiones = meta.Peticiones.Count;
-        var malo = await servicio.EnviarPlantillaAReservaAsync(Sociedad, id, "hola", "contacto_reserva", Valores, "Reserva", "Pruebas");
+        var malo = await servicio.EnviarPlantillaAReservaAsync(Sociedad, id, "hola", "contacto_reserva_llegada", Valores, "Reserva", "Pruebas");
         Assert.Equal("WhatsApp.MovilNoValido", malo.Errores[0].Codigo);
         Assert.Equal(peticiones, meta.Peticiones.Count);
         Assert.False(await new EnvioWhatsAppReservas(new ServicioWhatsApp(bd, new ClienteWhatsApp(new HttpClient(meta)))).DisponibleAsync("T99"));

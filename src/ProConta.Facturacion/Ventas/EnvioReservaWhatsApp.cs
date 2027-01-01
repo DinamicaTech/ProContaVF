@@ -12,7 +12,7 @@ public static class EnvioReservaWhatsApp
 {
     public const string PlantillaEnlaceTasa = "enlace_tasa_turistica";
     public const string PlantillaCodigoAcceso = "codigo_acceso";
-    public const string PlantillaContacto = "contacto_reserva";
+    public const string PlantillaContacto = "contacto_reserva_llegada";
     public const string OrigenEnlaceTasa = "EnlaceTasa";
     public const string OrigenCodigoAcceso = "CodigoAcceso";
     public const string OrigenContacto = "Reserva";

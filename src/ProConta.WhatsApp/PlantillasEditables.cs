@@ -167,7 +167,7 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
 
     /// <summary>
     /// Manda a Meta la plantilla en ese idioma con el texto guardado (integraciones/whatsapp E7b): la crea si falta, o manda el cambio si está
-    /// cambiada o rechazada. Siempre Utilidad. Después el estado sale de la nueva lectura de Meta.
+    /// cambiada o rechazada. En Utilidad, o en la categoría que Meta ya tenga para ese nombre. Después el estado sale de la nueva lectura de Meta.
     /// </summary>
     public async Task<Resultado<string>> EnviarAMetaAsync(string idSociedad, string nombre, string idioma, CancellationToken ct = default)
     {
@@ -177,7 +177,11 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         if (fila is null || !fila.Textos.TryGetValue(idioma, out var texto))
             return Resultado<string>.Fallo(new Error("WhatsApp.PlantillaDesconocida", $"No encuentro «{nombre}» en {CatalogoPlantillasWhatsApp.NombreIdioma(idioma).ToLowerInvariant()}.", nombre, null, "Vuelve a abrir la pantalla."));
         if (ValidarTexto(nombre, idioma, texto.Cuerpo, texto.Ejemplos) is { } error) return Resultado<string>.Fallo(error);
-        var p = new PlantillaParaMeta(fila.Nombre, idioma, fila.CabeceraDocumento, texto.Cuerpo, texto.Ejemplos);
+        // Meta exige la misma categoría en todos los idiomas de un nombre (error 2388026, 2027-01-01): si ya tiene otra, se usa esa.
+        var categoria = await bd.EjecutarAsync(async s => (await RepositorioWhatsApp.PlantillasAsync(s, idSociedad))
+            .Where(m => string.Equals(m.Nombre, fila.Nombre, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Categoria))
+            .Select(m => m.Categoria.ToUpperInvariant()).FirstOrDefault());
+        var p = new PlantillaParaMeta(fila.Nombre, idioma, fila.CabeceraDocumento, texto.Cuerpo, texto.Ejemplos, categoria ?? "UTILITY");
         var registro = $"{fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}";
         switch (AccionPara(fila, idioma))
         {

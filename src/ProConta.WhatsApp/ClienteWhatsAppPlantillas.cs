@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using ProConta.Nucleo.Resultados;
@@ -6,7 +6,8 @@ using ProConta.Nucleo.Resultados;
 namespace ProConta.WhatsApp;
 
 /// <summary>Una plantilla para crear o cambiar en Meta: nombre, idioma, si lleva un documento en la cabecera, cuerpo y ejemplos de sus huecos.</summary>
-public sealed record PlantillaParaMeta(string Nombre, string Idioma, bool CabeceraDocumento, string Cuerpo, IReadOnlyList<string> Ejemplos);
+/// <summary>Plantilla para crear o cambiar en Meta. Categoría UTILITY salvo que Meta ya tenga otra para ese nombre (todos sus idiomas deben coincidir).</summary>
+public sealed record PlantillaParaMeta(string Nombre, string Idioma, bool CabeceraDocumento, string Cuerpo, IReadOnlyList<string> Ejemplos, string Categoria = "UTILITY");
 
 /// <summary>Lo que contesta Meta al crear una plantilla: su identificador y el estado en que queda (PENDING, APPROVED o REJECTED).</summary>
 public sealed record PlantillaCreadaMeta(string IdMeta, string Estado);
@@ -40,7 +41,7 @@ public sealed partial class ClienteWhatsApp
         {
             ["name"] = p.Nombre,
             ["language"] = p.Idioma,
-            ["category"] = "UTILITY",
+            ["category"] = string.IsNullOrWhiteSpace(p.Categoria) ? "UTILITY" : p.Categoria,
             ["parameter_format"] = "POSITIONAL",
             ["components"] = Componentes(p, manejadorDocumento),
         });
