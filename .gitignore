@@ -30,3 +30,5 @@ __pycache__/
 
 # Claves de WhatsApp que el propietario guarda a mano en el clon (no se suben nunca).
 /integracionwhatsapp.txt
+/TokenGithub.txt
+/APIPayPalHuespedesSandbox.txt

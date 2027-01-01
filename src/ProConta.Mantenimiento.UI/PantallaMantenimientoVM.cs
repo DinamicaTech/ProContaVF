@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -1317,8 +1317,13 @@ public sealed class PantallaMantenimientoVM : ModeloVista, IPestanaTrabajo, IAnf
             await CargarAsync(_proveedor, r.Valor.ClaveAbrir);
         }
         else if (esPrueba && r.Valor.Detalle is null)
+        {
             // La banda de arriba ya dice el resultado: basta un aviso que se va solo (si falla, sí sale la ventana con qué hacer).
             _avisar(r.Valor.Mensaje);
+            // La prueba puede guardar lo que responde el servicio (el número y el nombre que da Meta): se vuelve a leer la ficha para verlo,
+            // salvo que haya cambios sin guardar, que no se pierden (integraciones/whatsapp 2027-01-01).
+            if (!TieneCambios) await CargarAsync(_proveedor, claveVolver);
+        }
         else
         {
             _preguntar(accion.Texto, r.Valor.Mensaje, r.Valor.Detalle, [new OpcionMensaje("Entendido", "Cierra el aviso", Principal: true, Cancelar: true)]);
