@@ -229,6 +229,9 @@ public sealed partial class ProgramadasAccessTests
 
         // Con 2026 cerrado, el borrador se sigue pudiendo corregir trabajando en 2027.
         await Bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE SociedadesEjercicios SET EjercicioCerrado = True WHERE IdSociedadEjercicio = 9001"));
+        // El diálogo de validar enseña la fecha con que saldrá, no la que traía el borrador.
+        Assert.Equal(new DateTime(2027, 1, 1), await facturas.FechaAlValidarAsync(b, ctx2027));
+        Assert.Equal(new DateTime(2026, 3, 10), await facturas.FechaAlValidarAsync(b, _ctx));
         var (movida, error) = await facturas.EnEjercicioDeTrabajoAsync(b, ctx2027);
         Assert.Null(error);
         movida.Descripcion = "Corregida en 2027";

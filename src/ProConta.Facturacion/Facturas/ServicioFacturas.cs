@@ -421,6 +421,16 @@ public sealed partial class ServicioFacturas
         return (movida, null);
     }
 
+    /// <summary>La fecha con que se emitirá el borrador si se valida ahora: la que calcula <see cref="FechaEmisionFactura"/> o, si ya tiene número, la suya.</summary>
+    public async Task<DateTime> FechaAlValidarAsync(FacturaVenta f, ContextoSociedadEjercicio? trabajo = null)
+    {
+        if (f.NumeroFactura is not null && f.FechaFactura is { } fija) return fija.Date;
+        f = (await EnEjercicioDeTrabajoAsync(f, trabajo)).Factura;
+        var ejercicio = (await _sociedades.ObtenerEjercicioAsync(f.IdSociedadEjercicio))?.Ejercicio ?? _reloj.Ahora.Year;
+        var ultima = await _bd.EjecutarAsync(s => RepositorioFacturas.UltimaFechaSerieAsync(s, f.IdSerie, f.IdFactura));
+        return FechaEmisionFactura.Calcular(_reloj.Ahora, ejercicio, f.FechaFactura, ultima, await VeriFactuActivoAsync());
+    }
+
     /// <summary>
     /// Todas las incidencias que impedirían validar el borrador, sin cambiar nada: reglas de la factura, ejercicio,
     /// serie, cliente y cuentas del asiento. Con <paramref name="trabajo"/>, un borrador de otro ejercicio se comprueba como
@@ -594,7 +604,7 @@ public sealed partial class ServicioFacturas
                     actual.FechaFactura = FechaEmisionFactura.Calcular(ahora, ejercicio.Ejercicio, actual.FechaFactura, ultima, paso is PasoFiscalVeriFactu);
                 }
                 if (fechaPrevista is { } fp && fp.Date != actual.FechaFactura)
-                    actual.Anotar(ahora, actor.Nombre, actual.FechaFactura == ahora.Date
+                    actual.Anotar(ahora, actor.Nombre, fp.Date > ahora.Date && actual.FechaFactura == ahora.Date
                         ? $"Fecha de factura cambiada del {fp:dd/MM/yyyy} a hoy, {actual.FechaFactura:dd/MM/yyyy}: una factura no se emite con fecha futura, que bloquearía las de fechas anteriores de la serie"
                         : $"Fecha de factura cambiada del {fp:dd/MM/yyyy} al {actual.FechaFactura:dd/MM/yyyy}: la que le toca en el ejercicio de trabajo {ejercicio.Ejercicio}");
                 actual.FechaHoraEmision = ahora;

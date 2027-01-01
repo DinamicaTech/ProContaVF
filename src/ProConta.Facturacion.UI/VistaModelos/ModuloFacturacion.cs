@@ -731,6 +731,12 @@ public sealed class ModuloFacturacion
         _anfitrion.Cerrar(editor);
     }
 
+    /// <summary>La factura se ha eliminado desde un listado: se cierra su ficha si estaba abierta (salvo que tenga cambios sin guardar).</summary>
+    internal void FacturaEliminada(int idFactura)
+    {
+        foreach (var e in _editores.Where(e => e.IdFactura == idFactura && !e.TieneCambios).ToList()) CerrarEditor(e);
+    }
+
     /// <summary>El editor guardó, validó o borró: el listado se refresca si está abierto.</summary>
     internal void FacturaCambiada(int? idActiva = null)
     {

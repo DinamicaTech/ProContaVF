@@ -54,7 +54,7 @@ internal sealed class EliminacionFacturas(ModuloFacturacion modulo)
 
         var enlazadas = hacer.Where(x => x.Examen.Enlaces.Count > 0).ToList();
         if (enlazadas.Count > 0 && modulo.Dialogos.Preguntar(enlazadas.Count == 1 ? $"{enlazadas[0].Examen.Factura.Rotulo} está enlazada" : $"{enlazadas.Count} facturas están enlazadas",
-                "Se pueden eliminar, pero antes se desenlazan. Revisa lo que pasará con cada enlace. Si no lo ves claro, cancela: no cambia nada.",
+                (enlazadas.Count == 1 ? "Se puede eliminar, pero antes se desenlaza." : "Se pueden eliminar, pero antes se desenlazan.") + " Revisa lo que pasará con cada enlace. Si no lo ves claro, cancela: no cambia nada.",
                 enlazadas.SelectMany(x => x.Examen.Enlaces.Select(e => $"{x.Examen.Factura.Rotulo} {e}.")).ToList(),
                 new OpcionMensaje("Cancelar", "No cambia nada, tampoco en las demás", Cancelar: true),
                 new OpcionMensaje(rectificar.Count > 0 ? "Desenlazar y continuar…" : "Desenlazar y eliminar", "Quita esos enlaces y elimina las facturas", Peligro: true)) != 1) return null;
@@ -92,12 +92,14 @@ internal sealed class EliminacionFacturas(ModuloFacturacion modulo)
                     var b = await _s.Facturas.EliminarBorradorAsync(f.IdFactura, f.Version, _s.Actor);
                     if (!b.EsCorrecto) { Fallo(b.Errores); break; }
                     hechas.Add($"{f.Rotulo} eliminado");
+                    modulo.FacturaEliminada(f.IdFactura);
                     Programada(b.Valor.Programada);
                     break;
                 case DestinoFactura.Eliminar:
                     var d = await _s.Facturas.EliminarValidadaAsync(f.IdFactura, f.Version, _s.Actor);
                     if (!d.EsCorrecto) { Fallo(d.Errores); break; }
                     hechas.Add($"{f.Rotulo} eliminada");
+                    modulo.FacturaEliminada(f.IdFactura);
                     Programada(d.Valor.Programada);
                     problemas.AddRange(d.Valor.Avisos);
                     break;

@@ -1092,7 +1092,7 @@ public sealed partial class EditorFacturaVM : ModeloVista, IPestanaTrabajo, INot
         var previas = await _s.Facturas.ComprobarAsync(_f, _s.Trabajo);
         if (previas.Any(i => !i.EsAviso)) { MostrarIncidencias(previas); return; }
         var serie = Serie?.Prefijo.Trim() ?? "";
-        var fecha = _f.FechaFactura is { } d ? Formatos.Fecha(d) : Formatos.Fecha(DateTime.Today);
+        var fecha = Formatos.Fecha(await _s.Facturas.FechaAlValidarAsync(_f, _s.Trabajo));
         var avisos = previas.Where(i => i.EsAviso).Select(i => i.Mensaje).ToList();
         var mensaje = $"Se asignará el siguiente número de la serie {serie} con fecha {fecha}, se copiarán los datos del cliente y se generará el asiento. El número ya no cambia.";
         var opcion = _modulo.Dialogos.Preguntar("Validar la factura", mensaje, avisos.Count > 0 ? avisos : null,

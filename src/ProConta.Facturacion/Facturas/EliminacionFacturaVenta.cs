@@ -83,7 +83,7 @@ internal static class EnlacesFacturaVenta
         if (lineas.Count > 0)
             r.Add($"está conciliada con {(lineas.Count == 1 ? "el movimiento" : "los movimientos")} {string.Join(", ", lineas)} del banco, que se {(lineas.Count == 1 ? "queda" : "quedan")} sin su factura: " +
                   "el cobro sigue contabilizado en la cuenta del cliente");
-        if (await ContarAsync(s, "SELECT COUNT(*) FROM FacturasMarcadasCobradas WHERE IdFactura = ?", idFactura) > 0) r.Add("está marcada a mano como cobrada");
+        if (await ContarAsync(s, "SELECT COUNT(*) FROM FacturasMarcadasCobradas WHERE IdFactura = ?", idFactura) > 0) r.Add("está marcada a mano como cobrada: se quita la marca");
         foreach (var (numero, estado) in await RemesasAsync(s, idFactura))
             r.Add(estado switch
             {
