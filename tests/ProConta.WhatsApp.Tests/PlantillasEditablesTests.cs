@@ -1,4 +1,4 @@
-using ProConta.Pruebas.Access;
+﻿using ProConta.Pruebas.Access;
 using ProConta.UI.Base.Controles;
 using ProConta.WhatsApp.UI.Plantillas;
 
@@ -42,6 +42,27 @@ public sealed class CatalogoPlantillasWhatsAppTests
         var e = PlantillasEditables.ValidarTexto("x", "es", cuerpo, ["a", "b", "c"]);
         Assert.NotNull(e);
         Assert.Contains(pista, e!.Mensaje);
+    }
+
+    // Reglas de Meta descubiertas el 2027-01-01 con sus respuestas a contacto_reserva (2388299) y cierre_reservas (2388293).
+    [Theory]
+    [InlineData("¡Hola, {{1}}! Te escribimos por tu reserva en la casa. Un saludo, {{2}}.", "justo antes de «!»")]
+    [InlineData("Hi {{1}}? We are writing to you about your booking today. Regards, {{2}}.", "justo antes de «?»")]
+    [InlineData("Cierre de reservas del {{1}}: {{2}}.", "faltan 2")]
+    [InlineData("Buenos días, {{1}}, te adjunto {{2}}. Un cordial saludo, {{3}}.", "faltan 2")]
+    public void Rechaza_las_reglas_de_Meta_de_huecos_en_final_de_frase_y_de_proporcion(string cuerpo, string pista)
+    {
+        var e = PlantillasEditables.ValidarTexto("x", "es", cuerpo, ["a", "b", "c"]);
+        Assert.NotNull(e);
+        Assert.Contains(pista, e!.Mensaje);
+    }
+
+    [Fact]
+    public void Las_plantillas_que_Meta_ya_acepto_siguen_valiendo()
+    {
+        Assert.Null(PlantillasEditables.ValidarTexto("x", "es", "Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}. Revísala cuando puedas.", ["a", "b", "c"]));
+        Assert.Null(PlantillasEditables.ValidarTexto("x", "es", "No he podido cerrar las reservas del {{1}}: {{2}}. Revísalo en ProContaVF.", ["a", "b"]));
+        Assert.Equal(6, PlantillasEditables.PalabrasFijas("Hola, {{1}}. Aviso de la cerradura de {{2}}: {{3}}."));
     }
 
     [Fact]
@@ -91,11 +112,28 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("contacto_reserva")!.Textos["fr"], contacto.Textos["fr"].Cuerpo);
     }
 
+    // Un texto cambiado que ya no pasa las reglas de Meta se deja de usar y vale el del programa (propietario 2027-01-01 19:53).
+    [Fact]
+    public async Task Un_texto_cambiado_que_no_pasa_las_reglas_de_Meta_se_pisa_con_el_del_programa()
+    {
+        var p = await PrepararAsync();
+        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("INSERT INTO TextosPlantillasWhatsApp (IdSociedad, Nombre, Idioma, Cuerpo, Ejemplos, FechaCambio, Operador) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            Sociedad, "cierre_reservas", "es", "Cierre del {{1}}: {{2}}.", "01/01\nPlaya", DateTime.Now, "Pruebas"));
+        var cambiado = "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}}. Mírala hoy mismo, por favor.";
+        Assert.True((await p.GuardarTextoAsync(Sociedad, "aviso_cerradura", "es", cambiado, ["Marta", "Playa", "batería baja"], "Pruebas")).EsCorrecto);
+
+        var filas = await p.CargarAsync(Sociedad);
+        var cierre = filas.Single(f => f.Nombre == "cierre_reservas").Textos["es"];
+        Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("cierre_reservas")!.Textos["es"], cierre.Cuerpo);
+        Assert.False(cierre.Cambiado);
+        Assert.Equal(cambiado, filas.Single(f => f.Nombre == "aviso_cerradura").Textos["es"].Cuerpo);
+    }
+
     [Fact]
     public async Task Cambiar_una_aprobada_la_marca_como_cambiada_y_restaurar_vuelve_al_programa()
     {
         var p = await PrepararAsync();
-        var cuerpo = "Hola, {{1}}. La cerradura de {{2}} avisa: {{3}}. Mírala hoy.";
+        var cuerpo = "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}}. Mírala hoy mismo, por favor.";
         var r = await p.GuardarTextoAsync(Sociedad, "aviso_cerradura", "es", cuerpo, ["Marta", "Playa", "batería baja"], "Pruebas");
         Assert.True(r.EsCorrecto);
         var fila = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "aviso_cerradura");
@@ -126,7 +164,7 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         Assert.False((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("mandato_sepa", null, false, ["es"], []), "Pruebas")).EsCorrecto);
         Assert.True((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", "Recordar un pago", false, ["es", "en"], ["Nombre", "Empresa"]), "Pruebas")).EsCorrecto);
         Assert.False((await p.GuardarPropiaAsync(Sociedad, new PlantillaPropia("recordatorio_pago", null, false, ["es"], []), "Pruebas")).EsCorrecto);
-        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "en", "Hi {{1}}, a reminder. {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
+        Assert.True((await p.GuardarTextoAsync(Sociedad, "recordatorio_pago", "en", "Hi {{1}}, this is a friendly reminder about your payment. Kind regards, {{2}}.", ["Luis", "Empresa"], "Pruebas")).EsCorrecto);
 
         var propia = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "recordatorio_pago");
         Assert.True(propia.Propia);
@@ -157,13 +195,13 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         Assert.Contains("Marta", vm.VistaPrevia);
         Assert.False(vm.PuedeRestaurar);
 
-        vm.Cuerpo = "Hola, {{1}}. Cerradura de {{2}}: {{3}}. Gracias.";
+        vm.Cuerpo = "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}}. Gracias por revisarla.";
         Assert.True(vm.TieneCambios);
         Assert.Equal(EstadoPlantillaIdioma.Cambiada, celda.Estado);
         Assert.Contains("revisión", vm.AvisoTexto);
         Assert.True(vm.PuedeRestaurar);
 
-        vm.Cuerpo = "Hola, {{1}}. Cerradura de {{2}}: {{3}} y {{4}}. Gracias.";
+        vm.Cuerpo = "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}} y también de esto otro: {{4}}. Gracias por revisarla.";
         Assert.Equal(4, vm.Huecos.Count);
         Assert.True(vm.HayError);
         Assert.False(await vm.GuardarAsync());
