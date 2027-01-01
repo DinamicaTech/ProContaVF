@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using ProConta.Compras.Mantenimiento;
 using ProConta.Compras.Reconocimiento;
@@ -39,7 +39,7 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
     [
         new("probar", "Probar la conexión", "Pregunta a Meta por el número con el token guardado (sin enviar nada) y, si el intermediario está instalado, comprueba que su URL responde a la verificación del webhook. Guarda antes los cambios.", Modifica: false),
         new("enviarprueba", "Enviar mensaje de prueba", "Envía al «Móvil para la prueba» la plantilla hello_world de Meta (en inglés), que toda cuenta tiene aprobada, y dice el id del mensaje o el error de Meta.", Modifica: false),
-        new("instalaraws", "Instalar o actualizar en AWS", "Instala en la cuenta de AWS de Integraciones › «AWS» el intermediario que recibe los mensajes (bucket privado, función y su URL), o lo pone al día con los datos de la ficha. Tarda unos minutos.", ConPropuesta: true),
+        new("instalaraws", "Instalar o actualizar en AWS", "Instala en la cuenta de AWS de Integraciones › «AWS» el intermediario que recibe los mensajes (bucket privado, función y su URL), o lo pone al día con los datos de la ficha. Tarda entre 2 y 5 minutos: no cierres el programa hasta que salga el resultado.", ConPropuesta: true),
         new("desinstalaraws", "Desinstalar de AWS", "Borra de AWS el intermediario con su bucket, incluidos los mensajes y ficheros que no se hayan recogido.", ConPropuesta: true),
     ];
 
@@ -126,9 +126,14 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             "el App secret y guarda cada mensaje y su fichero en el bucket, y un rol que solo puede escribir en ese bucket y en su registro. Si la conexión de Nuki está " +
             "activa, también el aviso de llegadas: otra función que una regla de EventBridge lanza cada 2 minutos, mira el registro de Nuki y avisa por WhatsApp de la " +
             "primera entrada de cada huésped (también con el programa cerrado). El coste con pocos mensajes al mes es de céntimos (normalmente dentro de la capa gratuita de AWS)."),
-        new("Permisos que hay que añadir", "El usuario de AWS del programa (el de Integraciones › «AWS», que ya puede usar Textract) necesita además esta política. En " +
-            "console.aws.amazon.com › IAM › Usuarios › el usuario › «Agregar permisos» › «Crear política insertada» › pestaña JSON, pega lo siguiente y guárdala como " +
-            "ProContaWhatsApp. Solo deja tocar recursos cuyo nombre empieza por proconta-whatsapp-.\n" + PoliticaIam),
+        // Como política administrada, no insertada: pasa del límite de 2.048 caracteres de las insertadas de un usuario (propietario 2027-01-01 12:10).
+        new("Permisos que hay que añadir", "El usuario de AWS del programa (el de Integraciones › «AWS», que ya puede usar Textract) necesita además esta política. " +
+            "Créala como política administrada, no como «política insertada» (esa no admite más de 2.048 caracteres y esta es más larga):\n" +
+            "1. console.aws.amazon.com › IAM › Políticas › «Crear política» › pestaña JSON: borra lo que haya y pega la política (botón «Copiar la política» de aquí abajo).\n" +
+            "2. «Siguiente», nombre ProContaWhatsApp, «Crear política».\n" +
+            "3. IAM › Usuarios › el usuario del programa › «Agregar permisos» › «Adjuntar políticas directamente», busca ProContaWhatsApp, márcala, «Siguiente» y «Agregar permisos».\n" +
+            "Solo deja tocar recursos cuyo nombre empieza por proconta-whatsapp-.\n" + PoliticaIam)
+        { Copiable = PoliticaIam, TextoCopiar = "Copiar la política" },
         new("Si falta algún permiso", "El aviso de error dice qué acción ha rechazado AWS (por ejemplo «not authorized to perform: iam:CreateRole»). Comprueba que la " +
             "política está entera y vuelve a pulsar «Instalar o actualizar en AWS»: el programa sigue donde se quedó."),
         new("Cuándo actualizar", "Vuelve a pulsar «Instalar o actualizar en AWS» si cambias el token o el App secret, el token de Nuki, o tras instalar una versión " +
@@ -155,6 +160,9 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
         new("NombreVisible", "Nombre en WhatsApp") { Grupo = "meta", SoloLectura = true, Ancho = "l", Ayuda = "El nombre verificado del número en WhatsApp; lo rellena «Probar la conexión»." },
         new("MovilPrueba", "Móvil para la prueba", TipoCampo.Codigo) { Grupo = "meta", Longitud = 20, Ancho = "m", NuevaFila = true, Sinonimos = ["prueba", "hello world"],
             Ayuda = "Móvil al que «Enviar mensaje de prueba» manda la plantilla hello_world, con prefijo de país (+34 630 000 000). Nueve cifras sin prefijo se toman de España." },
+        // La firma de los WhatsApp a huéspedes y clientes (propietario 2027-01-01 13:07: «querría firmar con 'Marta'»).
+        new("FirmaMensajes", "Firma de los mensajes") { Grupo = "meta", Longitud = 100, Ancho = "l", NuevaFila = true, Sinonimos = ["firma", "empresa", "saludo"],
+            Ayuda = "Cómo acaban los WhatsApp a huéspedes y clientes («Un saludo, Marta.»): va en el hueco «Firma» de las plantillas. Vacía, firman con el nombre de la sociedad." },
         new("UrlWebhook", "URL del webhook") { Grupo = "webhook", SoloLectura = true, Ancho = "f",
             Ayuda = "Dirección pública del intermediario de AWS. Cópiala en Meta: tu app › WhatsApp › Configuración › Webhook › «URL de devolución de llamada». Sale al instalar el intermediario." },
         new("TokenVerificacion", "Token de verificación") { Grupo = "webhook", SoloLectura = true, Ancho = "l", NuevaFila = true,
@@ -195,23 +203,23 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
         Task.FromResult(new RegistroMantenimiento(null, new Dictionary<string, object?>
         {
             ["Activa"] = true, ["IdNumeroTelefono"] = null, ["IdCuentaWhatsApp"] = null, ["Token"] = null, ["EstadoToken"] = "No", ["SecretoApp"] = null,
-            ["EstadoSecretoApp"] = "No", ["NumeroVisible"] = null, ["NombreVisible"] = null, ["MovilPrueba"] = null, ["UrlWebhook"] = null,
+            ["EstadoSecretoApp"] = "No", ["NumeroVisible"] = null, ["NombreVisible"] = null, ["MovilPrueba"] = null, ["FirmaMensajes"] = null, ["UrlWebhook"] = null,
             ["TokenVerificacion"] = "Se genera al guardar", ["RegionAws"] = null, ["NombrePilaAws"] = null, ["BucketAws"] = null, ["FechaInstalacion"] = "Sin instalar",
             ["UltimoCambio"] = "Nunca",
         }));
 
     private sealed record Fila(string IdSociedad, bool Activa, string? IdNumero, string? IdCuenta, string? NumeroVisible, string? NombreVisible, string? Token,
         string? SecretoApp, string? TokenVerificacion, string? MovilPrueba, string? Region, string? Pila, string? Bucket, string? Url, DateTime? FechaInstalacion,
-        DateTime? FechaModificacion, string? Operador);
+        DateTime? FechaModificacion, string? Operador, string? Firma);
 
     private Task<Fila?> LeerFilaAsync(string idSociedad) =>
         bd.EjecutarAsync(s => s.ConsultarPrimeroAsync(
             $"SELECT IdSociedad, Activa, IdNumeroTelefono, IdCuentaWhatsApp, NumeroVisible, NombreVisible, TokenProtegido, SecretoAppProtegido, TokenVerificacionProtegido, " +
-            $"MovilPrueba, RegionAws, NombrePilaAws, BucketAws, UrlWebhook, FechaInstalacion, FechaModificacion, OperadorModificacion FROM {Tabla} WHERE IdSociedad = ?",
+            $"MovilPrueba, RegionAws, NombrePilaAws, BucketAws, UrlWebhook, FechaInstalacion, FechaModificacion, OperadorModificacion, FirmaMensajes FROM {Tabla} WHERE IdSociedad = ?",
             f => new Fila((f.Texto("IdSociedad") ?? "").Trim(), f.Logico("Activa"), f.Texto("IdNumeroTelefono"), f.Texto("IdCuentaWhatsApp"), f.Texto("NumeroVisible"),
                 f.Texto("NombreVisible"), f.Texto("TokenProtegido"), f.Texto("SecretoAppProtegido"), f.Texto("TokenVerificacionProtegido"), f.Texto("MovilPrueba"),
                 f.Texto("RegionAws"), f.Texto("NombrePilaAws"), f.Texto("BucketAws"), f.Texto("UrlWebhook"), f.FechaNula("FechaInstalacion"), f.FechaNula("FechaModificacion"),
-                f.Texto("OperadorModificacion")), idSociedad));
+                f.Texto("OperadorModificacion"), f.Texto("FirmaMensajes")), idSociedad));
 
     private static string EstadoSecreto(string? protegido, string noLegible) =>
         string.IsNullOrWhiteSpace(protegido) ? "No" : SecretoProtegido.Desproteger(protegido) is null ? noLegible : "Sí";
@@ -224,7 +232,7 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             ["Activa"] = f.Activa, ["IdNumeroTelefono"] = f.IdNumero, ["IdCuentaWhatsApp"] = f.IdCuenta, ["Token"] = null,
             ["EstadoToken"] = EstadoSecreto(f.Token, "No se puede leer: escríbelo de nuevo"), ["SecretoApp"] = null,
             ["EstadoSecretoApp"] = EstadoSecreto(f.SecretoApp, "No se puede leer: escríbela de nuevo"),
-            ["NumeroVisible"] = f.NumeroVisible, ["NombreVisible"] = f.NombreVisible, ["MovilPrueba"] = f.MovilPrueba, ["UrlWebhook"] = f.Url,
+            ["NumeroVisible"] = f.NumeroVisible, ["NombreVisible"] = f.NombreVisible, ["MovilPrueba"] = f.MovilPrueba, ["FirmaMensajes"] = f.Firma, ["UrlWebhook"] = f.Url,
             ["TokenVerificacion"] = SecretoProtegido.Desproteger(f.TokenVerificacion) ?? "Se genera al guardar",
             ["RegionAws"] = f.Region, ["NombrePilaAws"] = f.Pila, ["BucketAws"] = f.Bucket,
             ["FechaInstalacion"] = f.FechaInstalacion is { } fi ? Fecha(fi) : "Sin instalar",
@@ -277,8 +285,9 @@ public sealed class ProveedorConexionWhatsApp(IBaseDatos bd, ClienteWhatsApp? cl
             var verificacion = await s.ConsultarPrimeroAsync($"SELECT TokenVerificacionProtegido FROM {Tabla} WHERE IdSociedad = ?", f => f.Texto("TokenVerificacionProtegido") ?? "", sociedad);
             if (verificacion is null)
                 await s.EjecutarAsync($"INSERT INTO {Tabla} (IdSociedad, Activa) VALUES (?, ?)", sociedad, r.Logico("Activa"));
-            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, IdNumeroTelefono = ?, IdCuentaWhatsApp = ?, MovilPrueba = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
-                r.Logico("Activa"), r.Texto("IdNumeroTelefono")?.Trim(), r.Texto("IdCuentaWhatsApp")?.Trim(), movil, ahora, c.Actor.Nombre, sociedad);
+            await s.EjecutarAsync($"UPDATE {Tabla} SET Activa = ?, IdNumeroTelefono = ?, IdCuentaWhatsApp = ?, MovilPrueba = ?, FirmaMensajes = ?, FechaModificacion = ?, OperadorModificacion = ? WHERE IdSociedad = ?",
+                r.Logico("Activa"), r.Texto("IdNumeroTelefono")?.Trim(), r.Texto("IdCuentaWhatsApp")?.Trim(), movil, r.Texto("FirmaMensajes")?.Trim() is { Length: > 0 } firma ? firma : null,
+                ahora, c.Actor.Nombre, sociedad);
             // El token de verificación se genera una vez (o si el guardado ya no se puede leer) y se conserva.
             if (SecretoProtegido.Desproteger(verificacion) is null)
                 await s.EjecutarAsync($"UPDATE {Tabla} SET TokenVerificacionProtegido = ? WHERE IdSociedad = ?", SecretoProtegido.Proteger(NuevoTokenVerificacion()), sociedad);

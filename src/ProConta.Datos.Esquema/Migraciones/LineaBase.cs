@@ -201,6 +201,7 @@ public static class CatalogoMigraciones
         MigracionesPlataforma.HuellaMayorWeb,
         MigracionesVentas.TextosMensajesPiso,
         MigracionesPlataforma.TextosPlantillasWhatsApp,
+        MigracionesPlataforma.FirmaMensajesWhatsApp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>

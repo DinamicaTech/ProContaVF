@@ -226,6 +226,19 @@ public sealed class WhatsAppTests
         Assert.Contains(ProveedorConexionWhatsApp.PoliticaIam, string.Join("\n", ProveedorConexionWhatsApp.ComoPermisosAws.Select(a => a.Texto)));
     }
 
+    // La política pasa del límite de las insertadas de usuario (2.048 sin espacios): se crea administrada y se adjunta (propietario 2027-01-01 12:10).
+    [Fact]
+    public void La_politica_se_explica_como_administrada_y_se_puede_copiar_sola()
+    {
+        var sinEspacios = System.Text.RegularExpressions.Regex.Replace(ProveedorConexionWhatsApp.PoliticaIam, @"\s", "").Length;
+        Assert.InRange(sinEspacios, 2049, 6144);
+        var apartado = ProveedorConexionWhatsApp.ComoPermisosAws.Single(a => a.Copiable is not null);
+        Assert.Equal(ProveedorConexionWhatsApp.PoliticaIam, apartado.Copiable);
+        Assert.Equal("Copiar la política", apartado.TextoCopiar);
+        Assert.Contains("IAM › Políticas › «Crear política»", apartado.Texto);
+        Assert.Contains("«Adjuntar políticas directamente»", apartado.Texto);
+    }
+
     [Fact]
     public void Un_fallo_de_la_pila_por_permisos_dice_que_falta_y_remite_a_la_explicacion()
     {

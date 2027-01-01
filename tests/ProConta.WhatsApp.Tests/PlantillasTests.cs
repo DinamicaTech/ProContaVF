@@ -226,4 +226,18 @@ public sealed class PlantillasTests
         Assert.True(trozos[3].Cursiva);
         Assert.True(trozos[5].Tachado);
     }
+
+    // El hueco que antes se llamaba «Empresa» es «Firma» en todas las plantillas a huéspedes y clientes, y siempre el último (propietario 2027-01-01 13:07).
+    [Fact]
+    public void El_hueco_de_la_firma_se_llama_Firma_y_va_al_final_de_las_plantillas_que_firman()
+    {
+        Assert.DoesNotContain(CatalogoPlantillasWhatsApp.Todas.SelectMany(p => p.Huecos), h => h.Descripcion == "Empresa");
+        var firman = CatalogoPlantillasWhatsApp.Todas.Where(p => p.Grupo != CatalogoPlantillasWhatsApp.GrupoInternos).ToList();
+        Assert.Equal(7, firman.Count);
+        foreach (var p in firman) Assert.Equal(p.Huecos.Count - 1, CatalogoPlantillasWhatsApp.PosicionFirma(p.Nombre));
+        Assert.Null(CatalogoPlantillasWhatsApp.PosicionFirma("aviso_llegada"));
+        Assert.Equal(["Ana", "X", "Marta"], CatalogoPlantillasWhatsApp.ConFirma("envio_documento", ["Ana", "X", "Sociedad"], " Marta "));
+        Assert.Equal(["Ana", "X", "Sociedad"], CatalogoPlantillasWhatsApp.ConFirma("envio_documento", ["Ana", "X", "Sociedad"], " "));
+        Assert.Equal(["a", "b"], CatalogoPlantillasWhatsApp.ConFirma("aviso_llegada", ["a", "b"], "Marta"));
+    }
 }

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http;
 using ProConta.Nucleo.Seguridad;
 using ProConta.Pruebas.Access;
@@ -72,6 +72,26 @@ public sealed class AvisosWhatsAppAccessTests : IDisposable
         Assert.Contains("la factura F1-7 por importe de 650,00 €", m.Texto);
         Assert.Contains("transferencia a ES12 0049 0001 5000 0000 0001. Un cordial saludo, Sociedad sintética.", m.Texto);
         Assert.Contains("\"code\":\"es\"", meta.Peticiones.Last().Cuerpo);
+    }
+
+    // Firma de los mensajes (propietario 2027-01-01 13:07): con firma en la ficha va en el hueco «Firma»; vacía, el nombre de la sociedad del proceso.
+    [Fact]
+    public async Task Con_firma_en_la_ficha_el_aviso_firma_con_ella_y_sin_firma_con_la_sociedad()
+    {
+        var (bd, servicio, meta) = await PrepararAsync();
+        var id = await TerceroAsync(bd, "600 000 001");
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ConexionesWhatsApp SET FirmaMensajes = ? WHERE IdSociedad = ?", "Marta", Sociedad));
+
+        var r = await servicio.EnviarAvisoAsync(Sociedad, id, "aviso_recibo_devuelto", Valores, "ReciboDevuelto", 42, "Pruebas");
+
+        Assert.True(r.EsCorrecto, r.EsCorrecto ? "" : r.Errores[0].Mensaje);
+        Assert.EndsWith("Un cordial saludo, Marta.", r.Valor.Texto);
+        Assert.Contains("\"text\":\"Marta\"", meta.Peticiones.Last().Cuerpo);
+        Assert.DoesNotContain("Sociedad sintética", meta.Peticiones.Last().Cuerpo);
+
+        await bd.EjecutarAsync(s => s.EjecutarAsync("UPDATE ConexionesWhatsApp SET FirmaMensajes = Null WHERE IdSociedad = ?", Sociedad));
+        var sinFirma = await servicio.EnviarAvisoAsync(Sociedad, id, "aviso_recibo_devuelto", Valores, "ReciboDevuelto", 43, "Pruebas");
+        Assert.EndsWith("Un cordial saludo, Sociedad sintética.", sinFirma.Valor.Texto);
     }
 
     [Fact]

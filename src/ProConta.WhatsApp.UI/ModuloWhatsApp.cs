@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using ProConta.Datos.Persistencia;
 using System.Windows;
 using ProConta.Nucleo.Resultados;
@@ -178,7 +178,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
             }
             plantillas = leidas.Valor;
         }
-        var vm = new EnviarWhatsAppVM(this, idTercero, nombre, moviles, plantillas, movil, documento);
+        var vm = new EnviarWhatsAppVM(this, idTercero, nombre, moviles, plantillas, movil, documento, await servicio.FirmaAsync(contexto.IdSociedad));
         if (!dialogos.Enviar(vm)) return false;
         contexto.Avisar(documento is null ? $"WhatsApp enviado a {vm.MovilElegido?.Valor} ({vm.PlantillaElegida?.Nombre})."
             : $"{documento.NombreFichero} enviado por WhatsApp a {vm.MovilElegido?.Valor} ({vm.PlantillaElegida?.Nombre}).");
@@ -201,7 +201,8 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
                 if (!leidas.EsCorrecto) { dialogos.MostrarErrores("Enviar WhatsApp", leidas.Errores, "No hay plantillas guardadas y no he podido leerlas de Meta."); return false; }
                 plantillas = leidas.Valor;
             }
-            var vm = new EnviarWhatsAppVM(this, idTercero, nombre, [new MovilWhatsApp(movil, ConversacionWhatsApp.MovilVisible(movil), null)], plantillas, movil);
+            var vm = new EnviarWhatsAppVM(this, idTercero, nombre, [new MovilWhatsApp(movil, ConversacionWhatsApp.MovilVisible(movil), null)], plantillas, movil,
+                firma: await contexto.Servicio.FirmaAsync(contexto.IdSociedad));
             if (!dialogos.Enviar(vm)) return false;
             contexto.Avisar($"WhatsApp enviado a {ConversacionWhatsApp.MovilVisible(movil)} ({vm.PlantillaElegida?.Nombre}).");
             await RefrescarAsync(idTercero);
@@ -274,7 +275,7 @@ public sealed class ModuloWhatsApp(ContextoWhatsApp contexto, IDialogosWhatsApp 
                 dialogos.MostrarErrores(titulo, plantilla.Errores, "Han pasado más de 24 horas desde su último mensaje (o no ha escrito nunca): WhatsApp solo deja empezar con una plantilla aprobada.");
                 return false;
             }
-            var texto = plantilla.Valor.Componer(ServicioWhatsApp.ValoresAviso(plantilla.Valor, valoresContacto));
+            var texto = plantilla.Valor.Componer(ServicioWhatsApp.ValoresAviso(plantilla.Valor, await contexto.Servicio.ConFirmaAsync(contexto.IdSociedad, PlantillaContacto, valoresContacto)));
             if (dialogos.Preguntar($"Enviar WhatsApp a {nombre}",
                     $"Han pasado más de 24 horas desde su último mensaje (o no ha escrito nunca), así que WhatsApp solo deja empezar con una plantilla aprobada. " +
                     $"Irá este mensaje a {ConversacionWhatsApp.MovilVisible(destino)} y no se puede deshacer; cuando conteste, podrás escribirle lo que quieras:", [texto],

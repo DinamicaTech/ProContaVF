@@ -540,6 +540,18 @@ public static class MigracionesPlataforma
     /// WhatsApp, entrega 7a (integraciones/whatsapp 2026-12-31 10:22): textos de las plantillas cambiados en Integraciones › «WhatsApp · Plantillas»
     /// y plantillas propias para enviar a mano. Sin fila, vale el texto que trae el programa. Solo añade.
     /// </summary>
+    public static Migracion FirmaMensajesWhatsApp { get; } = new(
+        "20270101_1310_FIRMA_MENSAJES_WHATSAPP", 270101131,
+        "WhatsApp: columna ConexionesWhatsApp.FirmaMensajes con la firma de los mensajes a huéspedes y clientes.",
+        "integraciones/whatsapp",
+        new AnadirColumna("ConexionesWhatsApp", "FirmaMensajes", "TEXT(100)"))
+    {
+        Descripciones =
+        [
+            new("ConexionesWhatsApp", "FirmaMensajes", "Cómo se firman los WhatsApp a huéspedes y clientes (el hueco «Firma» de las plantillas), por ejemplo «Marta». Vacía, firma con el nombre de la sociedad."),
+        ],
+    };
+
     public static Migracion TextosPlantillasWhatsApp { get; } = new(
         "20261231_1120_TEXTOS_PLANTILLAS_WHATSAPP", 261231112,
         "WhatsApp: textos cambiados de las plantillas y plantillas propias para envío manual.",
