@@ -37,6 +37,7 @@ En la pestaña «Avisos por WhatsApp» de la ficha de Nuki (hasta el 2026-12-31,
 - 2026-12-28 10:26 · Validado por el propietario («Validado»), tras probarlo en pantalla. Lo pendiente sigue en sus borradores hijos: integraciones/nuki/envio-automatico e integraciones/nuki/gestion-cerraduras.
 - 2026-12-28 12:00 · «Nuki · Avisos por WhatsApp» tiene dos funciones más, de integraciones/avaibook: AVISO_CIERRE («Aviso del cierre de reservas») y COMANDOS («Comandos por WhatsApp («bloquea»)»), en FuncionesTercerosNuki, sin otra tabla ni otra pantalla.
 - 2026-12-31 12:55 · «Nuki · Avisos por WhatsApp» deja de ser una entrada de Integraciones y pasa a ser la pestaña «Avisos por WhatsApp» de la ficha de Nuki (petición del propietario del 2026-12-31 trasladada por el coordinador; pieza de pestañas de plataforma/mantenimiento). Misma tabla y mismas funciones; se guarda con el «Guardar» de la ficha. Los avisos del programa la nombran «Integraciones › Nuki › «Avisos por WhatsApp»».
+- 2027-01-02 08:56 · Validada por el propietario la pestaña «Avisos por WhatsApp» de la ficha de Nuki, junto con la de Avaibook (facturacion/reservas/mensajes-a-huespedes).
 
 ## Requirements
 - 2026-12-26 13:40 · Si podemos integrarnos con Nuki ya sería perfecto.
