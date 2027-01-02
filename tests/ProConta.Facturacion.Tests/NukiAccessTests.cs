@@ -240,10 +240,10 @@ public sealed class NukiAccessTests : IDisposable
         Assert.StartsWith("Enviado por WhatsApp a +44 7700 900123; por Avaibook no:", soloWhatsApp.Valor.Canales);
         Assert.Single(avaibook.Mensajes);
 
-        whatsApp.Fallo = new Error("WhatsApp.SinPlantilla", "No está la plantilla «codigo_acceso».", null, null, "Créala en Meta.");
+        whatsApp.Fallo = new Error("WhatsApp.SinPlantilla", "No está la plantilla «como_entrar».", null, null, "Créala en Meta.");
         var falla = await servicio.EnviarAsync(id);
         Assert.True(falla.EsCorrecto);
-        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «codigo_acceso». Créala en Meta.", falla.Valor.Canales);
+        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «como_entrar». Créala en Meta.", falla.Valor.Canales);
 
         // Sin WhatsApp activo en la sociedad, ni se intenta.
         whatsApp.Fallo = null;

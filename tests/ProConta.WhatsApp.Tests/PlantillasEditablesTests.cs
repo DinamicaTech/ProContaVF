@@ -12,7 +12,7 @@ public sealed class CatalogoPlantillasWhatsAppTests
     public void Trae_las_once_plantillas_de_los_procesos()
     {
         Assert.Equal(
-            ["contacto_reserva_llegada", "enlace_tasa_turistica", "codigo_acceso", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
+            ["contacto_reserva_llegada", "enlace_tasa_turistica", "como_entrar", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
              "aviso_llegada", "aviso_cerradura", "cierre_reservas", "cierre_reservas_fallo"],
             CatalogoPlantillasWhatsApp.Todas.Select(p => p.Nombre));
     }
@@ -188,16 +188,20 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
     {
         var p = await PrepararAsync();
         var avisos = new List<string>();
-        var vm = new EditorPlantillasWhatsAppVM(p, Sociedad, "Pruebas", avisos.Add, (_, _, _, _) => 1, _ => new object());
+        var vm = new EditorPlantillasWhatsAppVM(p, Sociedad, "Pruebas", avisos.Add, (_, _, _, _) => 1, _ => new object()) { LeerAlAbrir = false };
         await vm.CargarAsync(false);
         var celda = vm.Filas.Single(f => f.Nombre == "aviso_cerradura").Celdas.Single(c => c.Idioma == "es");
         vm.Seleccionar(celda);
         Assert.Equal(3, vm.Huecos.Count);
         Assert.Contains("Marta", vm.VistaPrevia);
         Assert.False(vm.PuedeRestaurar);
+        Assert.False(vm.GuardarCommand.CanExecute(null));
 
         vm.Cuerpo = "Hola, {{1}}. La cerradura de {{2}} avisa de esto: {{3}}. Gracias por revisarla.";
         Assert.True(vm.TieneCambios);
+        // Botón «Guardar» propio de la pestaña (propietario 2027-01-02 10:18).
+        Assert.True(vm.GuardarCommand.CanExecute(null));
+        Assert.Equal("1 texto sin guardar", vm.TextoCambios);
         Assert.Equal(EstadoPlantillaIdioma.Cambiada, celda.Estado);
         Assert.Contains("revisión", vm.AvisoTexto);
         Assert.True(vm.PuedeRestaurar);

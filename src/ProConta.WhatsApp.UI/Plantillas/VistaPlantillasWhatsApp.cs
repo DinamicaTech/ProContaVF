@@ -271,6 +271,25 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         crearIdioma.SetBinding(ToolTipProperty, nameof(EditorPlantillasWhatsAppVM.AyudaBotonMeta));
         ToolTipService.SetShowOnDisabled(crearIdioma, true);
         copiar.Children.Add(crearIdioma);
+        // Guardar y Cancelar de la pestaña: el pie común de la pantalla no sale con una vista propia.
+        var guardarPie = new DockPanel { Margin = new Thickness(0, 10, 0, 0), LastChildFill = true };
+        var guardar = new Button { Content = "Guardar", Command = _vm.GuardarCommand, Style = TryFindResource("Boton.Primario") as Style, Margin = new Thickness(8, 0, 0, 0) };
+        ProConta.UI.Base.Atajos.TeclaEnBoton.SetOperativa(guardar, ProConta.UI.Base.Atajos.OperativasPlataforma.Guardar);
+        guardar.SetBinding(ToolTipProperty, ProConta.UI.Base.Atajos.TeclaExtension.Enlace(ProConta.UI.Base.Atajos.OperativasPlataforma.Guardar,
+            "Guarda los textos cambiados en ProContaVF; después, «Enviar el cambio a Meta» o «Crear o reenviar en Meta» pide la aprobación"));
+        ToolTipService.SetShowOnDisabled(guardar, true);
+        var cancelar = new Button { Content = "Cancelar", Command = _vm.DescartarCommand, Margin = new Thickness(8, 0, 0, 0) };
+        cancelar.SetBinding(ToolTipProperty, ProConta.UI.Base.Atajos.TeclaExtension.Enlace(ProConta.Mantenimiento.UI.Atajos.OperativasMantenimiento.Descartar,
+            "Deja los textos como estaban guardados"));
+        DockPanel.SetDock(guardar, Dock.Right);
+        DockPanel.SetDock(cancelar, Dock.Right);
+        guardarPie.Children.Add(guardar);
+        guardarPie.Children.Add(cancelar);
+        var cambios = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+        cambios.SetBinding(TextBlock.TextProperty, nameof(EditorPlantillasWhatsAppVM.TextoCambios));
+        guardarPie.Children.Add(cambios);
+        DockPanel.SetDock(guardarPie, Dock.Bottom);
+        panel.Children.Add(guardarPie);
         DockPanel.SetDock(copiar, Dock.Bottom);
         panel.Children.Add(copiar);
 
