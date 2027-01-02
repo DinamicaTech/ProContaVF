@@ -32,6 +32,9 @@ public sealed record AnotacionPlantilla(string Nombre, string Idioma, DateTime F
 public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta, string? IdMeta = null,
     string? CategoriaMeta = null, string? MotivoMeta = null)
 {
+    /// <summary>Texto fijo de Meta (Autenticación): no se edita ni se compara con el de Meta.</summary>
+    public bool TextoFijo { get; init; }
+
     /// <summary>Aprobada, en revisión, rechazada, que falta en Meta o cambiada aquí y sin enviar.</summary>
     public EstadoPlantillaIdioma Estado
     {
@@ -44,7 +47,7 @@ public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnl
                 "REJECTED" or "DISABLED" or "PAUSED" => EstadoPlantillaIdioma.Rechazada,
                 _ => EstadoPlantillaIdioma.EnRevision,
             };
-            return estado != EstadoPlantillaIdioma.Rechazada && CuerpoMeta is not null && PlantillasEditables.Normalizar(CuerpoMeta) != PlantillasEditables.Normalizar(Cuerpo)
+            return !TextoFijo && estado != EstadoPlantillaIdioma.Rechazada && CuerpoMeta is not null && PlantillasEditables.Normalizar(CuerpoMeta) != PlantillasEditables.Normalizar(Cuerpo)
                 ? EstadoPlantillaIdioma.Cambiada : estado;
         }
     }
@@ -57,6 +60,9 @@ public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnl
 public sealed record FilaPlantillaWhatsApp(string Nombre, string Grupo, string Uso, string Desde, bool CabeceraDocumento, bool Propia, bool Propuesta,
     IReadOnlyList<string> Idiomas, IReadOnlyList<HuecoCatalogo> Huecos, IReadOnlyDictionary<string, TextoPlantillaIdioma> Textos)
 {
+    /// <summary>Plantilla de Autenticación: el texto es el de Meta y no se cambia.</summary>
+    public bool Autenticacion { get; init; }
+
     public EstadoPlantillaIdioma EstadoEn(string idioma) =>
         !Idiomas.Contains(idioma) ? EstadoPlantillaIdioma.NoHaceFalta : Textos.TryGetValue(idioma, out var t) ? t.Estado : EstadoPlantillaIdioma.Falta;
 
@@ -86,21 +92,22 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     public async Task<IReadOnlyList<FilaPlantillaWhatsApp>> CargarAsync(string idSociedad)
     {
         var (meta, textos, propias) = await bd.EjecutarAsync(async s => (await RepositorioWhatsApp.PlantillasAsync(s, idSociedad), await TextosAsync(s, idSociedad), await PropiasAsync(s, idSociedad)));
-        TextoPlantillaIdioma Texto(string nombre, string idioma, string? base_, IReadOnlyList<string> ejemplosBase)
+        TextoPlantillaIdioma Texto(string nombre, string idioma, string? base_, IReadOnlyList<string> ejemplosBase, bool fijo = false)
         {
             textos.TryGetValue((nombre.ToLowerInvariant(), idioma), out var guardado);
+            if (fijo) guardado = null;
             // Un texto cambiado que ya no pasa las reglas de Meta se deja de usar y vale el del programa (propietario 2027-01-01 19:53: «Puedes pisar
             // textos cambiados por mí si hay que modificarlos para que pasen el filtro»). Los que pasan se respetan. No aplica a las propias, sin texto del programa.
             if (guardado is not null && base_ is not null && ValidarTexto(nombre, idioma, guardado.Cuerpo, guardado.Ejemplos) is not null) guardado = null;
             var enMeta = meta.FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
             return new TextoPlantillaIdioma(idioma, guardado?.Cuerpo ?? base_ ?? "", guardado?.Ejemplos ?? ejemplosBase,
-                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta, enMeta?.Categoria, enMeta?.Motivo);
+                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta, enMeta?.Categoria, enMeta?.Motivo) { TextoFijo = fijo };
         }
         var filas = CatalogoPlantillasWhatsApp.Todas.Select(p =>
         {
             var ejemplos = p.Huecos.Select(h => h.Ejemplo).ToList();
             return new FilaPlantillaWhatsApp(p.Nombre, p.Grupo, p.Uso, p.Desde, p.CabeceraDocumento, false, p.Propuesta, p.Idiomas, p.Huecos,
-                p.Idiomas.ToDictionary(i => i, i => Texto(p.Nombre, i, p.Textos.GetValueOrDefault(i), ejemplos)));
+                p.Idiomas.ToDictionary(i => i, i => Texto(p.Nombre, i, p.Textos.GetValueOrDefault(i), ejemplos, p.Autenticacion))) { Autenticacion = p.Autenticacion };
         }).ToList();
         filas.AddRange(propias.Select(p =>
         {
@@ -115,6 +122,9 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     public async Task<Resultado> GuardarTextoAsync(string idSociedad, string nombre, string idioma, string cuerpo, IReadOnlyList<string> ejemplos, string operador)
     {
         cuerpo = (cuerpo ?? "").Trim();
+        if (CatalogoPlantillasWhatsApp.EsAutenticacion(nombre))
+            return Resultado.Fallo(new Error("WhatsApp.TextoFijo", $"El texto de «{nombre}» lo pone Meta y no se puede cambiar.", nombre,
+                "Es una plantilla de Autenticación: Meta fija su texto en cada idioma.", "Cambia el texto de como_entrar, que va justo antes."));
         if (ValidarTexto(nombre, idioma, cuerpo, ejemplos) is { } error) return Resultado.Fallo(error);
         var base_ = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Textos.GetValueOrDefault(idioma);
         var ejemplosBase = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Huecos.Select(h => h.Ejemplo).ToList();
@@ -214,6 +224,7 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         var categoria = await bd.EjecutarAsync(async s => (await RepositorioWhatsApp.PlantillasAsync(s, idSociedad))
             .Where(m => string.Equals(m.Nombre, fila.Nombre, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Categoria))
             .Select(m => m.Categoria.ToUpperInvariant()).FirstOrDefault());
+        if (fila.Autenticacion) categoria = CatalogoPlantillasWhatsApp.CategoriaAutenticacion;
         var p = new PlantillaParaMeta(fila.Nombre, idioma, fila.CabeceraDocumento, texto.Cuerpo, texto.Ejemplos, categoria ?? "UTILITY");
         var registro = $"{fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}";
         switch (AccionPara(fila, idioma))
@@ -307,6 +318,8 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     public static Error? ValidarTexto(string nombre, string idioma, string cuerpo, IReadOnlyList<string> ejemplos)
     {
         var registro = $"{nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}";
+        // El texto de una de Autenticación es el de Meta: no pasa por nuestras reglas (empieza en el código en inglés e italiano).
+        if (CatalogoPlantillasWhatsApp.EsAutenticacion(nombre)) return null;
         if (string.IsNullOrWhiteSpace(cuerpo))
             return new Error("WhatsApp.CuerpoVacio", "El texto está vacío.", registro, null, "Escribe el texto de la plantilla.");
         if (cuerpo.Length > LongitudMaxima)

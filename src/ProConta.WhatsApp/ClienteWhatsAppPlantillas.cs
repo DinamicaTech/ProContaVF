@@ -19,8 +19,23 @@ public sealed record PlantillaCreadaMeta(string IdMeta, string Estado);
 /// </summary>
 public sealed partial class ClienteWhatsApp
 {
+    /// <summary>Plantilla de Autenticación: el texto lo pone Meta; se pide sin aviso de seguridad ni caducidad y con el botón «Copiar código».</summary>
+    internal static bool EsAutenticacion(PlantillaParaMeta p) => string.Equals(p.Categoria, CatalogoPlantillasWhatsApp.CategoriaAutenticacion, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Tiempo que Meta intenta entregar un código (30 a 900 s; 10 min si no se dice): el máximo, porque el código de la puerta vale días
+    /// (propietario 2027-01-02 11:57, sin aviso de seguridad ni pie de caducidad).
+    /// </summary>
+    internal const int TtlAutenticacion = 900;
+
     internal static object Componentes(PlantillaParaMeta p, string? manejadorDocumento)
     {
+        if (EsAutenticacion(p))
+            return new List<object>
+            {
+                new Dictionary<string, object> { ["type"] = "BODY", ["add_security_recommendation"] = false },
+                new Dictionary<string, object> { ["type"] = "BUTTONS", ["buttons"] = new[] { new Dictionary<string, object> { ["type"] = "OTP", ["otp_type"] = "COPY_CODE" } } },
+            };
         var lista = new List<object>();
         if (p.CabeceraDocumento)
             lista.Add(new Dictionary<string, object>
@@ -37,14 +52,16 @@ public sealed partial class ClienteWhatsApp
 
     internal static HttpRequestMessage PeticionCrearPlantilla(string idCuenta, string token, PlantillaParaMeta p, string? manejadorDocumento)
     {
-        var cuerpo = JsonSerializer.Serialize(new Dictionary<string, object>
+        var campos = new Dictionary<string, object>
         {
             ["name"] = p.Nombre,
             ["language"] = p.Idioma,
             ["category"] = string.IsNullOrWhiteSpace(p.Categoria) ? "UTILITY" : p.Categoria,
-            ["parameter_format"] = "POSITIONAL",
-            ["components"] = Componentes(p, manejadorDocumento),
-        });
+        };
+        if (EsAutenticacion(p)) campos["message_send_ttl_seconds"] = TtlAutenticacion;
+        else campos["parameter_format"] = "POSITIONAL";
+        campos["components"] = Componentes(p, manejadorDocumento);
+        var cuerpo = JsonSerializer.Serialize(campos);
         return Json(HttpMethod.Post, $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idCuenta.Trim())}/message_templates", token, cuerpo);
     }
 

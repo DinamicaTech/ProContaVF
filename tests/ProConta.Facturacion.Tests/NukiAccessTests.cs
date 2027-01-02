@@ -1,4 +1,4 @@
-using ProConta.Datos.Persistencia;
+﻿using ProConta.Datos.Persistencia;
 using ProConta.Facturacion.Ventas;
 using ProConta.Nucleo.Resultados;
 using ProConta.Nucleo.Seguridad;
@@ -226,9 +226,14 @@ public sealed class NukiAccessTests : IDisposable
 
         Assert.True(r.EsCorrecto, string.Join(" ", r.Errores.Select(e => e.Mensaje)));
         Assert.Single(avaibook.Mensajes);
-        var w = Assert.Single(whatsApp.Envios);
+        // Dos mensajes seguidos (propietario 2027-01-02 11:15): cómo entrar, sin el número, y después solo los dígitos.
+        Assert.Equal(2, whatsApp.Envios.Count);
+        var w = whatsApp.Envios[0];
         Assert.Equal((id, "+447700900123", EnvioReservaWhatsApp.PlantillaCodigoAcceso, EnvioReservaWhatsApp.OrigenCodigoAcceso, "Operador sintético"), (w.Reserva, w.Movil, w.Plantilla, w.Origen, w.Operador));
-        Assert.Equal(["Huésped sintético", "Piso sintético", "918273", "10/01/2027", "15:00", "13/01/2027", "12:00", "Sociedad sintética SL"], w.Valores);
+        Assert.Equal(["Huésped sintético", "Piso sintético", "10/01/2027", "15:00", "13/01/2027", "12:00", "Sociedad sintética SL"], w.Valores);
+        var d = whatsApp.Envios[1];
+        Assert.Equal((id, EnvioReservaWhatsApp.PlantillaCodigoPuerta, EnvioReservaWhatsApp.OrigenCodigoAcceso), (d.Reserva, d.Plantilla, d.Origen));
+        Assert.Equal(["918273"], d.Valores);
         Assert.Equal("Enviado por Avaibook y por WhatsApp a +44 7700 900123.", r.Valor.Canales);
 
         // Sin el id de Avaibook: solo WhatsApp, y lo dice; con WhatsApp fallando y Avaibook bien, sale por Avaibook y se avisa del fallo.
@@ -245,8 +250,19 @@ public sealed class NukiAccessTests : IDisposable
         Assert.True(falla.EsCorrecto);
         Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «como_entrar». Créala en Meta.", falla.Valor.Canales);
 
-        // Sin WhatsApp activo en la sociedad, ni se intenta.
+        // Si solo falla la explicación, los dígitos salen y se dice; si fallan los dígitos, el WhatsApp cuenta como no enviado.
         whatsApp.Fallo = null;
+        whatsApp.FalloEn = (EnvioReservaWhatsApp.PlantillaCodigoAcceso, new Error("WhatsApp.SinPlantilla", "La plantilla «como_entrar» no está aprobada por Meta."));
+        var soloDigitos = await servicio.EnviarAsync(id);
+        Assert.Equal("Enviado por Avaibook y por WhatsApp a +44 7700 900123 (solo los dígitos; la explicación de cómo entrar no ha salido: La plantilla «como_entrar» no está aprobada por Meta.).",
+            soloDigitos.Valor.Canales);
+        whatsApp.FalloEn = (EnvioReservaWhatsApp.PlantillaCodigoPuerta, new Error("WhatsApp.SinPlantilla", "La plantilla «codigo_puerta» no está aprobada por Meta.", null, null, "Espera a que Meta la apruebe."));
+        var sinDigitos = await servicio.EnviarAsync(id);
+        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: Ha salido la explicación de cómo entrar, pero no los dígitos. La plantilla «codigo_puerta» no está aprobada por Meta. Espera a que Meta la apruebe.",
+            sinDigitos.Valor.Canales);
+        whatsApp.FalloEn = null;
+
+        // Sin WhatsApp activo en la sociedad, ni se intenta.
         whatsApp.Activo = false;
         var envios = whatsApp.Envios.Count;
         Assert.Equal("Enviado por Avaibook.", (await servicio.EnviarAsync(id)).Valor.Canales);
@@ -335,6 +351,7 @@ public sealed class NukiAccessTests : IDisposable
     {
         public List<(int Reserva, string Movil, string Plantilla, IReadOnlyList<string> Valores, string Origen, string Operador)> Envios { get; } = [];
         public Error? Fallo { get; set; }
+        public (string Plantilla, Error Error)? FalloEn { get; set; }
         public bool Activo { get; set; } = true;
 
         public Task<bool> DisponibleAsync(string idSociedad) => Task.FromResult(Activo);
@@ -343,6 +360,7 @@ public sealed class NukiAccessTests : IDisposable
             string operador, CancellationToken cancelacion = default)
         {
             if (Fallo is { } f) return Task.FromResult(Resultado<string>.Fallo(f));
+            if (FalloEn is { } fe && fe.Plantilla == plantilla) return Task.FromResult(Resultado<string>.Fallo(fe.Error));
             Envios.Add((idReserva, movil, plantilla, valores, tipoOrigen, operador));
             return Task.FromResult(Resultado<string>.Correcto("WhatsApp a +44 7700 900123"));
         }

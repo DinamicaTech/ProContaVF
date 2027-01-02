@@ -48,7 +48,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
                 using var j = JsonDocument.Parse(cuerpo!);
                 var nombre = j.RootElement.GetProperty("name").GetString()!;
                 var idioma = j.RootElement.GetProperty("language").GetString()!;
-                var texto = j.RootElement.GetProperty("components").EnumerateArray().First(c => c.GetProperty("type").GetString() == "BODY").GetProperty("text").GetString()!;
+                var texto = j.RootElement.GetProperty("components").EnumerateArray().First(c => c.GetProperty("type").GetString() == "BODY") is var b && b.TryGetProperty("text", out var tx) ? tx.GetString()! : "";
                 var id = (900 + Plantillas.Count).ToString();
                 Plantillas.Add((nombre, idioma, "PENDING", id, texto));
                 return (HttpStatusCode.OK, $$"""{"id":"{{id}}","status":"PENDING","category":"UTILITY"}""");
@@ -58,7 +58,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
                 var id = url[(url.LastIndexOf('/') + 1)..];
                 var i = Plantillas.FindIndex(x => x.Id == id);
                 using var j = JsonDocument.Parse(cuerpo!);
-                var texto = j.RootElement.GetProperty("components").EnumerateArray().First(c => c.GetProperty("type").GetString() == "BODY").GetProperty("text").GetString()!;
+                var texto = j.RootElement.GetProperty("components").EnumerateArray().First(c => c.GetProperty("type").GetString() == "BODY") is var b && b.TryGetProperty("text", out var tx) ? tx.GetString()! : "";
                 Plantillas[i] = Plantillas[i] with { Estado = "PENDING", Cuerpo = texto };
                 return (HttpStatusCode.OK, """{"success":true}""");
             }
@@ -100,10 +100,47 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         Assert.Equal("UTILITY", j.RootElement.GetProperty("category").GetString());
         var cuerpo = j.RootElement.GetProperty("components")[0];
         Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("como_entrar")!.Textos["de"], cuerpo.GetProperty("text").GetString());
-        Assert.Equal(8, cuerpo.GetProperty("example").GetProperty("body_text")[0].GetArrayLength());
+        Assert.Equal(7, cuerpo.GetProperty("example").GetProperty("body_text")[0].GetArrayLength());
 
         var fila = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "como_entrar");
         Assert.Equal(EstadoPlantillaIdioma.EnRevision, fila.EstadoEn("de"));
+    }
+
+    // Los dígitos de la puerta van en una de Autenticación (propietario 2027-01-02 11:15 y 11:57): texto de Meta, botón «Copiar código», sin aviso ni caducidad.
+    [Fact]
+    public async Task Crear_codigo_puerta_manda_Autenticacion_con_el_boton_de_copiar_y_sin_aviso_ni_caducidad()
+    {
+        var (p, meta) = await PrepararAsync();
+        var r = await p.EnviarAMetaAsync(Sociedad, "codigo_puerta", "fr");
+        Assert.True(r.EsCorrecto, r.EsCorrecto ? "" : r.Errores[0].Mensaje);
+        var crear = meta.Http.Peticiones.Single(x => x.Peticion.Method == HttpMethod.Post && x.Peticion.RequestUri!.ToString().Contains("/2000002/message_templates"));
+        using var j = JsonDocument.Parse(crear.Cuerpo!);
+        var raiz = j.RootElement;
+        Assert.Equal("AUTHENTICATION", raiz.GetProperty("category").GetString());
+        Assert.Equal(900, raiz.GetProperty("message_send_ttl_seconds").GetInt32());
+        Assert.False(raiz.TryGetProperty("parameter_format", out _));
+        var c = raiz.GetProperty("components");
+        Assert.Equal(2, c.GetArrayLength());
+        Assert.Equal("BODY", c[0].GetProperty("type").GetString());
+        Assert.False(c[0].GetProperty("add_security_recommendation").GetBoolean());
+        Assert.False(c[0].TryGetProperty("text", out _));
+        var boton = c[1].GetProperty("buttons")[0];
+        Assert.Equal(("OTP", "COPY_CODE"), (boton.GetProperty("type").GetString(), boton.GetProperty("otp_type").GetString()));
+
+        // Su texto no se edita.
+        Assert.False((await p.GuardarTextoAsync(Sociedad, "codigo_puerta", "es", "Otro texto {{1}} cualquiera aquí.", ["1"], "Pruebas")).EsCorrecto);
+        Assert.True((await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "codigo_puerta").Autenticacion);
+    }
+
+    [Fact]
+    public void Enviar_una_de_Autenticacion_pone_el_codigo_en_el_cuerpo_y_en_el_boton()
+    {
+        var l = PlantillaWhatsApp.DeRespuesta("""{"data":[{"name":"codigo_puerta","language":"es","status":"APPROVED","category":"AUTHENTICATION","id":"9","components":[{"type":"BODY","text":"Tu código de verificación es *{{1}}*."},{"type":"BUTTONS","buttons":[{"type":"URL","text":"Copiar código","url":"https://www.whatsapp.com/otp/code/?otp_type=COPY_CODE&code=otp{{1}}"}]}]}]}""");
+        var plantilla = Assert.Single(l);
+        var valores = ServicioWhatsApp.ValoresAviso(plantilla, ["918273"]);
+        Assert.Empty(plantilla.HuecosVacios(valores));
+        var json = JsonSerializer.Serialize(plantilla.ComponentesEnvio(valores));
+        Assert.Equal("""[{"type":"body","parameters":[{"type":"text","text":"918273"}]},{"type":"button","sub_type":"url","index":"0","parameters":[{"type":"text","text":"918273"}]}]""", json);
     }
 
     // Meta exige la misma categoría en todos los idiomas de un nombre (error 2388026 del 2027-01-01, al recategorizar contacto_reserva a MARKETING).

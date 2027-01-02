@@ -232,7 +232,7 @@ public sealed class PlantillasTests
     public void El_hueco_de_la_firma_se_llama_Firma_y_va_al_final_de_las_plantillas_que_firman()
     {
         Assert.DoesNotContain(CatalogoPlantillasWhatsApp.Todas.SelectMany(p => p.Huecos), h => h.Descripcion == "Empresa");
-        var firman = CatalogoPlantillasWhatsApp.Todas.Where(p => p.Grupo != CatalogoPlantillasWhatsApp.GrupoInternos).ToList();
+        var firman = CatalogoPlantillasWhatsApp.Todas.Where(p => p.Grupo != CatalogoPlantillasWhatsApp.GrupoInternos && !p.Autenticacion).ToList();
         Assert.Equal(7, firman.Count);
         foreach (var p in firman) Assert.Equal(p.Huecos.Count - 1, CatalogoPlantillasWhatsApp.PosicionFirma(p.Nombre));
         Assert.Null(CatalogoPlantillasWhatsApp.PosicionFirma("aviso_llegada"));

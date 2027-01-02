@@ -11,7 +11,12 @@ namespace ProConta.Facturacion.Ventas;
 public static class EnvioReservaWhatsApp
 {
     public const string PlantillaEnlaceTasa = "enlace_tasa_turistica";
+    /// <summary>
+    /// El código de acceso va en dos mensajes seguidos (propietario 2027-01-02 11:15 «Dos mensajes seguidos» y 11:57): como_entrar (Utilidad) explica
+    /// cómo entrar sin el número, y codigo_puerta (Autenticación, texto fijo de Meta) lleva solo los dígitos: Meta rechaza cualquier código de acceso como Utilidad.
+    /// </summary>
     public const string PlantillaCodigoAcceso = "como_entrar";
+    public const string PlantillaCodigoPuerta = "codigo_puerta";
     public const string PlantillaContacto = "contacto_reserva_llegada";
     public const string OrigenEnlaceTasa = "EnlaceTasa";
     public const string OrigenCodigoAcceso = "CodigoAcceso";
@@ -31,6 +36,22 @@ public static class EnvioReservaWhatsApp
     {
         if (whatsApp is null || string.IsNullOrWhiteSpace(movil) || !await whatsApp.DisponibleAsync(idSociedad)) return null;
         return await whatsApp.EnviarPlantillaAsync(idSociedad, idVenta, movil, plantilla, valores, origen, operador, cancelacion);
+    }
+
+    /// <summary>
+    /// Une los dos WhatsApp del código (como_entrar y codigo_puerta): cuenta como enviado si han salido los dígitos; si solo falta la explicación, se dice.
+    /// Si los dígitos no han salido, es un fallo aunque haya salido la explicación.
+    /// </summary>
+    internal static Resultado<string>? JuntarCodigo(Resultado<string>? explicacion, Resultado<string>? codigo)
+    {
+        if (codigo is null) return explicacion is { EsCorrecto: false } ? explicacion : null;
+        if (codigo.EsCorrecto)
+            return explicacion is { EsCorrecto: false } e
+                ? Resultado<string>.Correcto($"{codigo.Valor} (solo los dígitos; la explicación de cómo entrar no ha salido: {e.Errores[0].Mensaje})")
+                : codigo;
+        var f = codigo.Errores[0];
+        var antes = explicacion is { EsCorrecto: true } ? "Ha salido la explicación de cómo entrar, pero no los dígitos. " : "";
+        return Resultado<string>.Fallo(new Error(f.Codigo, antes + f.Mensaje, f.RegistroAfectado, f.Causa, f.AccionCorrectora));
     }
 
     /// <summary>El texto del resultado: por dónde ha salido y, si un canal ha fallado, por qué.</summary>

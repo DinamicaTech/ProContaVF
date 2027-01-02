@@ -334,6 +334,9 @@ public sealed class ServicioWhatsApp(IBaseDatos bd, ClienteWhatsApp cliente, Fun
             var n = int.TryParse(cuerpo[i].Nombre, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var k) ? k - 1 : i;
             if (n >= 0 && n < valores.Count) huecos[cuerpo[i].Clave] = valores[n];
         }
+        // El botón «Copiar código» de una de Autenticación lleva el mismo código que el cuerpo.
+        if (plantilla.EsAutenticacion && valores.Count > 0)
+            foreach (var h in plantilla.Huecos.Where(h => h.Parte == ParteHueco.Boton)) huecos[h.Clave] = valores[0];
         return huecos;
     }
 

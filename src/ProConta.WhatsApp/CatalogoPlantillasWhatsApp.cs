@@ -12,6 +12,11 @@ public sealed record PlantillaCatalogo(string Nombre, string Grupo, string Uso, 
 {
     /// <summary>El texto base es una propuesta aún sin acordar con el propietario (se revisa en la pantalla antes de crearla en Meta).</summary>
     public bool Propuesta { get; init; }
+    /// <summary>
+    /// Plantilla de Autenticación de Meta (integraciones/whatsapp, propietario 2027-01-02 11:15 «Dos mensajes seguidos»): el texto lo pone Meta en cada idioma y no
+    /// se edita; solo lleva el código, en el cuerpo y en el botón «Copiar código». Los textos del catálogo son los que enseña Meta, para la vista previa.
+    /// </summary>
+    public bool Autenticacion { get; init; }
 }
 
 /// <summary>
@@ -33,6 +38,12 @@ public static class CatalogoPlantillasWhatsApp
     /// (antes «Empresa»; propietario 2027-01-01 13:07).
     /// </summary>
     public const string HuecoFirma = "Firma";
+
+    /// <summary>Categoría de Meta de las plantillas con código de un solo uso.</summary>
+    public const string CategoriaAutenticacion = "AUTHENTICATION";
+
+    /// <summary>Si la plantilla de ese nombre es de Autenticación (texto fijo de Meta).</summary>
+    public static bool EsAutenticacion(string nombrePlantilla) => Buscar(nombrePlantilla)?.Autenticacion == true;
 
     /// <summary>Posición (desde 0) del hueco «Firma» en la plantilla del catálogo de ese nombre; null si no es del catálogo o no firma.</summary>
     public static int? PosicionFirma(string nombrePlantilla) =>
@@ -78,17 +89,29 @@ public static class CatalogoPlantillasWhatsApp
                 ["it"] = "Ciao {{1}}, sono {{4}}. Speriamo che tu stia godendo il soggiorno a {{2}}. La normativa ci obbliga a riscuotere una tassa di soggiorno per ogni ospite adulto e per notte. A questo link puoi pagarla in modo sicuro e vedere come viene calcolata: {{3}}. Un saluto.",
             }),
         new("como_entrar", GrupoHuespedes, "Cómo entrar en el piso (Nuki)",
-            "Envío automático del código y «Enviar el código de acceso al huésped…» de la reserva", Huesped, false,
-            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Código", "345678"), ("Día de entrada", "02/01/2027"), ("Hora de entrada", "16:00"),
+            "«Enviar el código de acceso al huésped…» de la reserva, justo antes de codigo_puerta", Huesped, false,
+            H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Día de entrada", "02/01/2027"), ("Hora de entrada", "16:00"),
               ("Día de salida", "05/01/2027"), ("Hora de salida", "11:00"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
-                ["es"] = "Hola, {{1}}, soy {{8}}, te facilito los datos para acceder al piso {{2}}\n\nMarca {{3}} en el teclado de la puerta de la entrada para abrirla.\n\nVálido desde el {{4}} a las {{5}} hasta el {{6}} a las {{7}}.\n\nSi sales del piso, puedes pulsar el botón con la flecha durante dos segundos para bloquear la puerta.\n\nRecibes este mensaje porque tienes una reserva confirmada. Si tienes algún problema para entrar, por favor, contacta con nosotros para que te podamos ayudar.",
-                ["en"] = "Hi {{1}}, this is {{8}}. Here are the details to access the apartment {{2}}\n\nEnter {{3}} on the keypad at the entrance door to open it.\n\nValid from {{4}} at {{5}} until {{6}} at {{7}}.\n\nIf you leave the apartment, you can press the arrow button for two seconds to lock the door.\n\nYou are receiving this message because you have a confirmed booking. If you have any trouble getting in, please contact us so we can help you.",
-                ["de"] = "Hallo {{1}}, hier ist {{8}}. Hier sind die Zugangsdaten für die Wohnung {{2}}\n\nGeben Sie {{3}} am Tastenfeld der Eingangstür ein, um sie zu öffnen.\n\nGültig vom {{4}} um {{5}} Uhr bis zum {{6}} um {{7}} Uhr.\n\nWenn Sie die Wohnung verlassen, können Sie die Pfeiltaste zwei Sekunden lang drücken, um die Tür zu verriegeln.\n\nSie erhalten diese Nachricht, weil Sie eine bestätigte Buchung haben. Wenn Sie Probleme beim Hineinkommen haben, kontaktieren Sie uns bitte, damit wir Ihnen helfen können.",
-                ["fr"] = "Bonjour {{1}}, c'est {{8}}. Voici les informations pour accéder à l'appartement {{2}}\n\nTapez {{3}} sur le clavier de la porte d'entrée pour l'ouvrir.\n\nValable du {{4}} à {{5}} au {{6}} à {{7}}.\n\nSi vous quittez l'appartement, vous pouvez appuyer pendant deux secondes sur le bouton avec la flèche pour verrouiller la porte.\n\nVous recevez ce message parce que vous avez une réservation confirmée. Si vous avez du mal à entrer, contactez-nous et nous vous aiderons.",
-                ["it"] = "Ciao {{1}}, sono {{8}}. Ecco i dati per accedere all'appartamento {{2}}\n\nDigita {{3}} sulla tastiera della porta d'ingresso per aprirla.\n\nValido dal {{4}} alle {{5}} fino al {{6}} alle {{7}}.\n\nSe esci dall'appartamento, puoi tenere premuto per due secondi il pulsante con la freccia per bloccare la porta.\n\nRicevi questo messaggio perché hai una prenotazione confermata. Se hai problemi a entrare, contattaci e ti aiuteremo.",
+                ["es"] = "Hola, {{1}}, soy {{7}}. Te escribimos por tu reserva en {{2}} para explicarte cómo entrar.\n\nLa puerta de la entrada tiene un teclado. En el mensaje siguiente te llegan los dígitos que tienes que pulsar en él para abrirla.\n\nPodrás entrar desde el {{3}} a las {{4}} hasta el {{5}} a las {{6}}.\n\nSi sales del piso, puedes pulsar el botón con la flecha durante dos segundos para bloquear la puerta.\n\nRecibes este mensaje porque tienes una reserva confirmada. Si tienes algún problema para entrar, por favor, contacta con nosotros para que te podamos ayudar.",
+                ["en"] = "Hi {{1}}, this is {{7}}. We are writing about your booking at {{2}} to explain how to get in.\n\nThe entrance door has a keypad. In the next message you will receive the digits to press on it to open the door.\n\nYou can get in from {{3}} at {{4}} until {{5}} at {{6}}.\n\nIf you leave the apartment, you can press the arrow button for two seconds to lock the door.\n\nYou are receiving this message because you have a confirmed booking. If you have any trouble getting in, please contact us so we can help you.",
+                ["de"] = "Hallo {{1}}, hier ist {{7}}. Wir schreiben Ihnen wegen Ihrer Buchung in {{2}}, um Ihnen zu erklären, wie Sie hineinkommen.\n\nDie Eingangstür hat ein Tastenfeld. In der nächsten Nachricht erhalten Sie die Ziffern, die Sie darauf drücken müssen, um die Tür zu öffnen.\n\nSie können vom {{3}} um {{4}} Uhr bis zum {{5}} um {{6}} Uhr hinein.\n\nWenn Sie die Wohnung verlassen, können Sie die Pfeiltaste zwei Sekunden lang drücken, um die Tür zu verriegeln.\n\nSie erhalten diese Nachricht, weil Sie eine bestätigte Buchung haben. Wenn Sie Probleme beim Hineinkommen haben, kontaktieren Sie uns bitte, damit wir Ihnen helfen können.",
+                ["fr"] = "Bonjour {{1}}, c'est {{7}}. Nous vous écrivons au sujet de votre réservation à {{2}} pour vous expliquer comment entrer.\n\nLa porte d'entrée a un clavier. Dans le message suivant, vous recevrez les chiffres à taper dessus pour ouvrir la porte.\n\nVous pourrez entrer du {{3}} à {{4}} au {{5}} à {{6}}.\n\nSi vous quittez l'appartement, vous pouvez appuyer pendant deux secondes sur le bouton avec la flèche pour verrouiller la porte.\n\nVous recevez ce message parce que vous avez une réservation confirmée. Si vous avez du mal à entrer, contactez-nous et nous vous aiderons.",
+                ["it"] = "Ciao {{1}}, sono {{7}}. Ti scriviamo per la tua prenotazione a {{2}} per spiegarti come entrare.\n\nLa porta d'ingresso ha una tastiera. Nel prossimo messaggio riceverai le cifre da premere per aprire la porta.\n\nPotrai entrare dal {{3}} alle {{4}} fino al {{5}} alle {{6}}.\n\nSe esci dall'appartamento, puoi tenere premuto per due secondi il pulsante con la freccia per bloccare la porta.\n\nRicevi questo messaggio perché hai una prenotazione confermata. Se hai problemi a entrare, contattaci e ti aiuteremo.",
             }),
+        // Texto fijo de Meta (Autenticación, sin aviso de seguridad ni caducidad): Meta trata cualquier código de acceso como Autenticación (2027-01-02).
+        new("codigo_puerta", GrupoHuespedes, "Los dígitos de la puerta (Nuki)",
+            "«Enviar el código de acceso al huésped…» de la reserva, justo después de como_entrar", Huesped, false,
+            H(("Código", "345678")),
+            new Dictionary<string, string>
+            {
+                ["es"] = "Tu código de verificación es *{{1}}*.",
+                ["en"] = "*{{1}}* is your verification code.",
+                ["de"] = "Dein Verifizierungscode lautet *{{1}}*.",
+                ["fr"] = "Votre code de vérification est *{{1}}*.",
+                ["it"] = "*{{1}}* è il tuo codice di verifica.",
+            }) { Autenticacion = true },
         new("aviso_revision_renta", GrupoClientes, "Subida de la renta por IPC/IRAV", "Revisión de rentas de las programadas, al aplicar la revisión", Cliente, false,
             H(("Nombre", "Luis"), ("Inmueble", "Mayor 61, 2º"), ("Índice", "IPC"), ("Variación", "2,8 %"), ("Fecha de efecto", "01/02/2027"), ("Importe nuevo", "812,40 €"),
               ("Importe anterior", "790,27 €"), (HuecoFirma, "Marta")),

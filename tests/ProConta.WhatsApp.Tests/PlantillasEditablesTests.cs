@@ -9,10 +9,10 @@ namespace ProConta.WhatsApp.Tests;
 public sealed class CatalogoPlantillasWhatsAppTests
 {
     [Fact]
-    public void Trae_las_once_plantillas_de_los_procesos()
+    public void Trae_las_doce_plantillas_de_los_procesos()
     {
         Assert.Equal(
-            ["contacto_reserva_llegada", "enlace_tasa_turistica", "como_entrar", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
+            ["contacto_reserva_llegada", "enlace_tasa_turistica", "como_entrar", "codigo_puerta", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
              "aviso_llegada", "aviso_cerradura", "cierre_reservas", "cierre_reservas_fallo"],
             CatalogoPlantillasWhatsApp.Todas.Select(p => p.Nombre));
     }
@@ -230,7 +230,7 @@ public sealed class PlantillasEditablesAccessTests : IDisposable
         var p = await PrepararAsync();
         var vm = new EditorPlantillasWhatsAppVM(p, Sociedad, "Pruebas", _ => { }, (_, _, _, _) => 1, _ => new object());
         await vm.CargarAsync(false);
-        Assert.Equal(11, vm.Filas.Count);
+        Assert.Equal(12, vm.Filas.Count);
         vm.Filtro = EditorPlantillasWhatsAppVM.FiltroRechazadas;
         Assert.Equal(["contacto_reserva_llegada"], vm.Filas.Select(f => f.Nombre));
         vm.Filtro = EditorPlantillasWhatsAppVM.FiltroPorHacer;
