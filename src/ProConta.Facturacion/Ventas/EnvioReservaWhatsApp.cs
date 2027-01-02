@@ -12,10 +12,10 @@ public static class EnvioReservaWhatsApp
 {
     public const string PlantillaEnlaceTasa = "enlace_tasa_turistica";
     /// <summary>
-    /// El código de acceso va en dos mensajes seguidos (propietario 2027-01-02 11:15 «Dos mensajes seguidos» y 11:57): como_entrar (Utilidad) explica
+    /// El código de acceso va en dos mensajes seguidos (propietario 2027-01-02 11:15 «Dos mensajes seguidos» y 11:57): estancia_lista (Utilidad) explica
     /// cómo entrar sin el número, y codigo_puerta (Autenticación, texto fijo de Meta) lleva solo los dígitos: Meta rechaza cualquier código de acceso como Utilidad.
     /// </summary>
-    public const string PlantillaCodigoAcceso = "como_entrar";
+    public const string PlantillaCodigoAcceso = "estancia_lista";
     public const string PlantillaCodigoPuerta = "codigo_puerta";
     public const string PlantillaContacto = "contacto_reserva_llegada";
     public const string OrigenEnlaceTasa = "EnlaceTasa";
@@ -39,18 +39,18 @@ public static class EnvioReservaWhatsApp
     }
 
     /// <summary>
-    /// Une los dos WhatsApp del código (como_entrar y codigo_puerta): cuenta como enviado si han salido los dígitos; si solo falta la explicación, se dice.
-    /// Si los dígitos no han salido, es un fallo aunque haya salido la explicación.
+    /// Une los dos WhatsApp del código (estancia_lista y codigo_puerta): cuenta como enviado si han salido los dígitos; si solo falta la explicación, se dice.
+    /// Si los dígitos no han salido, es un fallo aunque haya salido el aviso de la estancia.
     /// </summary>
     internal static Resultado<string>? JuntarCodigo(Resultado<string>? explicacion, Resultado<string>? codigo)
     {
         if (codigo is null) return explicacion is { EsCorrecto: false } ? explicacion : null;
         if (codigo.EsCorrecto)
             return explicacion is { EsCorrecto: false } e
-                ? Resultado<string>.Correcto($"{codigo.Valor} (solo los dígitos; la explicación de cómo entrar no ha salido: {e.Errores[0].Mensaje})")
+                ? Resultado<string>.Correcto($"{codigo.Valor} (solo los dígitos; el aviso de la estancia no ha salido: {e.Errores[0].Mensaje})")
                 : codigo;
         var f = codigo.Errores[0];
-        var antes = explicacion is { EsCorrecto: true } ? "Ha salido la explicación de cómo entrar, pero no los dígitos. " : "";
+        var antes = explicacion is { EsCorrecto: true } ? "Ha salido el aviso de la estancia, pero no los dígitos. " : "";
         return Resultado<string>.Fallo(new Error(f.Codigo, antes + f.Mensaje, f.RegistroAfectado, f.Causa, f.AccionCorrectora));
     }
 

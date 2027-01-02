@@ -124,7 +124,7 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
         cuerpo = (cuerpo ?? "").Trim();
         if (CatalogoPlantillasWhatsApp.EsAutenticacion(nombre))
             return Resultado.Fallo(new Error("WhatsApp.TextoFijo", $"El texto de «{nombre}» lo pone Meta y no se puede cambiar.", nombre,
-                "Es una plantilla de Autenticación: Meta fija su texto en cada idioma.", "Cambia el texto de como_entrar, que va justo antes."));
+                "Es una plantilla de Autenticación: Meta fija su texto en cada idioma.", "Cambia el texto de estancia_lista, el aviso que va justo antes."));
         if (ValidarTexto(nombre, idioma, cuerpo, ejemplos) is { } error) return Resultado.Fallo(error);
         var base_ = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Textos.GetValueOrDefault(idioma);
         var ejemplosBase = CatalogoPlantillasWhatsApp.Buscar(nombre)?.Huecos.Select(h => h.Ejemplo).ToList();

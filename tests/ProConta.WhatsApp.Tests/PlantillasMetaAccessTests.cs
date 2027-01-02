@@ -90,19 +90,19 @@ public sealed class PlantillasMetaAccessTests : IDisposable
     public async Task Crear_manda_Utility_con_sus_ejemplos_y_el_estado_queda_en_revision()
     {
         var (p, meta) = await PrepararAsync();
-        var r = await p.EnviarAMetaAsync(Sociedad, "como_entrar", "de");
+        var r = await p.EnviarAMetaAsync(Sociedad, "estancia_lista", "de");
         Assert.True(r.EsCorrecto, r.EsCorrecto ? "" : r.Errores[0].Mensaje);
 
         var crear = meta.Http.Peticiones.Single(x => x.Peticion.Method == HttpMethod.Post && x.Peticion.RequestUri!.ToString().Contains("/2000002/message_templates"));
         using var j = JsonDocument.Parse(crear.Cuerpo!);
-        Assert.Equal("como_entrar", j.RootElement.GetProperty("name").GetString());
+        Assert.Equal("estancia_lista", j.RootElement.GetProperty("name").GetString());
         Assert.Equal("de", j.RootElement.GetProperty("language").GetString());
         Assert.Equal("UTILITY", j.RootElement.GetProperty("category").GetString());
         var cuerpo = j.RootElement.GetProperty("components")[0];
-        Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("como_entrar")!.Textos["de"], cuerpo.GetProperty("text").GetString());
+        Assert.Equal(CatalogoPlantillasWhatsApp.Buscar("estancia_lista")!.Textos["de"], cuerpo.GetProperty("text").GetString());
         Assert.Equal(7, cuerpo.GetProperty("example").GetProperty("body_text")[0].GetArrayLength());
 
-        var fila = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "como_entrar");
+        var fila = (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "estancia_lista");
         Assert.Equal(EstadoPlantillaIdioma.EnRevision, fila.EstadoEn("de"));
     }
 
@@ -186,7 +186,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
     [Fact]
     public void La_lista_de_Meta_trae_el_motivo_del_rechazo()
     {
-        var l = PlantillaWhatsApp.DeRespuesta("""{"data":[{"name":"como_entrar","language":"es","status":"REJECTED","category":"UTILITY","id":"1","rejected_reason":"INCORRECT_CATEGORY","components":[]},{"name":"x","language":"es","status":"APPROVED","category":"UTILITY","id":"2","rejected_reason":"NONE","components":[]}]}""");
+        var l = PlantillaWhatsApp.DeRespuesta("""{"data":[{"name":"estancia_lista","language":"es","status":"REJECTED","category":"UTILITY","id":"1","rejected_reason":"INCORRECT_CATEGORY","components":[]},{"name":"x","language":"es","status":"APPROVED","category":"UTILITY","id":"2","rejected_reason":"NONE","components":[]}]}""");
         Assert.Equal("INCORRECT_CATEGORY", l[0].Motivo);
         Assert.Null(l[1].Motivo);
     }
@@ -226,10 +226,10 @@ public sealed class PlantillasMetaAccessTests : IDisposable
     {
         var (p, meta) = await PrepararAsync();
         meta.ErrorCrear = """{"error":{"message":"(#200) Permissions error","code":200}}""";
-        var r = await p.EnviarAMetaAsync(Sociedad, "como_entrar", "es");
+        var r = await p.EnviarAMetaAsync(Sociedad, "estancia_lista", "es");
         Assert.False(r.EsCorrecto);
         Assert.Contains("whatsapp_business_management", r.Errores[0].AccionCorrectora);
-        Assert.Equal(EstadoPlantillaIdioma.Falta, (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "como_entrar").EstadoEn("es"));
+        Assert.Equal(EstadoPlantillaIdioma.Falta, (await p.CargarAsync(Sociedad)).Single(f => f.Nombre == "estancia_lista").EstadoEn("es"));
     }
 
     [Fact]

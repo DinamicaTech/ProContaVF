@@ -245,20 +245,20 @@ public sealed class NukiAccessTests : IDisposable
         Assert.StartsWith("Enviado por WhatsApp a +44 7700 900123; por Avaibook no:", soloWhatsApp.Valor.Canales);
         Assert.Single(avaibook.Mensajes);
 
-        whatsApp.Fallo = new Error("WhatsApp.SinPlantilla", "No está la plantilla «como_entrar».", null, null, "Créala en Meta.");
+        whatsApp.Fallo = new Error("WhatsApp.SinPlantilla", "No está la plantilla «estancia_lista».", null, null, "Créala en Meta.");
         var falla = await servicio.EnviarAsync(id);
         Assert.True(falla.EsCorrecto);
-        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «como_entrar». Créala en Meta.", falla.Valor.Canales);
+        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: No está la plantilla «estancia_lista». Créala en Meta.", falla.Valor.Canales);
 
-        // Si solo falla la explicación, los dígitos salen y se dice; si fallan los dígitos, el WhatsApp cuenta como no enviado.
+        // Si solo falla el aviso de la estancia, los dígitos salen y se dice; si fallan los dígitos, el WhatsApp cuenta como no enviado.
         whatsApp.Fallo = null;
-        whatsApp.FalloEn = (EnvioReservaWhatsApp.PlantillaCodigoAcceso, new Error("WhatsApp.SinPlantilla", "La plantilla «como_entrar» no está aprobada por Meta."));
+        whatsApp.FalloEn = (EnvioReservaWhatsApp.PlantillaCodigoAcceso, new Error("WhatsApp.SinPlantilla", "La plantilla «estancia_lista» no está aprobada por Meta."));
         var soloDigitos = await servicio.EnviarAsync(id);
-        Assert.Equal("Enviado por Avaibook y por WhatsApp a +44 7700 900123 (solo los dígitos; la explicación de cómo entrar no ha salido: La plantilla «como_entrar» no está aprobada por Meta.).",
+        Assert.Equal("Enviado por Avaibook y por WhatsApp a +44 7700 900123 (solo los dígitos; el aviso de la estancia no ha salido: La plantilla «estancia_lista» no está aprobada por Meta.).",
             soloDigitos.Valor.Canales);
         whatsApp.FalloEn = (EnvioReservaWhatsApp.PlantillaCodigoPuerta, new Error("WhatsApp.SinPlantilla", "La plantilla «codigo_puerta» no está aprobada por Meta.", null, null, "Espera a que Meta la apruebe."));
         var sinDigitos = await servicio.EnviarAsync(id);
-        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: Ha salido la explicación de cómo entrar, pero no los dígitos. La plantilla «codigo_puerta» no está aprobada por Meta. Espera a que Meta la apruebe.",
+        Assert.Equal("Enviado por Avaibook. Por WhatsApp no ha salido: Ha salido el aviso de la estancia, pero no los dígitos. La plantilla «codigo_puerta» no está aprobada por Meta. Espera a que Meta la apruebe.",
             sinDigitos.Valor.Canales);
         whatsApp.FalloEn = null;
 
