@@ -35,7 +35,7 @@ public sealed record MensajeCodigoAcceso(string IdSociedad, int IdVentaPorFactur
     /// <summary>Móvil de WhatsApp de la reserva: con él, el código sale también por WhatsApp (integraciones/whatsapp E5).</summary>
     public string? MovilWhatsApp { get; init; }
 
-    /// <summary>Los valores de la plantilla codigo_acceso: huésped, piso, código, entrada, hora desde, salida, hora hasta y empresa.</summary>
+    /// <summary>Los valores de la plantilla como_entrar: huésped, piso, código, entrada, hora desde, salida, hora hasta y empresa.</summary>
     public IReadOnlyList<string> ValoresWhatsApp { get; init; } = [];
 
     /// <summary>Por dónde ha salido al enviarlo (Avaibook, WhatsApp o los dos) y, si un canal ha fallado, por qué.</summary>

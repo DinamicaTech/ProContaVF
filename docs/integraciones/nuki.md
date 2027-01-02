@@ -50,3 +50,4 @@ En la pestaña «Avisos por WhatsApp» de la ficha de Nuki (hasta el 2026-12-31,
 - 2026-12-27 19:40 · Derived from integraciones/whatsapp (entrega 5): «Enviar el código de acceso al huésped…» manda también por WhatsApp (plantilla codigo_acceso, en el idioma del móvil) si la reserva tiene móvil de WhatsApp, a la vez que por Avaibook; si un canal falla el otro sigue y queda enviado si ha salido por alguno.
 - 2026-12-28 10:20 · Derived from integraciones/avaibook: en «Nuki · Avisos por WhatsApp», las funciones AVISO_CIERRE (aviso del cierre de reservas) y COMANDOS (quién puede mandar comandos por WhatsApp).
 - 2026-12-31 12:55 · Derived from plataforma/mantenimiento: «Nuki · Avisos por WhatsApp» como pestaña de la ficha de configuración de Nuki.
+- 2027-01-02 10:40 · Derived from integraciones/whatsapp: el WhatsApp del código de acceso usa la plantilla como_entrar (antes codigo_acceso, que Meta rechazaba por categoría).

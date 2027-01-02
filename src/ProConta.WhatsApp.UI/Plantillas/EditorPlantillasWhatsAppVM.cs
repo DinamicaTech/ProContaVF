@@ -110,6 +110,9 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         CrearFaltanCommand = new ComandoDelegado(() => _ = CrearFaltanAsync(), () => PuedeEditar && !Ocupado && _plantillas.ConMeta && NumeroFaltan > 0);
         LeerDeMetaCommand = new ComandoDelegado(() => _ = LeerDeMetaAsync(), () => !Ocupado && _plantillas.ConMeta);
         LeerEsteCommand = new ComandoDelegado(() => _ = LeerEsteAsync(), () => !Ocupado && _plantillas.ConMeta && FilaActual is not null);
+        // «Guardar» y «Cancelar» propios: el pie de la pantalla no se enseña con una vista propia (propietario 2027-01-02 10:18: «no me aparece el botón de Guardar»).
+        GuardarCommand = new ComandoDelegado(() => _ = GuardarAsync(), () => PuedeEditar && !Ocupado && TieneCambios);
+        DescartarCommand = new ComandoDelegado(() => { Descartar(); Avisar(nameof(TieneCambios), nameof(TextoCambios), nameof(Resumen)); }, () => TieneCambios);
         CopiarHistorialCommand = new ComandoDelegado(() => CopiarYAvisar(string.Join(Environment.NewLine, Historial.Select(h => h.Texto)), "el historial"), () => Historial.Count > 0);
     }
 
@@ -168,7 +171,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         }
         _borrador.Clear();
         await RecargarAsync();
-        _avisar($"Guardado: {Formatos.Plural(cambios.Count, "texto", "textos")}. Para pedir la aprobación, pulsa «Crear en Meta» o «Enviar el cambio a Meta».");
+        _avisar($"Guardado: {Formatos.Plural(cambios.Count, "texto", "textos")}. Para pedir la aprobación, pulsa «Enviar el cambio a Meta» en cada idioma o «Crear o reenviar en Meta».");
         return true;
     }
 
@@ -289,6 +292,8 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     public ComandoDelegado LeerDeMetaCommand { get; }
     public ComandoDelegado LeerEsteCommand { get; }
     public ComandoDelegado CopiarHistorialCommand { get; }
+    public ComandoDelegado GuardarCommand { get; }
+    public ComandoDelegado DescartarCommand { get; }
 
     /// <summary>Historial de la plantilla e idioma seleccionados: envíos a Meta, sus respuestas y las lecturas (la más reciente arriba).</summary>
     public ObservableCollection<AnotacionPlantilla> Historial { get; } = [];
