@@ -97,7 +97,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         _preguntar = preguntar;
         _crearVista = crearVista ?? (vm => new VistaPlantillasWhatsApp(vm));
         SeleccionarCommand = new ComandoDelegado(p => { if (p is CeldaPlantillaVM c && c.HaceFalta) Seleccionar(c); });
-        RestaurarCommand = new ComandoDelegado(Restaurar, () => PuedeEditar && PuedeRestaurar);
+        RestaurarCommand = new ComandoDelegado(Restaurar, () => PuedeEditarTexto && PuedeRestaurar);
         CopiarNombreCommand = new ComandoDelegado(() => { if (FilaActual is { } f) CopiarYAvisar(f.Nombre, "el nombre"); }, () => FilaActual is not null);
         CopiarTextoCommand = new ComandoDelegado(() => CopiarYAvisar(Cuerpo, "el texto"), () => FilaActual is not null);
         CopiarEjemplosCommand = new ComandoDelegado(() => CopiarYAvisar(string.Join(Environment.NewLine, Huecos.Select(h => $"{h.Marca} {h.Ejemplo}")), "los ejemplos"),
@@ -187,6 +187,9 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     private bool _soloLectura;
     public bool SoloLectura { get => _soloLectura; private set { if (Fijar(ref _soloLectura, value)) Avisar(nameof(PuedeEditar)); } }
     public bool PuedeEditar => !SoloLectura;
+
+    /// <summary>Se puede cambiar el texto y los ejemplos de la celda elegida (no en las de Autenticación, con el texto de Meta).</summary>
+    public bool PuedeEditarTexto => PuedeEditar && FilaActual is not { Datos.Autenticacion: true };
 
     public ObservableCollection<FilaPlantillaVM> Filas { get; } = [];
     public IReadOnlyList<string> Filtros { get; } = [FiltroTodas, FiltroPorHacer, FiltroRechazadas];
@@ -411,7 +414,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         get => _cuerpo;
         set
         {
-            if (!Fijar(ref _cuerpo, value ?? "") || _cargandoDetalle || FilaActual is null) return;
+            if (!Fijar(ref _cuerpo, value ?? "") || _cargandoDetalle || FilaActual is null || FilaActual.Datos.Autenticacion) return;
             GuardarBorrador();
         }
     }
@@ -421,6 +424,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     internal void EjemploCambiado()
     {
         if (_cargandoDetalle || FilaActual is null) return;
+        if (FilaActual.Datos.Autenticacion) { AvisarDetalle(); return; } // solo la vista previa: el texto es el de Meta
         GuardarBorrador();
     }
 
@@ -475,7 +479,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     }
 
     private void AvisarDetalle() =>
-        Avisar(nameof(AccionActual), nameof(TextoBotonMeta), nameof(AyudaBotonMeta), nameof(NumeroFaltan), nameof(TextoCrearFaltan), nameof(VistaPrevia), nameof(TituloEstado), nameof(EstadoActual), nameof(AvisoTexto), nameof(ErrorTexto), nameof(HayError), nameof(Caracteres), nameof(PuedeRestaurar));
+        Avisar(nameof(AccionActual), nameof(TextoBotonMeta), nameof(AyudaBotonMeta), nameof(NumeroFaltan), nameof(TextoCrearFaltan), nameof(VistaPrevia), nameof(TituloEstado), nameof(EstadoActual), nameof(AvisoTexto), nameof(ErrorTexto), nameof(HayError), nameof(Caracteres), nameof(PuedeRestaurar), nameof(PuedeEditarTexto));
 
     /// <summary>El mensaje como lo verá el cliente, con cada hueco sustituido por su ejemplo.</summary>
     public string VistaPrevia => PlantillasEditables.Rellenar(Cuerpo, Huecos.Select(h => h.Ejemplo).ToList());
@@ -489,7 +493,9 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     public bool HayError => ErrorTexto.Length > 0;
 
     /// <summary>Aviso del detalle: cambiar una aprobada la devuelve a revisión, o el texto es una propuesta por revisar.</summary>
-    public string AvisoTexto => FilaActual is null ? "" : EstadoActual switch
+    public string AvisoTexto => FilaActual is null ? "" : FilaActual.Datos.Autenticacion
+        ? "Plantilla de Autenticación: el texto lo pone Meta en cada idioma y no se puede cambiar. Solo lleva los dígitos, con el botón «Copiar código»."
+        : EstadoActual switch
     {
         EstadoPlantillaIdioma.Cambiada =>
             "Has cambiado el texto de una plantilla que ya está en Meta. Al enviarla volverá a revisión (Meta deja cambiar una aprobada una vez al día y 10 al mes); mientras, se sigue mandando la aprobada.",

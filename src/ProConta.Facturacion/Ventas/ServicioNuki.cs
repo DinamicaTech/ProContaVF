@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using ProConta.Datos.Persistencia;
 using ProConta.Nucleo.Auditoria;
@@ -35,8 +35,11 @@ public sealed record MensajeCodigoAcceso(string IdSociedad, int IdVentaPorFactur
     /// <summary>Móvil de WhatsApp de la reserva: con él, el código sale también por WhatsApp (integraciones/whatsapp E5).</summary>
     public string? MovilWhatsApp { get; init; }
 
-    /// <summary>Los valores de la plantilla como_entrar: huésped, piso, código, entrada, hora desde, salida, hora hasta y empresa.</summary>
+    /// <summary>Los valores de la plantilla como_entrar: huésped, piso, entrada, hora desde, salida, hora hasta y empresa (sin el código).</summary>
     public IReadOnlyList<string> ValoresWhatsApp { get; init; } = [];
+
+    /// <summary>Los valores de codigo_puerta, que va justo después: solo el código.</summary>
+    public IReadOnlyList<string> ValoresCodigoWhatsApp => [Codigo];
 
     /// <summary>Por dónde ha salido al enviarlo (Avaibook, WhatsApp o los dos) y, si un canal ha fallado, por qué.</summary>
     public string? Canales { get; init; }
@@ -372,7 +375,7 @@ public sealed class ServicioNuki
         return Resultado<MensajeCodigoAcceso>.Correcto(new MensajeCodigoAcceso(v.IdSociedad, v.IdVentaPorFacturar, v.Rotulo, v.Titular, v.CodigoAcceso, mensaje, v.IdApiAvaibook, v.CodigoAccesoEnviado)
         {
             MovilWhatsApp = v.MovilWhatsApp,
-            ValoresWhatsApp = [EnvioReservaWhatsApp.Huesped(v.Titular), piso, v.CodigoAcceso, entrada.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Hora(c.HoraDesde),
+            ValoresWhatsApp = [EnvioReservaWhatsApp.Huesped(v.Titular), piso, entrada.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Hora(c.HoraDesde),
                 salida.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), Hora(c.HoraHasta), empresa],
         });
     }
@@ -391,8 +394,12 @@ public sealed class ServicioNuki
         var m = previo.Valor;
         // Por Avaibook y, si la reserva tiene móvil de WhatsApp, también por WhatsApp (integraciones/whatsapp E5): si uno falla, el otro sigue.
         var errorAvaibook = await EnviarPorAvaibookAsync(m, cancelacion);
-        var whatsApp = await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp, EnvioReservaWhatsApp.PlantillaCodigoAcceso,
+        // Por WhatsApp, dos mensajes seguidos: cómo entrar y, después, los dígitos; los dígitos salen aunque falle la explicación.
+        var explicacion = await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp, EnvioReservaWhatsApp.PlantillaCodigoAcceso,
             m.ValoresWhatsApp, EnvioReservaWhatsApp.OrigenCodigoAcceso, operador ?? "ProContaVF", cancelacion);
+        var digitos = explicacion is null ? null : await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp,
+            EnvioReservaWhatsApp.PlantillaCodigoPuerta, m.ValoresCodigoWhatsApp, EnvioReservaWhatsApp.OrigenCodigoAcceso, operador ?? "ProContaVF", cancelacion);
+        var whatsApp = EnvioReservaWhatsApp.JuntarCodigo(explicacion, digitos);
         var canales = EnvioReservaWhatsApp.Juntar(errorAvaibook, whatsApp);
         if (!canales.Alguno) return Resultado<MensajeCodigoAcceso>.Fallo(errorAvaibook!);
         var ahora = AlSegundo(_reloj.Ahora);

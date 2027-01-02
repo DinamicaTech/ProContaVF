@@ -314,7 +314,7 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         var cuerpo = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             ToolTip = "Texto de la plantilla. Los huecos van como {{1}}, {{2}}… seguidos, y no puede empezar ni acabar en un hueco." };
         cuerpo.SetBinding(TextBox.TextProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.Cuerpo)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-        cuerpo.SetBinding(TextBoxBase.IsReadOnlyProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.PuedeEditar)) { Converter = new SiNo(false, true) });
+        cuerpo.SetBinding(TextBoxBase.IsReadOnlyProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.PuedeEditarTexto)) { Converter = new SiNo(false, true) });
         DockPanel.SetDock(cuerpo, Dock.Top);
         izq.Children.Add(cuerpo);
         izq.Children.Add(Huecos());
@@ -379,7 +379,7 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         return panel;
     }
 
-    private static UIElement Hueco(HuecoPlantillaVM h)
+    private UIElement Hueco(HuecoPlantillaVM h)
     {
         var g = new Grid { Margin = new Thickness(0, 0, 0, 3) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
@@ -389,6 +389,7 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         var desc = new TextBlock { Text = h.Descripcion, Foreground = Apagado, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = h.Descripcion, Margin = new Thickness(0, 0, 6, 0) };
         var ej = new TextBox { ToolTip = "Ejemplo de este hueco para la revisión de Meta y la vista previa" };
         ej.SetBinding(TextBox.TextProperty, new Binding(nameof(HuecoPlantillaVM.Ejemplo)) { Source = h, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        ej.SetBinding(TextBoxBase.IsReadOnlyProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.PuedeEditarTexto)) { Source = _vm, Converter = new SiNo(false, true) });
         Grid.SetColumn(desc, 1);
         Grid.SetColumn(ej, 2);
         g.Children.Add(marca);

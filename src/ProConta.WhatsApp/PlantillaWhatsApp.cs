@@ -227,7 +227,10 @@ public sealed partial class PlantillaWhatsApp
 
     /// <summary>Huecos sin rellenar (o solo con espacios).</summary>
     public IReadOnlyList<HuecoPlantilla> HuecosVacios(IReadOnlyDictionary<string, string> valores) =>
-        Huecos.Where(h => !valores.TryGetValue(h.Clave, out var v) || string.IsNullOrWhiteSpace(v)).ToList();
+        Huecos.Where(h => !(EsAutenticacion && h.Parte == ParteHueco.Boton) && (!valores.TryGetValue(h.Clave, out var v) || string.IsNullOrWhiteSpace(v))).ToList();
+
+    /// <summary>Plantilla de Autenticación: solo lleva el código, que también va en el botón «Copiar código».</summary>
+    public bool EsAutenticacion => string.Equals(Categoria, CatalogoPlantillasWhatsApp.CategoriaAutenticacion, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// El mensaje tal como lo verá el cliente: cabecera, cuerpo y pie con los huecos rellenos, y los botones debajo. Es lo que se guarda en el
@@ -267,6 +270,17 @@ public sealed partial class PlantillaWhatsApp
         IEnumerable<HuecoPlantilla> Ordenados(ParteHueco parte) => Huecos.Where(h => h.Parte == parte)
             .OrderBy(h => int.TryParse(h.Nombre, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : int.MaxValue);
 
+        // Autenticación: el código va dos veces, en el cuerpo y en el botón «Copiar código» (que Meta guarda como botón URL con índice 0).
+        if (EsAutenticacion)
+        {
+            var codigo = valores.TryGetValue(new HuecoPlantilla(ParteHueco.Cuerpo, "1", null).Clave, out var v1) ? v1.Trim() : "";
+            object Codigo() => new List<object> { new Dictionary<string, object> { ["type"] = "text", ["text"] = codigo } };
+            return
+            [
+                new Dictionary<string, object> { ["type"] = "body", ["parameters"] = Codigo() },
+                new Dictionary<string, object> { ["type"] = "button", ["sub_type"] = "url", ["index"] = "0", ["parameters"] = Codigo() },
+            ];
+        }
         var componentes = new List<object>();
         if (CabeceraDocumento && fichero is not null)
             componentes.Add(new Dictionary<string, object>
