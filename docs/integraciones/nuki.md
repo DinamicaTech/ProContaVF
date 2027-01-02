@@ -52,3 +52,4 @@ En la pestaña «Avisos por WhatsApp» de la ficha de Nuki (hasta el 2026-12-31,
 - 2026-12-31 12:55 · Derived from plataforma/mantenimiento: «Nuki · Avisos por WhatsApp» como pestaña de la ficha de configuración de Nuki.
 - 2027-01-02 10:40 · Derived from integraciones/whatsapp: el WhatsApp del código de acceso usa la plantilla como_entrar (antes codigo_acceso, que Meta rechazaba por categoría).
 - 2027-01-02 12:10 · Derived from integraciones/whatsapp: por WhatsApp, «Enviar el código de acceso al huésped…» manda dos mensajes seguidos, como_entrar (cómo entrar, sin el número) y codigo_puerta (solo los dígitos, plantilla de Autenticación). Por Avaibook, el mismo mensaje de siempre.
+- 2027-01-02 12:40 · Derived from integraciones/whatsapp: el primer WhatsApp del código es ahora estancia_lista (aviso de la reserva, sin instrucciones de la puerta), seguido de codigo_puerta.

@@ -35,7 +35,7 @@ public sealed record MensajeCodigoAcceso(string IdSociedad, int IdVentaPorFactur
     /// <summary>Móvil de WhatsApp de la reserva: con él, el código sale también por WhatsApp (integraciones/whatsapp E5).</summary>
     public string? MovilWhatsApp { get; init; }
 
-    /// <summary>Los valores de la plantilla como_entrar: huésped, piso, entrada, hora desde, salida, hora hasta y empresa (sin el código).</summary>
+    /// <summary>Los valores de la plantilla estancia_lista: huésped, piso, entrada, hora desde, salida, hora hasta y empresa (sin el código).</summary>
     public IReadOnlyList<string> ValoresWhatsApp { get; init; } = [];
 
     /// <summary>Los valores de codigo_puerta, que va justo después: solo el código.</summary>
@@ -394,7 +394,7 @@ public sealed class ServicioNuki
         var m = previo.Valor;
         // Por Avaibook y, si la reserva tiene móvil de WhatsApp, también por WhatsApp (integraciones/whatsapp E5): si uno falla, el otro sigue.
         var errorAvaibook = await EnviarPorAvaibookAsync(m, cancelacion);
-        // Por WhatsApp, dos mensajes seguidos: cómo entrar y, después, los dígitos; los dígitos salen aunque falle la explicación.
+        // Por WhatsApp, dos mensajes seguidos: el aviso de la estancia y, después, los dígitos; los dígitos salen aunque falle el aviso.
         var explicacion = await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp, EnvioReservaWhatsApp.PlantillaCodigoAcceso,
             m.ValoresWhatsApp, EnvioReservaWhatsApp.OrigenCodigoAcceso, operador ?? "ProContaVF", cancelacion);
         var digitos = explicacion is null ? null : await EnvioReservaWhatsApp.EnviarAsync(WhatsApp, m.IdSociedad, idVentaPorFacturar, m.MovilWhatsApp,

@@ -12,7 +12,7 @@ public sealed class CatalogoPlantillasWhatsAppTests
     public void Trae_las_doce_plantillas_de_los_procesos()
     {
         Assert.Equal(
-            ["contacto_reserva_llegada", "enlace_tasa_turistica", "como_entrar", "codigo_puerta", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
+            ["contacto_reserva_llegada", "enlace_tasa_turistica", "estancia_lista", "codigo_puerta", "aviso_revision_renta", "aviso_recibo_devuelto", "mandato_sepa", "envio_documento",
              "aviso_llegada", "aviso_cerradura", "cierre_reservas", "cierre_reservas_fallo"],
             CatalogoPlantillasWhatsApp.Todas.Select(p => p.Nombre));
     }
