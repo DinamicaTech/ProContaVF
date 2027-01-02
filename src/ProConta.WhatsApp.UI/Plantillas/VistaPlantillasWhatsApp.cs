@@ -53,7 +53,7 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         var panel = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var botones = new StackPanel { Orientation = Orientation.Horizontal };
         var crear = new Button { Margin = new Thickness(8, 0, 0, 0), Command = _vm.CrearFaltanCommand, Style = TryFindResource("Boton.Primario") as Style,
-            ToolTip = "Crea en Meta, con los textos guardados, todas las plantillas e idiomas que faltan. Pide confirmación con la lista." };
+            ToolTip = "Crea en Meta, con los textos guardados, las plantillas e idiomas que faltan y reenvía las rechazadas cuyo texto has cambiado. Pide confirmación con la lista." };
         crear.SetBinding(ContentProperty, nameof(EditorPlantillasWhatsAppVM.TextoCrearFaltan));
         var leer = new Button { Content = "Leer plantillas de Meta", Margin = new Thickness(8, 0, 0, 0), Command = _vm.LeerDeMetaCommand,
             ToolTip = "Trae de Meta el estado de todas las plantillas (aprobada, en revisión, rechazada)" };
@@ -159,6 +159,14 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         var boton = new Button { Content = punto, Width = 30, Height = 26, Padding = new Thickness(0), Command = _vm.SeleccionarCommand, CommandParameter = c,
             Background = Brushes.Transparent, BorderThickness = new Thickness(1), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center };
         boton.SetBinding(ToolTipProperty, new Binding(nameof(CeldaPlantillaVM.Ayuda)) { Source = c });
+        // Contextual de la celda: lo que se hace con la seleccionada (criterios de UI).
+        var menu = new ContextMenu();
+        menu.Items.Add(new MenuItem { Header = "Leer el estado de esta plantilla en Meta", Command = _vm.LeerEsteCommand });
+        var enviar = new MenuItem { Command = _vm.EnviarAMetaCommand };
+        enviar.SetBinding(HeaderedItemsControl.HeaderProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.TextoBotonMeta)) { Source = _vm });
+        menu.Items.Add(enviar);
+        menu.Opened += (_, _) => _vm.SeleccionarCommand.Execute(c);
+        boton.ContextMenu = menu;
         boton.SetBinding(IsEnabledProperty, new Binding(nameof(CeldaPlantillaVM.HaceFalta)) { Source = c });
         boton.SetBinding(BorderBrushProperty, new Binding(nameof(CeldaPlantillaVM.Seleccionada)) { Source = c, Converter = new SiNo(BordeSeleccion, Brushes.Transparent) });
         boton.SetBinding(BackgroundProperty, new Binding(nameof(CeldaPlantillaVM.Seleccionada)) { Source = c, Converter = new SiNo(Seleccion, Brushes.Transparent) });
@@ -319,6 +327,36 @@ public sealed class VistaPlantillasWhatsApp : UserControl
         panel.Children.Add(new TextBlock { Text = "Huecos y ejemplos para Meta", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         var lista = new ItemsControl { ItemsSource = _vm.Huecos, ItemTemplate = Construida(o => Hueco((HuecoPlantillaVM)o)) };
         panel.Children.Add(new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260 });
+        panel.Children.Add(Historial());
+        return panel;
+    }
+
+    // Historial de la celda (propietario 2027-01-02 09:12: «un log del estado de esa plantilla (envíos realizados, respuesta a cada envío, etc.)»).
+    private UIElement Historial()
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var cab = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var copiar = new Button { Content = "Copiar", Command = _vm.CopiarHistorialCommand, Padding = new Thickness(6, 1, 6, 1), ToolTip = "Copia el historial, una línea por anotación" };
+        DockPanel.SetDock(copiar, Dock.Right);
+        cab.Children.Add(copiar);
+        var leer = new Button { Content = "Leer su estado en Meta", Command = _vm.LeerEsteCommand, Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Pregunta a Meta cómo está esta plantilla en este idioma y lo anota en el historial" };
+        DockPanel.SetDock(leer, Dock.Right);
+        cab.Children.Add(leer);
+        cab.Children.Add(new TextBlock { Text = "Historial en Meta", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(cab);
+        var vacio = new TextBlock { Text = "Sin anotaciones: se apuntan los envíos a Meta y las lecturas de su estado.", Foreground = Apagado, FontSize = 12 };
+        vacio.SetBinding(VisibilityProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.HayHistorial)) { Converter = new SiNo(Visibility.Collapsed, Visibility.Visible) });
+        panel.Children.Add(vacio);
+        var lista = new ListBox { ItemsSource = _vm.Historial, DisplayMemberPath = nameof(AnotacionPlantilla.Texto), MaxHeight = 160, BorderBrush = Linea,
+            ToolTip = "Lo más reciente arriba. Ctrl+C o «Copiar» para pegarlo en otro sitio." };
+        ScrollViewer.SetHorizontalScrollBarVisibility(lista, ScrollBarVisibility.Disabled);
+        lista.SetBinding(VisibilityProperty, new Binding(nameof(EditorPlantillasWhatsAppVM.HayHistorial)) { Converter = new BooleanToVisibilityConverter() });
+        lista.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, _) =>
+        {
+            if (lista.SelectedItem is AnotacionPlantilla a) { try { Clipboard.SetText(a.Texto); } catch (System.Runtime.InteropServices.COMException) { } }
+        }));
+        panel.Children.Add(lista);
         return panel;
     }
 

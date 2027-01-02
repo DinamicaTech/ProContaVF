@@ -119,6 +119,41 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         Assert.Equal("MARKETING", j.RootElement.GetProperty("category").GetString());
     }
 
+    // Historial por plantilla e idioma (propietario 2027-01-02 09:12-09:13): envíos con su respuesta y lecturas; al abrir, solo lo que cambia.
+    [Fact]
+    public async Task El_historial_anota_el_envio_y_las_lecturas_y_al_abrir_solo_si_cambia()
+    {
+        var (p, _) = await PrepararAsync();
+        Assert.True((await p.EnviarAMetaAsync(Sociedad, "aviso_cerradura", "es", "Pruebas")).EsCorrecto);
+        var h = await p.HistorialAsync(Sociedad, "aviso_cerradura", "es");
+        var envio = Assert.Single(h);
+        Assert.Equal(PlantillasEditables.AccionCrear, envio.Accion);
+        Assert.True(envio.Correcto);
+        Assert.Equal("PENDING", envio.Estado);
+        Assert.Equal("Pruebas", envio.Operador);
+
+        Assert.True((await p.LeerDeMetaAsync(Sociedad, null, siempre: false)).EsCorrecto);
+        Assert.Single(await p.HistorialAsync(Sociedad, "aviso_cerradura", "es"));
+
+        Assert.True((await p.LeerDeMetaAsync(Sociedad, "Pruebas", siempre: true, solo: ("aviso_cerradura", "es"))).EsCorrecto);
+        h = await p.HistorialAsync(Sociedad, "aviso_cerradura", "es");
+        Assert.Equal(2, h.Count);
+        Assert.Equal(PlantillasEditables.AccionLeer, h[0].Accion);
+        Assert.Empty(await p.HistorialAsync(Sociedad, "cierre_reservas", "es"));
+
+        Assert.True((await p.LeerDeMetaAsync(Sociedad, "Pruebas", siempre: true)).EsCorrecto);
+        var falta = Assert.Single(await p.HistorialAsync(Sociedad, "cierre_reservas", "es"));
+        Assert.Equal("No está en Meta.", falta.Motivo);
+    }
+
+    [Fact]
+    public void La_lista_de_Meta_trae_el_motivo_del_rechazo()
+    {
+        var l = PlantillaWhatsApp.DeRespuesta("""{"data":[{"name":"codigo_acceso","language":"es","status":"REJECTED","category":"UTILITY","id":"1","rejected_reason":"INCORRECT_CATEGORY","components":[]},{"name":"x","language":"es","status":"APPROVED","category":"UTILITY","id":"2","rejected_reason":"NONE","components":[]}]}""");
+        Assert.Equal("INCORRECT_CATEGORY", l[0].Motivo);
+        Assert.Null(l[1].Motivo);
+    }
+
     [Fact]
     public async Task Con_documento_sube_antes_el_PDF_de_ejemplo_y_manda_su_manejador()
     {
@@ -165,7 +200,7 @@ public sealed class PlantillasMetaAccessTests : IDisposable
     {
         var (p, meta) = await PrepararAsync();
         var avisos = new List<string>();
-        var vm = new EditorPlantillasWhatsAppVM(p, Sociedad, "Pruebas", avisos.Add, (_, _, _, _) => 0, _ => new object());
+        var vm = new EditorPlantillasWhatsAppVM(p, Sociedad, "Pruebas", avisos.Add, (_, _, _, _) => 0, _ => new object()) { LeerAlAbrir = false };
         await vm.CargarAsync(false);
         var total = vm.NumeroFaltan;
         Assert.Equal(CatalogoPlantillasWhatsApp.Todas.Sum(x => x.Idiomas.Count), total);

@@ -88,15 +88,15 @@ public static class RepositorioWhatsApp
         await s.EjecutarAsync("DELETE FROM PlantillasWhatsApp WHERE IdSociedad = ?", idSociedad);
         foreach (var p in plantillas.GroupBy(p => (p.Nombre, p.Idioma)).Select(g => g.First()))
             await s.EjecutarAsync(
-                "INSERT INTO PlantillasWhatsApp (IdSociedad, Nombre, Idioma, Categoria, Estado, IdMeta, HuecosConNombre, Componentes, FechaLectura) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO PlantillasWhatsApp (IdSociedad, Nombre, Idioma, Categoria, Estado, IdMeta, HuecosConNombre, Componentes, FechaLectura, Motivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 idSociedad, Recortar(p.Nombre, 255), Recortar(p.Idioma, 15), Recortar(p.Categoria, 30), Recortar(p.Estado, 30), p.IdMeta, p.HuecosConNombre,
-                p.ComponentesJson, ahora);
+                p.ComponentesJson, ahora, Recortar(p.Motivo, 255));
     }
 
     public static Task<IReadOnlyList<PlantillaWhatsApp>> PlantillasAsync(ISesionDatos s, string idSociedad) =>
-        s.ConsultarAsync("SELECT Nombre, Idioma, Categoria, Estado, IdMeta, HuecosConNombre, Componentes FROM PlantillasWhatsApp WHERE IdSociedad = ? ORDER BY Nombre, Idioma",
+        s.ConsultarAsync("SELECT Nombre, Idioma, Categoria, Estado, IdMeta, HuecosConNombre, Componentes, Motivo FROM PlantillasWhatsApp WHERE IdSociedad = ? ORDER BY Nombre, Idioma",
             f => new PlantillaWhatsApp(f.Texto("Nombre") ?? "", f.Texto("Idioma") ?? "", f.Texto("Categoria") ?? "", f.Texto("Estado") ?? "", f.Texto("IdMeta"),
-                f.Texto("Componentes") ?? "[]", f.Logico("HuecosConNombre")), idSociedad);
+                f.Texto("Componentes") ?? "[]", f.Logico("HuecosConNombre"), f.Texto("Motivo")), idSociedad);
 
     public static async Task<DateTime?> UltimaLecturaPlantillasAsync(ISesionDatos s, string idSociedad) =>
         await s.EscalarAsync("SELECT MAX(FechaLectura) FROM PlantillasWhatsApp WHERE IdSociedad = ?", idSociedad) is DateTime d ? d : null;

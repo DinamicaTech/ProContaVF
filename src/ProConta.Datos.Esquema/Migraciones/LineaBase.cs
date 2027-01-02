@@ -202,6 +202,7 @@ public static class CatalogoMigraciones
         MigracionesVentas.TextosMensajesPiso,
         MigracionesPlataforma.TextosPlantillasWhatsApp,
         MigracionesPlataforma.FirmaMensajesWhatsApp,
+        MigracionesPlataforma.HistorialPlantillasWhatsApp,
     ];
 
     /// <summary>Versión del esquema que espera esta versión del programa.</summary>
