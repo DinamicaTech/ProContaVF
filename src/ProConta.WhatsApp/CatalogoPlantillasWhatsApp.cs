@@ -55,16 +55,16 @@ public static class CatalogoPlantillasWhatsApp
 
     public static IReadOnlyList<PlantillaCatalogo> Todas { get; } =
     [
-        new("contacto_reserva", GrupoHuespedes, "Saludo para abrir WhatsApp con el huésped",
+        new("contacto_reserva_llegada", GrupoHuespedes, "Saludo para abrir WhatsApp con el huésped",
             "«Enviar WhatsApp…» de una reserva (Listado, Calendario y Planning) cuando han pasado más de 24 horas", Huesped, false,
             H(("Nombre del huésped", "Eda"), ("Piso", "Apartamento Playa"), ("Entrada", "02/01/2027"), ("Salida", "05/01/2027"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
-                ["es"] = "Hola, {{1}}, soy {{5}}. Te escribimos por tu reserva en {{2}} del {{3}} al {{4}}. Si te va bien que nos comuniquemos por WhatsApp, por favor, contesta a este mensaje. Un saludo.",
-                ["en"] = "Hi {{1}}, this is {{5}}. We are writing to you about your booking at {{2}} from {{3}} to {{4}}. If you are happy for us to talk on WhatsApp, please reply to this message. Best regards.",
-                ["de"] = "Hallo {{1}}, hier ist {{5}}. Wir schreiben Ihnen wegen Ihrer Buchung in {{2}} vom {{3}} bis {{4}}. Wenn es Ihnen recht ist, über WhatsApp zu kommunizieren, antworten Sie bitte auf diese Nachricht. Viele Grüße.",
-                ["fr"] = "Bonjour {{1}}, c'est {{5}}. Nous vous écrivons au sujet de votre réservation à {{2}} du {{3}} au {{4}}. Si cela vous convient de communiquer par WhatsApp, merci de répondre à ce message. Cordialement.",
-                ["it"] = "Ciao {{1}}, sono {{5}}. Ti scriviamo per la tua prenotazione a {{2}} dal {{3}} al {{4}}. Se ti va bene comunicare tramite WhatsApp, rispondi a questo messaggio. Un saluto.",
+                ["es"] = "Hola, {{1}}, soy {{5}}. Te escribo por tu reserva en {{2}} del {{3}} al {{4}} para coordinar tu llegada. Contesta a este mensaje y te enviaremos las instrucciones de entrada. Un saludo.",
+                ["en"] = "Hi {{1}}, this is {{5}}. I am writing about your booking at {{2}} from {{3}} to {{4}} to arrange your arrival. Reply to this message and we will send you the check-in instructions. Best regards.",
+                ["de"] = "Hallo {{1}}, hier ist {{5}}. Ich schreibe Ihnen wegen Ihrer Buchung in {{2}} vom {{3}} bis {{4}}, um Ihre Ankunft abzustimmen. Antworten Sie auf diese Nachricht und wir senden Ihnen die Anreiseinformationen. Viele Grüße.",
+                ["fr"] = "Bonjour {{1}}, c'est {{5}}. Je vous écris au sujet de votre réservation à {{2}} du {{3}} au {{4}} pour organiser votre arrivée. Répondez à ce message et nous vous enverrons les instructions d'arrivée. Cordialement.",
+                ["it"] = "Ciao {{1}}, sono {{5}}. Ti scrivo per la tua prenotazione a {{2}} dal {{3}} al {{4}} per organizzare il tuo arrivo. Rispondi a questo messaggio e ti invieremo le istruzioni per l'ingresso. Un saluto.",
             }),
         new("enlace_tasa_turistica", GrupoHuespedes, "Enlace para pagar la tasa turística",
             "Automatización del enlace de la tasa y «Enviar el enlace de la tasa…» de la reserva", Huesped, false,
@@ -83,11 +83,11 @@ public static class CatalogoPlantillasWhatsApp
               ("Día de salida", "05/01/2027"), ("Hora de salida", "11:00"), (HuecoFirma, "Marta")),
             new Dictionary<string, string>
             {
-                ["es"] = "Hola, {{1}}, soy {{8}}. Este es tu código de acceso para {{2}}: {{3}}. Funciona desde el día {{4}} a partir de las {{5}} hasta el día {{6}} a las {{7}}. Márcalo en el teclado de la puerta para entrar. Un saludo.",
-                ["en"] = "Hi {{1}}, this is {{8}}. Here is your door code for {{2}}: {{3}}. It works from {{4}} at {{5}} until {{6}} at {{7}}. Type it on the keypad at the door to get in. Best regards.",
-                ["de"] = "Hallo {{1}}, hier ist {{8}}. Anbei Ihr Zugangscode für {{2}}: {{3}}. Er gilt vom {{4}} um {{5}} Uhr bis zum {{6}} um {{7}} Uhr. Geben Sie ihn am Tastenfeld an der Tür ein, um hineinzukommen. Viele Grüße.",
-                ["fr"] = "Bonjour {{1}}, c'est {{8}}. Voici votre code d'accès pour {{2}} : {{3}}. Il est valable du {{4}} à {{5}} au {{6}} à {{7}}. Saisissez-le sur le clavier de la porte pour entrer dans le logement. Cordialement.",
-                ["it"] = "Ciao {{1}}, sono {{8}}. Ecco il tuo codice di accesso per {{2}}: {{3}}. È valido dal {{4}} alle {{5}} al {{6}} alle {{7}}. Digitalo sulla tastiera della porta per entrare nell'alloggio. Buon soggiorno e un saluto.",
+                ["es"] = "Hola, {{1}}, soy {{8}}. Te enviamos las instrucciones para entrar en {{2}}: en el teclado de la puerta marca {{3}}. Funciona desde el día {{4}} a partir de las {{5}} hasta el día {{6}} a las {{7}}. Un saludo.",
+                ["en"] = "Hi {{1}}, this is {{8}}. Here are the instructions to get into {{2}}: on the keypad at the door, enter {{3}}. It works from {{4}} at {{5}} until {{6}} at {{7}}. Best regards.",
+                ["de"] = "Hallo {{1}}, hier ist {{8}}. Hier sind die Anweisungen für den Zutritt zu {{2}}: Geben Sie am Tastenfeld an der Tür {{3}} ein. Das funktioniert vom {{4}} um {{5}} Uhr bis zum {{6}} um {{7}} Uhr. Viele Grüße.",
+                ["fr"] = "Bonjour {{1}}, c'est {{8}}. Voici les instructions pour entrer dans {{2}} : sur le clavier de la porte, tapez {{3}}. Cela fonctionne du {{4}} à {{5}} au {{6}} à {{7}}. Bon séjour et à bientôt.",
+                ["it"] = "Ciao {{1}}, sono {{8}}. Ecco le istruzioni per entrare in {{2}}: sulla tastiera della porta digita {{3}}. Funziona dal giorno {{4}} a partire dalle {{5}} fino al giorno {{6}} alle {{7}}. Buon soggiorno e un saluto.",
             }),
         new("aviso_revision_renta", GrupoClientes, "Subida de la renta por IPC/IRAV", "Revisión de rentas de las programadas, al aplicar la revisión", Cliente, false,
             H(("Nombre", "Luis"), ("Inmueble", "Mayor 61, 2º"), ("Índice", "IPC"), ("Variación", "2,8 %"), ("Fecha de efecto", "01/02/2027"), ("Importe nuevo", "812,40 €"),

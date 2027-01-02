@@ -106,6 +106,19 @@ public sealed class PlantillasMetaAccessTests : IDisposable
         Assert.Equal(EstadoPlantillaIdioma.EnRevision, fila.EstadoEn("de"));
     }
 
+    // Meta exige la misma categoría en todos los idiomas de un nombre (error 2388026 del 2027-01-01, al recategorizar contacto_reserva a MARKETING).
+    [Fact]
+    public async Task Crear_otro_idioma_usa_la_categoria_que_Meta_ya_tiene_para_ese_nombre()
+    {
+        var (p, meta) = await PrepararAsync(("enlace_tasa_turistica", "es", "PENDING", "701", CatalogoPlantillasWhatsApp.Buscar("enlace_tasa_turistica")!.Textos["es"]));
+        await _copia.Bd().EjecutarAsync(s => s.EjecutarAsync("UPDATE PlantillasWhatsApp SET Categoria = 'MARKETING' WHERE Nombre = 'enlace_tasa_turistica'"));
+        Assert.True((await p.EnviarAMetaAsync(Sociedad, "enlace_tasa_turistica", "en")).EsCorrecto);
+
+        var crear = meta.Http.Peticiones.Single(x => x.Peticion.Method == HttpMethod.Post && x.Peticion.RequestUri!.ToString().Contains("/2000002/message_templates"));
+        using var j = JsonDocument.Parse(crear.Cuerpo!);
+        Assert.Equal("MARKETING", j.RootElement.GetProperty("category").GetString());
+    }
+
     [Fact]
     public async Task Con_documento_sube_antes_el_PDF_de_ejemplo_y_manda_su_manejador()
     {

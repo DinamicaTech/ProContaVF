@@ -277,7 +277,7 @@ public sealed class ModuloFacturacion
 
     /// <summary>
     /// «Enviar WhatsApp…» de una reserva (integraciones/whatsapp E5): al móvil de WhatsApp de la reserva (o, si no lo tiene, al teléfono de Avaibook),
-    /// texto libre dentro de las 24 horas o el saludo contacto_reserva con el huésped, el piso, las fechas y la empresa. Devuelve true si se ha enviado.
+    /// texto libre dentro de las 24 horas o el saludo contacto_reserva_llegada con el huésped, el piso, las fechas y la empresa. Devuelve true si se ha enviado.
     /// </summary>
     public async Task<bool> EnviarWhatsAppReservaAsync(int idVenta)
     {
