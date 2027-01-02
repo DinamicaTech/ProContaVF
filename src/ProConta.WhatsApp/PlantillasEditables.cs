@@ -10,8 +10,27 @@ public enum AccionMeta { Ninguna, Crear, Cambiar }
 /// <summary>Estado de una plantilla en un idioma, comparando su texto con lo leído de Meta.</summary>
 public enum EstadoPlantillaIdioma { NoHaceFalta, Falta, EnRevision, Aprobada, Rechazada, Cambiada }
 
+/// <summary>Una anotación del historial de una plantilla: qué se hizo, cuándo, quién y cómo quedó en Meta.</summary>
+public sealed record AnotacionPlantilla(string Nombre, string Idioma, DateTime Fecha, string? Operador, string Accion, bool Correcto, string? Estado, string? Categoria,
+    string? Motivo, string? Detalle)
+{
+    /// <summary>Una línea para la lista «Historial» de la pestaña.</summary>
+    public string Texto
+    {
+        get
+        {
+            var partes = new List<string> { $"{Fecha:dd/MM/yyyy HH:mm}", Accion + (Correcto ? "" : " · no aceptado") };
+            if (!string.IsNullOrWhiteSpace(Estado)) partes.Add(PlantillaWhatsApp.TextoEstado(Estado) + (string.IsNullOrWhiteSpace(Categoria) ? "" : $" ({Categoria})"));
+            if (!string.IsNullOrWhiteSpace(Motivo)) partes.Add(Motivo);
+            if (!string.IsNullOrWhiteSpace(Operador)) partes.Add(Operador);
+            return string.Join(" · ", partes);
+        }
+    }
+}
+
 /// <summary>Texto de una plantilla en un idioma: el que vale ahora (el cambiado o, si no, el del programa), sus ejemplos y lo que hay en Meta.</summary>
-public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta, string? IdMeta = null)
+public sealed record TextoPlantillaIdioma(string Idioma, string Cuerpo, IReadOnlyList<string> Ejemplos, bool Cambiado, string? EstadoMeta, string? CuerpoMeta, string? IdMeta = null,
+    string? CategoriaMeta = null, string? MotivoMeta = null)
 {
     /// <summary>Aprobada, en revisión, rechazada, que falta en Meta o cambiada aquí y sin enviar.</summary>
     public EstadoPlantillaIdioma Estado
@@ -75,7 +94,7 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
             if (guardado is not null && base_ is not null && ValidarTexto(nombre, idioma, guardado.Cuerpo, guardado.Ejemplos) is not null) guardado = null;
             var enMeta = meta.FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
             return new TextoPlantillaIdioma(idioma, guardado?.Cuerpo ?? base_ ?? "", guardado?.Ejemplos ?? ejemplosBase,
-                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta);
+                guardado is not null && guardado.Cuerpo != base_, enMeta?.Estado, enMeta?.TextoCuerpo, enMeta?.IdMeta, enMeta?.Categoria, enMeta?.Motivo);
         }
         var filas = CatalogoPlantillasWhatsApp.Todas.Select(p =>
         {
@@ -169,7 +188,21 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     /// Manda a Meta la plantilla en ese idioma con el texto guardado (integraciones/whatsapp E7b): la crea si falta, o manda el cambio si está
     /// cambiada o rechazada. En Utilidad, o en la categoría que Meta ya tenga para ese nombre. Después el estado sale de la nueva lectura de Meta.
     /// </summary>
-    public async Task<Resultado<string>> EnviarAMetaAsync(string idSociedad, string nombre, string idioma, CancellationToken ct = default)
+    public async Task<Resultado<string>> EnviarAMetaAsync(string idSociedad, string nombre, string idioma, CancellationToken ct = default) =>
+        await EnviarAMetaAsync(idSociedad, nombre, idioma, null, ct);
+
+    /// <summary>Como <see cref="EnviarAMetaAsync(string, string, string, CancellationToken)"/>, y anota el envío y la respuesta en el historial.</summary>
+    public async Task<Resultado<string>> EnviarAMetaAsync(string idSociedad, string nombre, string idioma, string? operador, CancellationToken ct = default)
+    {
+        var accion = (await CargarAsync(idSociedad)).FirstOrDefault(f => string.Equals(f.Nombre, nombre, StringComparison.OrdinalIgnoreCase)) is { } previa
+            ? previa.EstadoEn(idioma) switch { EstadoPlantillaIdioma.Falta => AccionCrear, EstadoPlantillaIdioma.Rechazada => AccionReenviar, _ => AccionCambiar }
+            : AccionCrear;
+        var r = await EnviarSinAnotarAsync(idSociedad, nombre, idioma, ct);
+        if (whatsapp is not null) await AnotarEnvioAsync(idSociedad, nombre, idioma, operador, accion, r.EsCorrecto ? null : r.Errores[0]);
+        return r;
+    }
+
+    private async Task<Resultado<string>> EnviarSinAnotarAsync(string idSociedad, string nombre, string idioma, CancellationToken ct)
     {
         if (whatsapp is null)
             return Resultado<string>.Fallo(new Error("WhatsApp.SinMeta", "No hay conexión con Meta en esta pantalla.", nombre, null, "Abre la pantalla desde Parámetros y tablas › Integraciones."));
@@ -197,8 +230,75 @@ public sealed partial class PlantillasEditables(IBaseDatos bd, Func<DateTime>? r
     }
 
     /// <summary>Borra en Meta una plantilla propia (todos sus idiomas).</summary>
-    public Task<Resultado> BorrarEnMetaAsync(string idSociedad, string nombre, CancellationToken ct = default) =>
-        whatsapp is null ? Task.FromResult(Resultado.Correcto()) : whatsapp.BorrarPlantillaEnMetaAsync(idSociedad, nombre, ct);
+    public async Task<Resultado> BorrarEnMetaAsync(string idSociedad, string nombre, CancellationToken ct = default, string? operador = null)
+    {
+        if (whatsapp is null) return Resultado.Correcto();
+        var r = await whatsapp.BorrarPlantillaEnMetaAsync(idSociedad, nombre, ct);
+        await AnotarAsync(idSociedad, new AnotacionPlantilla(nombre, "", Ahora, operador, AccionBorrar, r.EsCorrecto, null, null,
+            r.EsCorrecto ? null : r.Errores[0].Mensaje, r.EsCorrecto ? null : r.Errores[0].DetalleTecnico));
+        return r;
+    }
+
+    // ---------- historial (propietario 2027-01-02 09:12-09:13) ----------
+
+    public const string AccionCrear = "Crear", AccionReenviar = "Reenviar", AccionCambiar = "Cambiar", AccionBorrar = "Borrar",
+        AccionLeer = "Leer", AccionLeerAlAbrir = "Leer al abrir";
+
+    /// <summary>
+    /// Lee de Meta todas las plantillas y anota en el historial cómo queda cada plantilla e idioma. A mano (<paramref name="siempre"/>) anota todas;
+    /// al abrir la pestaña, solo las que cambian de estado, categoría o motivo, para no llenar el historial. Con <paramref name="solo"/>, solo esa celda.
+    /// </summary>
+    public async Task<Resultado> LeerDeMetaAsync(string idSociedad, string? operador, bool siempre, (string Nombre, string Idioma)? solo = null, CancellationToken ct = default)
+    {
+        if (whatsapp is null) return Resultado.Fallo(new Error("WhatsApp.SinMeta", "No hay conexión con Meta en esta pantalla.", null, null, "Abre la pantalla desde Parámetros y tablas › Integraciones."));
+        var antes = await bd.EjecutarAsync(s => RepositorioWhatsApp.PlantillasAsync(s, idSociedad));
+        var r = await whatsapp.ActualizarPlantillasAsync(idSociedad, ct);
+        if (!r.EsCorrecto)
+        {
+            if (siempre && solo is { } c)
+                await AnotarAsync(idSociedad, new AnotacionPlantilla(c.Nombre, c.Idioma, Ahora, operador, AccionLeer, false, null, null, r.Errores[0].Mensaje, r.Errores[0].DetalleTecnico));
+            return Resultado.Fallo(r.Errores);
+        }
+        var despues = r.Valor;
+        static PlantillaWhatsApp? Buscar(IEnumerable<PlantillaWhatsApp> l, string n, string i) =>
+            l.FirstOrDefault(p => string.Equals(p.Nombre, n, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(i));
+        var celdas = (await CargarAsync(idSociedad)).SelectMany(f => f.Idiomas.Select(i => (f.Nombre, Idioma: i)))
+            .Distinct().Where(c => solo is null || (string.Equals(c.Nombre, solo.Value.Nombre, StringComparison.OrdinalIgnoreCase) && c.Idioma == solo.Value.Idioma)).ToList();
+        foreach (var (n, i) in celdas)
+        {
+            var a = Buscar(antes, n, i);
+            var d = Buscar(despues, n, i);
+            var cambia = a?.Estado != d?.Estado || a?.Categoria != d?.Categoria || a?.Motivo != d?.Motivo;
+            if (siempre || cambia)
+                await AnotarAsync(idSociedad, new AnotacionPlantilla(n, i, Ahora, siempre ? operador : null, siempre ? AccionLeer : AccionLeerAlAbrir, true,
+                    d?.Estado, d?.Categoria, d is null ? "No está en Meta." : d.Motivo, null));
+        }
+        return Resultado.Correcto();
+    }
+
+    /// <summary>Las anotaciones de una plantilla en un idioma (y las que valen para todos sus idiomas), la más reciente primero.</summary>
+    public Task<IReadOnlyList<AnotacionPlantilla>> HistorialAsync(string idSociedad, string nombre, string idioma) =>
+        bd.EjecutarAsync(s => s.ConsultarAsync(
+            "SELECT Nombre, Idioma, Fecha, Operador, Accion, Correcto, Estado, Categoria, Motivo, Detalle FROM HistorialPlantillasWhatsApp " +
+            "WHERE IdSociedad = ? AND Nombre = ? AND (Idioma = ? OR Idioma = '') ORDER BY Fecha DESC, IdHistorialPlantillaWhatsApp DESC",
+            f => new AnotacionPlantilla(f.Texto("Nombre") ?? "", f.Texto("Idioma") ?? "", f.Fecha("Fecha"), f.Texto("Operador"), f.Texto("Accion") ?? "",
+                f.Logico("Correcto"), f.Texto("Estado"), f.Texto("Categoria"), f.Texto("Motivo"), f.Texto("Detalle")), idSociedad, nombre, idioma));
+
+    private async Task AnotarEnvioAsync(string idSociedad, string nombre, string idioma, string? operador, string accion, Error? error)
+    {
+        // Tras enviar, el servicio ya ha vuelto a leer la lista: el estado que queda es la respuesta de Meta (a veces rechaza al momento).
+        var d = (await bd.EjecutarAsync(s => RepositorioWhatsApp.PlantillasAsync(s, idSociedad)))
+            .FirstOrDefault(p => string.Equals(p.Nombre, nombre, StringComparison.OrdinalIgnoreCase) && p.EsDelIdioma(idioma));
+        await AnotarAsync(idSociedad, new AnotacionPlantilla(nombre, idioma, Ahora, operador, accion, error is null, d?.Estado, d?.Categoria,
+            error is null ? d?.Motivo : error.Mensaje, error?.DetalleTecnico));
+    }
+
+    private Task AnotarAsync(string idSociedad, AnotacionPlantilla a) =>
+        bd.EjecutarAsync(s => s.EjecutarAsync(
+            "INSERT INTO HistorialPlantillasWhatsApp (IdSociedad, Nombre, Idioma, Fecha, Operador, Accion, Correcto, Estado, Categoria, Motivo, Detalle) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            idSociedad, RepositorioWhatsApp.Recortar(a.Nombre, 255), RepositorioWhatsApp.Recortar(a.Idioma, 15), a.Fecha, RepositorioWhatsApp.Recortar(a.Operador, 100),
+            RepositorioWhatsApp.Recortar(a.Accion, 30), a.Correcto, RepositorioWhatsApp.Recortar(a.Estado, 30), RepositorioWhatsApp.Recortar(a.Categoria, 30),
+            RepositorioWhatsApp.Recortar(a.Motivo, 255), a.Detalle));
 
     /// <summary>
     /// Lo que Meta exige al cuerpo: que no esté vacío ni pase de 1024 caracteres, que los huecos vayan seguidos desde {{1}}, que no empiece ni acabe

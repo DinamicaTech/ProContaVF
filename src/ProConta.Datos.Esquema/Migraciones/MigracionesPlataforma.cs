@@ -552,6 +552,42 @@ public static class MigracionesPlataforma
         ],
     };
 
+    /// <summary>
+    /// Historial de cada plantilla de WhatsApp por idioma (integraciones/whatsapp, propietario 2027-01-02 09:12-09:13: «un log del estado de esa
+    /// plantilla (envíos realizados, respuesta a cada envío, etc.)» y «que también muestre el resultado de Leer plantillas»), y el motivo del rechazo
+    /// que da Meta en la lista de plantillas leídas.
+    /// </summary>
+    public static Migracion HistorialPlantillasWhatsApp { get; } = new(
+        "20270102_0920_HISTORIAL_PLANTILLAS_WHATSAPP", 270102092,
+        "WhatsApp: tabla HistorialPlantillasWhatsApp con los envíos a Meta y las lecturas de cada plantilla e idioma, y columna PlantillasWhatsApp.Motivo con el motivo del rechazo.",
+        "integraciones/whatsapp",
+        new CrearTabla("HistorialPlantillasWhatsApp",
+            "CREATE TABLE HistorialPlantillasWhatsApp (IdHistorialPlantillaWhatsApp COUNTER CONSTRAINT PK_HistorialPlantillasWhatsApp PRIMARY KEY, IdSociedad TEXT(3) NOT NULL, " +
+            "Nombre TEXT(255) NOT NULL, Idioma TEXT(15) NOT NULL, Fecha DATETIME NOT NULL, Operador TEXT(100), Accion TEXT(30) NOT NULL, Correcto YESNO NOT NULL, " +
+            "Estado TEXT(30), Categoria TEXT(30), Motivo TEXT(255), Detalle LONGTEXT)"),
+        new CrearIndice("HistorialPlantillasWhatsApp", "IX_HistorialPlantillasWhatsApp_Nombre",
+            "CREATE INDEX IX_HistorialPlantillasWhatsApp_Nombre ON HistorialPlantillasWhatsApp (IdSociedad, Nombre, Idioma, Fecha)"),
+        new AnadirColumna("PlantillasWhatsApp", "Motivo", "TEXT(255)"))
+    {
+        Descripciones =
+        [
+            new("HistorialPlantillasWhatsApp", null, "Lo que ha pasado con cada plantilla de WhatsApp en cada idioma: envíos a Meta (crear, reenviar, borrar) con su respuesta, y lecturas del estado. Se ve en la pestaña «Plantillas», bajo los huecos."),
+            new("HistorialPlantillasWhatsApp", "IdHistorialPlantillaWhatsApp", "Identificador de la anotación."),
+            new("HistorialPlantillasWhatsApp", "IdSociedad", "Sociedad de la plantilla (cada sociedad tiene su número de WhatsApp)."),
+            new("HistorialPlantillasWhatsApp", "Nombre", "Nombre de la plantilla en Meta."),
+            new("HistorialPlantillasWhatsApp", "Idioma", "Idioma (es, en, de, fr, it); vacío si la acción vale para todos sus idiomas, como borrarla."),
+            new("HistorialPlantillasWhatsApp", "Fecha", "Cuándo se hizo."),
+            new("HistorialPlantillasWhatsApp", "Operador", "Quién lo hizo; vacío si fue automático, como la lectura al abrir la pestaña."),
+            new("HistorialPlantillasWhatsApp", "Accion", "Qué se hizo: Crear, Reenviar, Cambiar, Borrar, Leer (a mano) o Leer al abrir."),
+            new("HistorialPlantillasWhatsApp", "Correcto", "Meta aceptó la petición (aunque después la rechace en su revisión)."),
+            new("HistorialPlantillasWhatsApp", "Estado", "Estado en Meta después: APPROVED, PENDING, REJECTED… o vacío si no está."),
+            new("HistorialPlantillasWhatsApp", "Categoria", "Categoría en Meta después: UTILITY, MARKETING…"),
+            new("HistorialPlantillasWhatsApp", "Motivo", "Por qué Meta la rechazó o no aceptó la petición, en sus palabras."),
+            new("HistorialPlantillasWhatsApp", "Detalle", "Detalle técnico del error de Meta (código y subcódigo) para consultarlo."),
+            new("PlantillasWhatsApp", "Motivo", "Motivo del rechazo que da Meta (rejected_reason), por ejemplo INCORRECT_CATEGORY; vacío si no está rechazada."),
+        ],
+    };
+
     public static Migracion TextosPlantillasWhatsApp { get; } = new(
         "20261231_1120_TEXTOS_PLANTILLAS_WHATSAPP", 261231112,
         "WhatsApp: textos cambiados de las plantillas y plantillas propias para envío manual.",

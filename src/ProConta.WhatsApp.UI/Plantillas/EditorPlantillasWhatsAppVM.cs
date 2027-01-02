@@ -109,6 +109,8 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         EnviarAMetaCommand = new ComandoDelegado(() => _ = EnviarActualAMetaAsync(), () => PuedeEditar && !Ocupado && _plantillas.ConMeta && AccionActual != AccionMeta.Ninguna);
         CrearFaltanCommand = new ComandoDelegado(() => _ = CrearFaltanAsync(), () => PuedeEditar && !Ocupado && _plantillas.ConMeta && NumeroFaltan > 0);
         LeerDeMetaCommand = new ComandoDelegado(() => _ = LeerDeMetaAsync(), () => !Ocupado && _plantillas.ConMeta);
+        LeerEsteCommand = new ComandoDelegado(() => _ = LeerEsteAsync(), () => !Ocupado && _plantillas.ConMeta && FilaActual is not null);
+        CopiarHistorialCommand = new ComandoDelegado(() => CopiarYAvisar(string.Join(Environment.NewLine, Historial.Select(h => h.Texto)), "el historial"), () => Historial.Count > 0);
     }
 
     // ---------- IEditorMantenimiento ----------
@@ -129,14 +131,17 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         SoloLectura = soloLectura;
         await RecargarAsync();
         // Al abrir, trae de Meta el estado de aprobación sin bloquear la pantalla; si falla, se queda lo último leído sin avisar.
-        if (LeerPlantillasMeta is { } leer && _plantillas.ConMeta) _ = RefrescarDeMetaAsync(leer);
+        if (_plantillas.ConMeta && LeerAlAbrir) _ = RefrescarDeMetaAsync();
     }
 
-    private async Task RefrescarDeMetaAsync(Func<Task<Nucleo.Resultados.Resultado>> leer)
+    /// <summary>Leer el estado de Meta al abrir la pestaña (se apaga en las pruebas que no lo necesitan).</summary>
+    public bool LeerAlAbrir { get; init; } = true;
+
+    private async Task RefrescarDeMetaAsync()
     {
         try
         {
-            if ((await leer()).EsCorrecto && !TieneCambios && !Ocupado) await RecargarAsync();
+            if ((await _plantillas.LeerDeMetaAsync(_idSociedad, null, siempre: false)).EsCorrecto && !TieneCambios && !Ocupado) await RecargarAsync();
         }
         catch (Exception) { /* Sin conexión: vale lo último leído; «Leer plantillas de Meta» da el detalle. */ }
     }
@@ -282,11 +287,26 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     public ComandoDelegado EnviarAMetaCommand { get; }
     public ComandoDelegado CrearFaltanCommand { get; }
     public ComandoDelegado LeerDeMetaCommand { get; }
+    public ComandoDelegado LeerEsteCommand { get; }
+    public ComandoDelegado CopiarHistorialCommand { get; }
 
-    /// <summary>Lee las plantillas de Meta (lo pone el contenedor; sin él, el botón no se ve).</summary>
-    public Func<Task<Nucleo.Resultados.Resultado>>? LeerPlantillasMeta { get; set; }
+    /// <summary>Historial de la plantilla e idioma seleccionados: envíos a Meta, sus respuestas y las lecturas (la más reciente arriba).</summary>
+    public ObservableCollection<AnotacionPlantilla> Historial { get; } = [];
+    public bool HayHistorial => Historial.Count > 0;
 
-    public bool HayLecturaMeta => LeerPlantillasMeta is not null;
+    private async Task CargarHistorialAsync()
+    {
+        if (FilaActual is not { } f) { Historial.Clear(); Avisar(nameof(HayHistorial)); return; }
+        var (nombre, idioma) = (f.Nombre, IdiomaActual);
+        var lista = await _plantillas.HistorialAsync(_idSociedad, nombre, idioma);
+        if (FilaActual?.Nombre != nombre || IdiomaActual != idioma) return;
+        Historial.Clear();
+        foreach (var a in lista) Historial.Add(a);
+        Avisar(nameof(HayHistorial));
+    }
+
+
+    public bool HayLecturaMeta => _plantillas.ConMeta;
 
     private bool _ocupado;
     /// <summary>Hay una llamada a Meta en curso: los botones de Meta esperan.</summary>
@@ -318,11 +338,17 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         _ => "Ya está en Meta con este texto.",
     };
 
+    // Las que faltan y las rechazadas cuyo texto ya no es el que tiene Meta (propietario 2027-01-02 09:12: «Ok a los tres cambios»); una rechazada
+    // con el mismo texto no se reenvía: Meta la volvería a rechazar.
     private IEnumerable<(FilaPlantillaWhatsApp Fila, string Idioma)> Faltan =>
-        _datos.SelectMany(d => d.Idiomas.Where(i => EstadoDe(d, i) == EstadoPlantillaIdioma.Falta).Select(i => (d, i)));
+        _datos.SelectMany(d => d.Idiomas.Where(i => EstadoDe(d, i) == EstadoPlantillaIdioma.Falta || EsReenviable(d, i)).Select(i => (d, i)));
+
+    private bool EsReenviable(FilaPlantillaWhatsApp d, string idioma) =>
+        EstadoDe(d, idioma) == EstadoPlantillaIdioma.Rechazada && d.Textos.TryGetValue(idioma, out var t) &&
+        !string.Equals((t.CuerpoMeta ?? "").Trim(), (t.Cuerpo ?? "").Trim(), StringComparison.Ordinal);
 
     public int NumeroFaltan => Faltan.Count();
-    public string TextoCrearFaltan => $"Crear en Meta las que faltan ({NumeroFaltan})";
+    public string TextoCrearFaltan => $"Crear o reenviar en Meta ({NumeroFaltan})";
 
     private FilaPlantillaVM? _filaActual;
     public FilaPlantillaVM? FilaActual { get => _filaActual; private set { if (Fijar(ref _filaActual, value)) Avisar(nameof(HayActual)); } }
@@ -352,7 +378,20 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
     }
 
     public string Titulo => FilaActual?.Nombre ?? "";
-    public string TituloEstado => FilaActual is null ? "" : $"{CatalogoPlantillasWhatsApp.NombreIdioma(IdiomaActual)}: {TextoEstado(EstadoActual)}";
+    public string TituloEstado
+    {
+        get
+        {
+            if (FilaActual is null) return "";
+            var texto = $"{CatalogoPlantillasWhatsApp.NombreIdioma(IdiomaActual)}: {TextoEstado(EstadoActual)}";
+            if (FilaActual.Datos.Textos.TryGetValue(IdiomaActual, out var t))
+            {
+                if (EstadoActual == EstadoPlantillaIdioma.Rechazada && !string.IsNullOrWhiteSpace(t.MotivoMeta)) texto += $" · {t.MotivoMeta}";
+                if (!string.IsNullOrWhiteSpace(t.CategoriaMeta) && !t.CategoriaMeta.Equals("UTILITY", StringComparison.OrdinalIgnoreCase)) texto += $" · {t.CategoriaMeta}";
+            }
+            return texto;
+        }
+    }
     public EstadoPlantillaIdioma EstadoActual => FilaActual is null ? EstadoPlantillaIdioma.NoHaceFalta : EstadoDe(FilaActual.Datos, IdiomaActual);
     public string Categoria => "Utilidad (aviso de servicio, no marketing)";
     public string Cabecera => FilaActual?.Datos.CabeceraDocumento == true ? "Documento (PDF)" : "Sin cabecera";
@@ -427,6 +466,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         _cargandoDetalle = false;
         Avisar(nameof(Cuerpo), nameof(Titulo), nameof(Categoria), nameof(Cabecera), nameof(Desde), nameof(Uso), nameof(EsPropia), nameof(EsPropuesta), nameof(CeldasActuales));
         AvisarDetalle();
+        _ = CargarHistorialAsync();
     }
 
     private void AvisarDetalle() =>
@@ -498,9 +538,14 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         Ocupado = true;
         try
         {
-            var r = await _plantillas.EnviarAMetaAsync(_idSociedad, f.Nombre, IdiomaActual);
+            var r = await _plantillas.EnviarAMetaAsync(_idSociedad, f.Nombre, IdiomaActual, _operador);
             await RecargarAsync();
-            _avisar(r.EsCorrecto ? r.Valor : $"{r.Errores[0].Mensaje} {r.Errores[0].Causa} {r.Errores[0].AccionCorrectora}");
+            // Siempre una ventana con el resultado (propietario 2027-01-02 09:05: «no me ha salido el mensaje pop up»).
+            if (r.EsCorrecto)
+                _preguntar("Enviar a Meta", r.Valor, [TrasEnviar], [new OpcionMensaje("Entendido", "Cierra el aviso.", Principal: true)]);
+            else
+                _preguntar("Enviar a Meta", r.Errores[0].Mensaje, new[] { r.Errores[0].Causa, r.Errores[0].AccionCorrectora }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList(),
+                    [new OpcionMensaje("Entendido", "Cierra el aviso.", Principal: true)]);
         }
         finally { Ocupado = false; }
     }
@@ -510,9 +555,18 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         if (!await GuardarAntesDeMetaAsync()) return;
         var faltan = Faltan.ToList();
         if (faltan.Count == 0) return;
-        if (_preguntar("Crear en Meta", $"¿Creo en Meta {Formatos.Plural(faltan.Count, "plantilla", "plantillas")} que faltan, con los textos de esta pantalla?",
-                faltan.Select(x => $"{x.Fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(x.Idioma)}").ToList(),
-                [new OpcionMensaje("Crear", "Las manda a Meta para su revisión (minutos u horas).", Principal: true), new OpcionMensaje("Cancelar", "No crea nada.", Cancelar: true)]) != 0)
+        string Linea((FilaPlantillaWhatsApp Fila, string Idioma) x) =>
+            $"{(EsReenviable(x.Fila, x.Idioma) ? "Reenviar" : "Crear")}: {x.Fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(x.Idioma)}";
+        var nCrear = faltan.Count(x => !EsReenviable(x.Fila, x.Idioma));
+        var nReenviar = faltan.Count - nCrear;
+        var pregunta = (nCrear, nReenviar) switch
+        {
+            (_, 0) => $"¿Creo en Meta {Formatos.Plural(nCrear, "plantilla", "plantillas")} que faltan, con los textos de esta pantalla?",
+            (0, _) => $"¿Reenvío a Meta {Formatos.Plural(nReenviar, "plantilla rechazada", "plantillas rechazadas")} con el texto nuevo?",
+            _ => $"¿Creo en Meta {Formatos.Plural(nCrear, "plantilla", "plantillas")} que faltan y reenvío {Formatos.Plural(nReenviar, "rechazada", "rechazadas")} con el texto nuevo?",
+        };
+        if (_preguntar("Crear o reenviar en Meta", pregunta, faltan.OrderBy(x => EsReenviable(x.Fila, x.Idioma)).Select(Linea).ToList(),
+                [new OpcionMensaje("Enviar", "Las manda a Meta para su revisión (minutos u horas).", Principal: true), new OpcionMensaje("Cancelar", "No manda nada.", Cancelar: true)]) != 0)
             return;
         Ocupado = true;
         var bien = 0;
@@ -525,7 +579,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
             foreach (var (fila, idioma) in faltan)
             {
                 proceso.Paso($"Creando {++n} de {faltan.Count}: {fila.Nombre} · {CatalogoPlantillasWhatsApp.NombreIdioma(idioma)}…");
-                var r = await _plantillas.EnviarAMetaAsync(_idSociedad, fila.Nombre, idioma);
+                var r = await _plantillas.EnviarAMetaAsync(_idSociedad, fila.Nombre, idioma, _operador);
                 if (r.EsCorrecto) bien++;
                 else
                 {
@@ -537,22 +591,46 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
             await RecargarAsync();
         }
         finally { Ocupado = false; }
-        if (fallos.Count == 0) _avisar($"Creadas en Meta: {bien}. Meta las revisa; pulsa «Leer plantillas de Meta» más tarde para ver si están aprobadas.");
-        else _preguntar("Crear en Meta", $"Creadas: {bien}. No he podido crear {fallos.Count}.", fallos,
+        if (fallos.Count == 0)
+            _preguntar("Crear o reenviar en Meta", $"Enviadas a Meta: {bien} de {faltan.Count}.", [TrasEnviar], [new OpcionMensaje("Entendido", "Cierra el aviso.", Principal: true)]);
+        else _preguntar("Crear o reenviar en Meta", $"Enviadas: {bien}. No he podido enviar {fallos.Count}.", fallos,
             [new OpcionMensaje("Entendido", "Cierra el aviso. Las que faltan se pueden crear a mano copiando nombre, texto y ejemplos.", Principal: true)]);
     }
 
+    /// <summary>Lo que pasa después de enviar: Meta revisa y puede rechazar o cambiar la categoría sin dar error en el envío.</summary>
+    internal const string TrasEnviar = "Meta las revisa ahora: a veces en segundos y otras en horas, y puede rechazarlas o cambiarles la categoría sin que el envío dé error. Pulsa «Leer plantillas de Meta» para ver cómo han quedado.";
+
     private async Task LeerDeMetaAsync()
     {
-        if (LeerPlantillasMeta is null) return;
+        if (!_plantillas.ConMeta) return;
         Ocupado = true;
         try
         {
-            var r = await LeerPlantillasMeta();
+            var r = await _plantillas.LeerDeMetaAsync(_idSociedad, _operador, siempre: true);
             await RecargarAsync();
-            _avisar(r.EsCorrecto ? "Plantillas leídas de Meta." : $"{r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora}");
+            _avisar(r.EsCorrecto ? $"Plantillas leídas de Meta. {Resumen}." : $"{r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora}");
         }
         finally { Ocupado = false; }
+    }
+
+    /// <summary>«Leer el estado de esta plantilla»: pregunta a Meta y enseña cómo queda la celda seleccionada (propietario 2027-01-02 09:13).</summary>
+    private async Task LeerEsteAsync()
+    {
+        if (FilaActual is not { } f || !_plantillas.ConMeta) return;
+        var (nombre, idioma) = (f.Nombre, IdiomaActual);
+        Ocupado = true;
+        Nucleo.Resultados.Resultado r;
+        try
+        {
+            r = await _plantillas.LeerDeMetaAsync(_idSociedad, _operador, siempre: true, solo: (nombre, idioma));
+            await RecargarYElegirAsync(nombre, idioma);
+        }
+        finally { Ocupado = false; }
+        if (r.EsCorrecto)
+            _preguntar("Estado en Meta", $"«{nombre}» · {TituloEstado}", Historial.Take(1).Select(h => h.Texto).ToList(), [new OpcionMensaje("Entendido", "Cierra el aviso.", Principal: true)]);
+        else
+            _preguntar("Estado en Meta", r.Errores[0].Mensaje, new[] { r.Errores[0].Causa, r.Errores[0].AccionCorrectora }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList(),
+                [new OpcionMensaje("Entendido", "Cierra el aviso.", Principal: true)]);
     }
 
     // ---------- plantillas propias ----------
@@ -587,7 +665,7 @@ public sealed class EditorPlantillasWhatsAppVM : ModeloVista, IEditorMantenimien
         if (opcion != 0) return;
         if (enMeta && _plantillas.ConMeta)
         {
-            var r = await _plantillas.BorrarEnMetaAsync(_idSociedad, f.Nombre);
+            var r = await _plantillas.BorrarEnMetaAsync(_idSociedad, f.Nombre, default, _operador);
             if (!r.EsCorrecto)
             {
                 _avisar($"No la he borrado: {r.Errores[0].Mensaje} {r.Errores[0].AccionCorrectora}");

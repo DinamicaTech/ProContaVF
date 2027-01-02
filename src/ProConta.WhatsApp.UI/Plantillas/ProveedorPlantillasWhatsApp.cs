@@ -36,12 +36,5 @@ public sealed class ProveedorPlantillasWhatsApp(IBaseDatos bd, ServicioWhatsApp?
             "Las plantillas de WhatsApp tienen su propia pantalla.", "Cámbialas en Parámetros y tablas › Integraciones › WhatsApp › pestaña «Plantillas» y guarda con Ctrl+G.")));
 
     public IEditorMantenimiento CrearEditor(ContextoMantenimiento contexto, Action<string> avisar, Func<string, string, IReadOnlyList<string>?, OpcionMensaje[], int> preguntar) =>
-        new EditorPlantillasWhatsAppVM(new PlantillasEditables(bd, null, whatsapp), contexto.Trabajo.IdSociedad, contexto.Actor.Nombre, avisar, preguntar)
-        {
-            LeerPlantillasMeta = whatsapp is null ? null : async () =>
-            {
-                var r = await whatsapp.ActualizarPlantillasAsync(contexto.Trabajo.IdSociedad);
-                return r.EsCorrecto ? Resultado.Correcto() : Resultado.Fallo(r.Errores);
-            },
-        };
+        new EditorPlantillasWhatsAppVM(new PlantillasEditables(bd, null, whatsapp), contexto.Trabajo.IdSociedad, contexto.Actor.Nombre, avisar, preguntar);
 }

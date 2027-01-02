@@ -55,7 +55,7 @@ public sealed partial class ClienteWhatsApp(HttpClient http)
     internal static HttpRequestMessage PeticionPlantillas(string idCuenta, string token, string? siguiente = null)
     {
         var url = siguiente ?? $"{UrlGraph}/{VersionGraph}/{Uri.EscapeDataString(idCuenta.Trim())}/message_templates" +
-            "?fields=name,language,status,category,id,parameter_format,components&limit=100";
+            "?fields=name,language,status,category,id,parameter_format,components,rejected_reason&limit=100";
         var p = new HttpRequestMessage(HttpMethod.Get, url);
         p.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
         return p;

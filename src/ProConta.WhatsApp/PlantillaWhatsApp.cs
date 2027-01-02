@@ -36,8 +36,9 @@ public sealed record BotonPlantilla(string Tipo, string Texto, string? Url);
 /// </summary>
 public sealed partial class PlantillaWhatsApp
 {
-    public PlantillaWhatsApp(string nombre, string idioma, string categoria, string estado, string? idMeta, string componentesJson, bool huecosConNombre = false)
+    public PlantillaWhatsApp(string nombre, string idioma, string categoria, string estado, string? idMeta, string componentesJson, bool huecosConNombre = false, string? motivo = null)
     {
+        Motivo = string.IsNullOrWhiteSpace(motivo) || motivo.Equals("NONE", StringComparison.OrdinalIgnoreCase) ? null : motivo.Trim();
         Nombre = nombre;
         Idioma = idioma;
         Categoria = categoria;
@@ -54,6 +55,9 @@ public sealed partial class PlantillaWhatsApp
     public string Estado { get; }
     public string? IdMeta { get; }
     public string ComponentesJson { get; }
+
+    /// <summary>Motivo del rechazo que da Meta (rejected_reason), o null si no está rechazada.</summary>
+    public string? Motivo { get; }
 
     /// <summary>Huecos con nombre ({{nombre}}, parameter_format NAMED) en vez de numerados ({{1}}).</summary>
     public bool HuecosConNombre { get; }
@@ -294,7 +298,7 @@ public sealed partial class PlantillaWhatsApp
             if (Texto(p, "name") is not { } nombre || Texto(p, "language") is not { } idioma) continue;
             var componentes = p.TryGetProperty("components", out var c) && c.ValueKind == JsonValueKind.Array ? c.GetRawText() : "[]";
             lista.Add(new PlantillaWhatsApp(nombre, idioma, Texto(p, "category") ?? "", Texto(p, "status") ?? "", Texto(p, "id"), componentes,
-                string.Equals(Texto(p, "parameter_format"), "NAMED", StringComparison.OrdinalIgnoreCase)));
+                string.Equals(Texto(p, "parameter_format"), "NAMED", StringComparison.OrdinalIgnoreCase), Texto(p, "rejected_reason")));
         }
         return lista;
     }
